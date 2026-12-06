@@ -23,23 +23,24 @@ Everything you do in Genesis now counts. You grow as a keeper while your fish ev
 
 ### Keeper rank
 
-Every moment earns **XP**, and the gold ring fills toward your next level. Your level also shows in the tank, beside Generation.
+**XP rewards understanding, never time:** watching longer or feeding more earns nothing by itself. Discoveries earn **XP**, and the gold ring fills toward your next level. Your level also shows in the tank, beside Generation.
 
 | You earn | XP |
 | --- | --- |
-| Each generation | 5 |
-| Feeding (a few times a generation) | 2 |
 | Adopting a fish | 20 |
 | A milestone for your fish | 30 |
 | Your fish's line continues | 10 |
 | A new species in the Bestiary | 15 |
 | A new word in the Word Book | 40 |
-| Weathering a surprise | 80 |
+| Weathering a surprise | 80 the first time for each kind, then 20 |
+| A neuron role you decode (Neuron Atlas) | 25 |
+| A neuron experiment (your first 5) | 20 |
+| A prediction you get right | 60 |
 | A breakthrough (common · rare · legendary) | 60 · 150 · 400, plus 100 the first time ever |
 | A mission star | 50 each |
 | The daily world | 200, plus 20 per day of streak |
 
-The titles climb from **Novice Keeper** to Tide Watcher, Reef Tender, Current Reader, Shoal Shepherd, Lineage Keeper, Language Scholar, Ocean Architect, Evolution Sage and finally **Creator** at level 40. Every level up gets its own announcement, with a Share button.
+The titles climb from **Novice Keeper** to Tide Watcher, Reef Tender, Current Reader, Shoal Shepherd, Lineage Keeper, Language Scholar, Ocean Architect, Evolution Sage and finally **Creator** at level 40. Every level up gets its own announcement, with a Share button. Levels unlock **tools, not decorations**: level 3 lets you silence neurons, level 4 unlocks the Chaos storyteller.
 
 ### Word Book: collect all 20 words
 
@@ -55,7 +56,12 @@ Any species that reaches 5 swimmers gets a card: its colour, its biggest populat
 
 ### Surprises: a world that keeps changing
 
-Every few generations (about one in three) something happens in the tank. Each surprise you weather earns 80 XP and counts on the Keeper card.
+Every few generations something happens in the tank. A **storyteller** decides, and you choose which one with the ✨ button on the Keeper card:
+
+- **Calm:** rare, gentle surprises (blooms and whirlpools).
+- **Classic:** about one generation in three. It reads the tank: when your fish are thriving it sends the Shadow or a drought; when they're struggling it sends a bloom. The Keeper card says which surprise came and why.
+- **Chaos** (level 4): frequent, longer surprises.
+- **Off:** a calm tank.
 
 | Surprise | What happens |
 | --- | --- |
@@ -68,7 +74,7 @@ Every few generations (about one in three) something happens in the tank. Each s
 
 ![A whirlpool spinning up in the water](manual/k-whirlpool.png)
 
-Surprises change evolution for real: species that cope do better. Turn them off with **✨ Surprises** on the Keeper card. They never happen during missions or the daily world.
+Surprises change evolution for real: species that cope do better. They never happen during missions or the daily world.
 
 ### The director
 
@@ -97,13 +103,47 @@ Leave for more than 3 minutes (close the page, lock the phone, switch apps) and 
 
 ### Daily world
 
-Each day the Keeper card offers **today's world**. Everyone gets the same starting tank, the same goal and 25 generations. Like a mission, your own world waits safely at home (tap **Return home** afterwards). Finish it to earn XP and grow your **🔥 streak**; miss a day and the streak starts again.
+Each day the Keeper card offers **today's world**. Everyone gets the same starting tank, the same goal and 25 generations. Like a mission, your own world waits safely at home (tap **Return home** afterwards). Finish it to earn XP and grow your **🔥 streak**. Streaks are forgiving: every 7 days in a row earns a ❄ freeze that bridges one missed day, the count of days you've played never goes down, and Genesis never nags you about a broken streak.
 
 ### Share cards
 
 **⤴ Share** turns the moment into a 1080 × 1350 picture: your tank, the title, your generation, species and words, and your keeper rank. It's on every breakthrough, level up, mission, recap and line story, plus the Keeper card and Your Fish. On the iPhone it opens the share sheet (Messages, Instagram, Save Image).
 
 ![A share card](manual/k-sharecard.png)
+
+## 🧠 The lab: neurons, world codes and predictions
+
+![The neuron reader: tap a neuron to see what it responds to](manual/n-reader.png)
+
+### Memory neurons
+
+Grown neurons can now evolve **memory**. Each one has a time constant τ (tau, 1 to 12). With τ 1 it reacts instantly; with a higher τ its activity fades slowly, so the fish keeps a trace of what it just sensed, like where the food was before it lost sight of it. Memory neurons have a **dashed lavender ring** in the brain view. Evolution decides which fish need them.
+
+### Read a neuron
+
+Tap any grown neuron (or STEER, DASH, VOICE) in the brain view. The reader listens to what the fish senses while it swims and shows:
+
+- its **activity** as a live line;
+- its **memory** (τ), if it has one;
+- what it **responds to**, in plain words: "it just turned left", "food on the right", "hunger", "hearing a cyan call". The number r is how strongly (from −1 to +1). Keep the fish selected for a few seconds so the reader has enough to go on.
+
+Every new kind of response you decode goes into your **Neuron Atlas** (22 to find) and earns 25 XP.
+
+### Silence a neuron (level 3)
+
+Tap **✂ Silence it** to switch that neuron off in this fish, like a neuroscientist's lesion experiment. The neuron gets a red ✕, and the reader compares how many lights the fish catches per 100 ticks before and after. Does it still find food? Does it stop turning? **↺ Restore it** switches it back on. Silencing only affects that one fish for its current life.
+
+![A silenced neuron and the before/after catch rate](manual/n-lesion.png)
+
+### World codes
+
+Every Genesis 4 world has a **code** on the Keeper card, such as `G4-ABC123-160-0-90-12-2`: its seed, swimmers, map, lights, mutation and storyteller. The same code gives **the same world and the same evolution**, generation for generation, until someone intervenes (feeding, calling, changing settings or silencing a neuron). **Copy** it and send it to a friend; **Open a code** to play theirs. Your own world waits at home, as with missions. On a website, the copied link opens the world directly.
+
+### Predictions
+
+Once there are at least three big species, the Keeper card asks: **which species will grow the most in 3 generations?** Pick one. When the time comes you see how each one changed. A correct call earns 60 XP; a wrong one costs nothing. Your record (right / total) stays on the card.
+
+![The Keeper card with a prediction, the storyteller and the world code](manual/n-keeper.png)
 
 ---
 
@@ -290,6 +330,13 @@ The chart plots mean lights (gold), founding families (mint), shared meaning (pi
 - **Story mode.** Name founders after people you know and let the Chronicle write their history.
 - **Challenge a friend.** Race through the missions for three stars each.
 
+**Lab tricks**
+
+- Neurons with memory often respond to *last turn* or *food behind*: they remember. Silence one and watch the fish lose its way.
+- Read the VOICE output: when it responds to *food close*, that fish is announcing food.
+- Send a friend your world code before a big surprise, then compare whose fish did better after intervening differently.
+- Predictions are easiest right after a surprise: which species copes best with the Shadow?
+
 **Collector tricks**
 
 - Words need evidence, and big tanks gather it faster: try 400 or 1,000 swimmers.
@@ -331,5 +378,5 @@ Install: open `ios/Genesis.xcodeproj` in Xcode, choose your Apple ID under Signi
 | The world reset | Browser saves can be cleared by Safari. Use Download world to keep important worlds |
 | Missions look stuck | Check the generations left; Return home brings your world back |
 | The camera moved by itself | That's the director showing a big moment. Touch the tank to skip, or turn off 🎬 Director |
-| Food vanished or a dark shape appeared | A surprise: Drought or the Shadow. It passes. Turn off ✨ Surprises if you prefer a calm tank |
+| Food vanished or a dark shape appeared | A surprise: Drought or the Shadow. It passes. Set the ✨ storyteller to Off for a calm tank |
 | My keeper level is gone | Rank, Word Book and Bestiary are stored in this browser. Safari can clear site data; the iPhone app keeps its own |
