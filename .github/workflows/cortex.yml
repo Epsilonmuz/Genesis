@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'cortex.html'
+      - 'cortex-body.html'
+      - 'cortex-body.test.cjs'
       - 'cortex.test.cjs'
       - 'package_genesis.py'
       - '.github/workflows/cortex.yml'
@@ -17,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test cortex.test.cjs
+      - run: node --test cortex.test.cjs cortex-body.test.cjs
       - run: |
           python -m pip install Pillow
           python package_genesis.py
@@ -25,3 +27,6 @@ jobs:
           unzip -p dist/Genesis-Web.zip cortex.html | cmp - cortex.html
           unzip -p dist/Genesis-Web.zip sw.js | grep -Fq '"cortex.html"'
           unzip -p dist/Genesis-Web.zip index.html | grep -Fq 'href="./cortex.html"'
+          unzip -p dist/Genesis-Web.zip cortex-body.html | cmp - cortex-body.html
+          unzip -p dist/Genesis-Web.zip sw.js | grep -Fq '"cortex-body.html"'
+          unzip -p dist/Genesis-Web.zip index.html | grep -Fq 'href="./cortex-body.html"'
