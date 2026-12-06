@@ -1,5 +1,9 @@
 # Genesis
 
+## [Launch Cortex Body](https://epsilonmuz.github.io/Genesis/cortex-body.html)
+
+Give a simulated creature a cue and watch its neural controller steer real motor dynamics. [Controls, evidence, and methods](docs/EMBODIED.md).
+
 ## [Launch Genesis Cortex](https://epsilonmuz.github.io/Genesis/cortex.html)
 
 Inspect spiking neurons, test delayed reward and remove a feedback connection to see what memory it supports. [Experiments, controls, and research roadmap](docs/CORTEX.md).
