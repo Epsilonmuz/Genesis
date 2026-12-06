@@ -21,8 +21,9 @@ if(location.protocol!=='file:' && 'serviceWorker' in navigator)
 web['minds.html']=Path('minds.html').read_bytes()
 web['cortex.html']=Path('cortex.html').read_bytes()
 web['wilds.html']=Path('wilds.html').read_bytes()
+web['expedition.html']=Path('expedition.html').read_bytes()
 web['cortex-body.html']=Path('cortex-body.html').read_bytes()
-web['index.html']=web['index.html'].replace(b'<header class=top>',b'<a style="display:inline-block;color:#7ee9d1;padding:10px 0;font-weight:bold" href="./wilds.html">Play Genesis Wilds &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./cortex-body.html">Cortex Body &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./cortex.html">Circuit Lab &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./minds.html">Open Genesis Minds / Laboratorio de inteligencia &#8599;</a><header class=top>',1)
+web['index.html']=web['index.html'].replace(b'<header class=top>',b'<a style="display:inline-block;color:#7ee9d1;padding:10px 0;font-weight:bold" href="./expedition.html">Play Storm Relay &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./wilds.html">Genesis Wilds &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./cortex-body.html">Cortex Body &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./cortex.html">Circuit Lab &#8599;</a> &nbsp; <a style="color:#7ee9d1" href="./minds.html">Open Genesis Minds / Laboratorio de inteligencia &#8599;</a><header class=top>',1)
 web['words.html']=Path('words.html').read_bytes()
 version=hashlib.sha256(b''.join(web.values())).hexdigest()[:16]
 web['sw.js']=("""const prefix='genesis:'+self.registration.scope+':',key=prefix+'%s',files=%s;
