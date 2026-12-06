@@ -5,7 +5,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] || 'shots';
 mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=9555', '--user-data-dir=/tmp/genesis-chrome', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars', '--remote-debugging-port=9555', '--user-data-dir=/tmp/genesis-chrome', 'about:blank'], { stdio: 'ignore' });
 let ws; for (let i = 0; i < 60; i++) { try { const l = await (await fetch('http://127.0.0.1:9555/json')).json(); const p = l.find((x) => x.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {} await sleep(500); }
 await new Promise((r) => ws.addEventListener('open', r));
 let id = 0; const pend = new Map(), errors = [];
@@ -43,18 +43,51 @@ await js('cam.z=1;camClamp();pick=7;run=true'); await sleep(600);
 await js('for(let i=0;i<6;i++)$("step").onclick();setMode("live")'); await sleep(1500);
 const hist = await js(`(()=>{const c=$('plot'),r=c.getBoundingClientRect();graph();const p=plotPts[2];c.dispatchEvent(new MouseEvent('click',{clientX:r.left+p.x/900*r.width,clientY:r.top+p.y/230*r.height,bubbles:true}));return {view,run,g:current().g}})()`);
 check(hist.view === 2 && hist.run === false, 'clicking the chart opens that snapshot', JSON.stringify(hist));
-await shot('after_desktop_history'); await js('setMode("live");pick=7;cam.follow=false'); await sleep(1200); await shot('after_desktop');
-await js('pick=7;$("follow").onclick()'); await sleep(1800); await shot('after_desktop_follow'); await js('cam.follow=false;cam.z=1;camClamp()');
+await shot('v2_desktop_history'); await js('setMode("live");pick=7;cam.follow=false'); await sleep(1200); await shot('v2_desktop');
+await js('pick=7;$("follow").onclick()'); await sleep(1800); await shot('v2_desktop_follow'); await js('cam.follow=false;cam.z=1;camClamp()');
 // keyboard
 await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check((await js('run')) === false, 'Space pauses'); await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check(await js('run'), 'Space resumes');
+// talking brains, sound and language switch
+const br = await js(`(()=>{const p=s.p[0];p.a[75]=4;for(let i=69;i<75;i++)p.a[i]=0;tick();return {o:p.o,genes:p.a.length,brainW:$('brain').width}})()`);
+check(br.genes === 83 && br.o > .99 && br.brainW > 0, 'talking brain: voice output and brain view', JSON.stringify(br));
+await js('$("sound").onclick()'); await sleep(400); const au = await js('({on:A.on,state:A.c&&A.c.state})');
+check(au.on && au.state === 'running', 'sound starts on tap', JSON.stringify(au)); await js('$("sound").onclick()');
+await js('setLang("es")'); await sleep(300); const es = await js('({step:$("step").textContent,title:document.querySelector("[data-t=langT]").textContent,lang:document.documentElement.lang})');
+check(es.step === 'Siguiente generación' && es.title === 'LENGUAJE' && es.lang === 'es', 'Spanish switch', JSON.stringify(es));
+await shot('v2_desktop_es'); await js('setLang("en")');
+// an original-format save in this browser is upgraded and its original copy is left alone
+const mig = await js(`(()=>{const z=JSON.parse(JSON.stringify(s));for(const p of z.p){p.a=p.a.slice(0,27);delete p.o;delete p.e;delete p.h}delete z.c;delete z.v;const legacy=JSON.stringify({s:z,H:[]});removeEventListener('pagehide',checkpoint);localStorage.removeItem('epsilonGenesis02');localStorage.setItem('epsilonGenesis01',legacy);return legacy.length})()`);
+await cmd('Page.reload'); await sleep(2500);
+const mg = await js(`({genes:s.p[0].a.length,zeros:upgradedAtBoot,old:JSON.parse(localStorage.getItem('epsilonGenesis01')).s.p[0].a.length,frames})`);
+check(mg.genes === 83 && mg.zeros && mg.old === 27 && mg.frames > 20, 'original save upgraded at startup, original copy untouched', JSON.stringify(mg));
+await js('checkpoint()');
+// play: name a swimmer, breakthrough announcement, call mode, missions and home
+const nm = await js(`(()=>{setMode('live');pick=3;$('nameBtn').onclick();$('nameIn').value='Nova';$('nameBox').requestSubmit();return {n:s.p[3].n,hidden:$('nameBox').hidden}})()`);
+check(nm.n === 'Nova' && nm.hidden, 'naming a swimmer', JSON.stringify(nm));
+await js('scrollTo(0,0);pick=3;cam.z=3;cam.x=s.p[3].x;cam.y=s.p[3].y;camClamp();run=false;pause(true)'); await sleep(700); await shot('v3_named'); await js('cam.z=1;camClamp();pause(false)');
+await js('scrollTo(0,0)');await js(`delete s.bt.word25;unlock('word25',s.g)`); await sleep(1400);
+const bo = await js(`({vis:!$('bt').hidden,cls:$('bt').className,txt:$('bt').textContent})`);
+check(bo.vis && /show/.test(bo.cls) && /First Word/.test(bo.txt), 'breakthrough announcement appears', bo.txt.slice(0, 40)); await shot('v3_breakthrough');
+await js(`$('bt').click()`); await sleep(700); check(await js(`$('bt').hidden`), 'tapping the announcement closes it');
+const cl = await js(`(()=>{qa('#tapSeg button')[1].click();const c=$('sea'),r=c.getBoundingClientRect();for(const t of ['pointerdown','pointerup'])c.dispatchEvent(new PointerEvent(t,{clientX:r.left+r.width*.5,clientY:r.top+r.height*.5,pointerId:5,bubbles:true}));const out={mode:tapMode,ans:!!ans||pick>=0,hand:!!s.hand};qa('#tapSeg button')[0].click();return out})()`);
+check(cl.mode === 'call' && cl.ans, 'call mode starts a call', JSON.stringify(cl));
+const g0 = await js('s.g');
+const ms1 = await js(`(()=>{const b=document.querySelector('#msList button[data-ms=talk]');b.click();return {armed:msArm,g:s.g}})()`);
+await sleep(300);
+const ms2 = await js(`(()=>{document.querySelector('#msList button[data-ms=talk]').click();return {id:s.ms&&s.ms.id,g:s.g,home:!!localStorage.getItem('epsilonGenesisHome')}})()`);
+check(ms1.armed === 'talk' && ms1.g === g0 && ms2.id === 'talk' && ms2.g === 1 && ms2.home, 'mission needs two taps, then your world goes home', JSON.stringify([ms1, ms2]));
+await sleep(1200); await js(`document.getElementById('msCard').scrollIntoView()`); await sleep(500); await shot('v3_missions'); await js('scrollTo(0,0)');
+await js(`document.getElementById('homeBtn').click()`); await sleep(400);
+check((await js('({g:s.g,ms:!!s.ms})')).g >= g0 && !(await js('!!s.ms')), 'Return home restores your world');
+await js(`document.getElementById('btCard').scrollIntoView()`); await sleep(400); await shot('v3_badges'); await js('scrollTo(0,0)');
 const nw = await js(`(()=>{const g0=s.g;$('reset').onclick();const after1=s.g;$('reset').onclick();return {g0,after1,after2:s.g,H:H.length}})()`);
 check(nw.after1 === nw.g0 && nw.after2 === 1 && nw.H === 0, 'New world needs a second tap, then starts fresh', JSON.stringify(nw));
 for (let i = 0; i < 4; i++) await js('$("step").onclick()'); await js('setMode("live")');
 // phone widths (the saved world carries over)
 for (const w of [390, 320]) { await open(w, 844); const m = await js('({sw:document.documentElement.scrollWidth,cw:innerWidth,frames})');
-  check(m.sw <= m.cw + 1, `no horizontal overflow at ${w}px`, JSON.stringify(m)); check(m.frames > 20, `animates at ${w}px`); await shot(`after_${w}`); await shot(`after_${w}_full`, true); }
+  check(m.sw <= m.cw + 1, `no horizontal overflow at ${w}px`, JSON.stringify(m)); check(m.frames > 20, `animates at ${w}px`); await shot(`v2_${w}`); await shot(`v2_${w}_full`, true); }
 // rotation
-await open(844, 390); check((await js('frames')) > 20, 'landscape phone animates'); await shot('after_landscape');
+await open(844, 390); check((await js('frames')) > 20, 'landscape phone animates'); await shot('v2_landscape');
 check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
 console.log(`${pass} passed, ${fail} failed`);
 ws.close(); chrome.kill(); process.exit(fail ? 1 : 0);
