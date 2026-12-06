@@ -1,5 +1,9 @@
 # Genesis
 
+## [Play Genesis Wilds](https://epsilonmuz.github.io/Genesis/wilds.html)
+
+Teach Nomi by example, send it out alone, and earn seals across three worlds. [How to play and what the creature learns](docs/WILDS.md).
+
 ## [Launch Cortex Body](https://epsilonmuz.github.io/Genesis/cortex-body.html)
 
 Give a simulated creature a cue and watch its neural controller steer real motor dynamics. [Controls, evidence, and methods](docs/EMBODIED.md).
