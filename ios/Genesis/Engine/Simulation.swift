@@ -111,8 +111,26 @@ final class Simulation: ObservableObject {
     static var saveURL: URL { documents.appendingPathComponent("Genesis World.genesis") }
     private static var legacySaveURL: URL { documents.appendingPathComponent("Genesis World.json") }
 
+    /// `-GenesisSmokeTest <population>`: start a fresh seeded world at MAX speed and write
+    /// Documents/smoke.json after 20 s. Used by the GitHub simulator check.
+    private static var smokePopulation: Int? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-GenesisSmokeTest"), i + 1 < args.count else { return nil }
+        return Int(args[i + 1])
+    }
+    private var totalTicks = 0
+
     init() {
-        let (w, startNote) = Simulation.loadOrCreate()
+        let smoke = Simulation.smokePopulation
+        let loaded: (SimEngine, String?)
+        if let pop = smoke {
+            var c = WorldConfig(seed: 42)
+            c.population = pop
+            loaded = (Engines.make(c), nil)
+        } else {
+            loaded = Simulation.loadOrCreate()
+        }
+        let (w, startNote) = loaded
         world = w
         lastGeneration = w.g
         config = w.config
@@ -122,6 +140,34 @@ final class Simulation: ObservableObject {
         banner = startNote
         publishRender()
         start()
+        if smoke != nil {
+            speed = .max
+            simSpeed = 0
+            let began = CACurrentMediaTime()
+            queue.asyncAfter(deadline: .now() + 20) { self.writeSmokeReport(began: began) }
+        }
+    }
+
+    private func writeSmokeReport(began: Double) {
+        let elapsed = CACurrentMediaTime() - began
+        let last = world.history.last
+        let report: [String: Any] = [
+            "engine": world.engineName,
+            "population": world.n,
+            "generation": world.g,
+            "tick": world.t,
+            "ticks": totalTicks,
+            "seconds": elapsed,
+            "ticksPerSecond": Double(totalTicks) / max(0.001, elapsed),
+            "brainsPerSecond": Double(totalTicks) * Double(world.n) / max(0.001, elapsed),
+            "lastMeanCatch": last?.meanCatch ?? -1,
+            "lastBestCatch": last?.bestCatch ?? -1,
+            "families": world.familyCount(),
+            "cores": cores
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
+            try? data.write(to: Simulation.documents.appendingPathComponent("smoke.json"), options: .atomic)
+        }
     }
 
     private static func loadOrCreate() -> (SimEngine, String?) {
@@ -184,6 +230,7 @@ final class Simulation: ObservableObject {
         }
 
         if ran > 0 {
+            totalTicks += ran
             statTicks += ran
             statTime += CACurrentMediaTime() - now
         }
