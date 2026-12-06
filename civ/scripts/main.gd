@@ -955,6 +955,8 @@ func _update_ui() -> void:
     banner.offset_top = below + 60.0
     if inspector != null:
         inspector.offset_top = below + 10.0
+    # on a narrow screen the open inspector and the feed would overlap
+    feed.visible = not (inspector.visible and get_viewport().get_visible_rect().size.x < 820.0)
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         tribe_lbls[k].text = "%s %d  ·  food %d  wood %d  stone %d%s" % [sim.short_name(k), sim.alive_in(k).size(), int(t.stock[0]), int(t.stock[1]), int(t.stock[2]), ("  ·  " + str(t.tech.size()) + " ideas") if t.tech.size() > 0 else ""]

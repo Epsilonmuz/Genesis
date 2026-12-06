@@ -15,3 +15,17 @@ You shape the island: plant berries, grow forests, raise stone, send rain or lig
 Godot 4.4 (Compatibility renderer). GitHub Actions (`.github/workflows/civ.yml`) imports the project, runs the headless simulation tests (`tests/run_tests.gd`), exports the web build to the `civ-web` branch and exports an unsigned iPhone Xcode project.
 
 To open it yourself: install Godot 4.4, open `civ/project.godot`.
+
+## Play
+
+- **On a Mac:** install Godot 4.4.1, open `civ/project.godot`, press Play (F5).
+- **In a browser:** the `civ-web` branch holds the exported page. It must be served over HTTPS (or `localhost`); opening `index.html` from disk does not work. Add `?seed=1234` to the address to pick an island.
+- **On iPhone:** download the `GenesisTribes-ios-xcode-project` artifact from the latest Actions run, open `GenesisTribes.xcodeproj` in Xcode, choose your Apple ID team under Signing, plug in the phone and press Run.
+
+## Controls
+
+- Drag to turn the camera, pinch or scroll to zoom, two-finger drag to pan.
+- **Select** then tap a person: their life, skills and live brain. Tap a neuron in the brain to read what it responds to. **Follow** keeps the camera on them; **Bless** fills their hunger and energy and takes away their fear.
+- **Berries / Forest / Stone**: tap the land to add food, trees or rock there.
+- **Rain** makes everything on the island regrow five times faster for a while; **Lightning** burns the trees where it strikes and sends people nearby running home in fear.
+- **II / 1x / 3x / 10x** sets the speed.
