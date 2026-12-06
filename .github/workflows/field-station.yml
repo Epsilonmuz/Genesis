@@ -1,7 +1,7 @@
 name: Aquarium checks
 on:
   pull_request:
-    paths: ['index.html', 'test.cjs', '.github/scripts/browser-check.mjs', '.github/workflows/field-station.yml']
+    paths: ['minds.html', 'minds.test.cjs', 'package_genesis.py', 'index.html', 'test.cjs', '.github/scripts/browser-check.mjs', '.github/workflows/field-station.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: node minds.test.cjs
       - run: node test.cjs
       - run: |
           python3 -m http.server 8080 --bind 127.0.0.1 &
