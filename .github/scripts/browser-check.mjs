@@ -1,0 +1,60 @@
+// Real-browser checks for Genesis (headless Chrome over the DevTools protocol).
+// Usage: node .github/scripts/browser-check.mjs http://127.0.0.1:8080/ [outdir]
+import { spawn } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+const url = process.argv[2] || 'http://127.0.0.1:8080/', out = process.argv[3] || 'shots';
+mkdirSync(out, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const chrome = spawn(process.env.CHROME || 'google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=9555', '--user-data-dir=/tmp/genesis-chrome', 'about:blank'], { stdio: 'ignore' });
+let ws; for (let i = 0; i < 60; i++) { try { const l = await (await fetch('http://127.0.0.1:9555/json')).json(); const p = l.find((x) => x.type === 'page'); if (p) { ws = new WebSocket(p.webSocketDebuggerUrl); break; } } catch {} await sleep(500); }
+await new Promise((r) => ws.addEventListener('open', r));
+let id = 0; const pend = new Map(), errors = [];
+ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); }
+  if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
+  if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') errors.push(d.params.args.map((a) => a.value).join(' ')); });
+const cmd = (method, params = {}) => new Promise((r) => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const js = async (e) => (await cmd('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
+let pass = 0, fail = 0; const check = (ok, name, info = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${info ? '  ' + info : ''}`); ok ? pass++ : fail++; };
+async function open(w, h) { await cmd('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: w < 500 ? 3 : 1, mobile: w < 500 }); await cmd('Page.navigate', { url }); await sleep(2500); }
+async function shot(name, full = false) { const r = await cmd('Page.captureScreenshot', { format: 'png', captureBeyondViewport: full }); writeFileSync(`${out}/${name}.png`, Buffer.from(r.result.data, 'base64')); }
+await cmd('Runtime.enable'); await cmd('Page.enable');
+// clean storage so the check starts from a fresh world
+await cmd('Page.navigate', { url }); await sleep(800); await js('localStorage.clear()');
+await open(1280, 900);
+const t0 = await js('({g:s.g,t:s.t,frames})'); await sleep(2000); const t1 = await js('({g:s.g,t:s.t,frames,canvas:[$("sea").width,$("sea").height]})');
+check(t1.frames > 20, 'frames are being drawn', JSON.stringify(t1));
+check(t1.t !== t0.t || t1.g !== t0.g, 'cycle changes within 2 s');
+check((await js('document.getElementById("boot").hidden')) === true, 'no error panel on a healthy start');
+await js('$("play").onclick()'); const pa = await js('({g:s.g,t:s.t})'); await sleep(1200); const pb = await js('({g:s.g,t:s.t,run})');
+check(pa.t === pb.t && pa.g === pb.g && pb.run === false, 'pause holds the world still');
+await js('$("step").onclick()'); const st = await js('({g:s.g,t:s.t,run,H:H.length})');
+check(st.g === pa.g + 1 && st.t === 0 && st.run === false, 'Next generation steps exactly one generation and pauses', JSON.stringify(st));
+await js('$("play").onclick()'); await sleep(800); check(await js('run && s.t>0'), 'resume continues');
+// tap selection through real pointer events
+const sel = await js(`(()=>{const c=$('sea'),r=c.getBoundingClientRect(),p=s.p[7];run=false;cam.z=1;cam.x=450;cam.y=300;const x=r.left+p.x/900*r.width,y=r.top+p.y/600*r.height;
+  for(const t of ['pointerdown','pointerup'])c.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:y,pointerId:1,bubbles:true}));return pick})()`);
+check(sel === 7, 'tapping a swimmer selects it', 'pick=' + sel);
+const drop = await js(`(()=>{const c=$('sea'),r=c.getBoundingClientRect();pick=-1;let x=r.left+5,y=r.top+5;const n0=s.notes.length,l0=JSON.stringify(s.l[0]);
+  for(const t of ['pointerdown','pointerup'])c.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:y,pointerId:2,bubbles:true}));return {moved:JSON.stringify(s.l[0])!==l0||pick>=0}})()`);
+check(drop.moved, 'tapping water drops lights (or picks a swimmer there)');
+const zm = await js(`(()=>{const c=$('sea'),r=c.getBoundingClientRect();c.dispatchEvent(new WheelEvent('wheel',{clientX:r.left+r.width/2,clientY:r.top+r.height/2,deltaY:-400,bubbles:true,cancelable:true}));return cam.z})()`);
+check(zm > 1.5, 'wheel zoom', 'z=' + zm.toFixed(2));
+await js('cam.z=1;camClamp();pick=7;run=true'); await sleep(600);
+await js('for(let i=0;i<6;i++)$("step").onclick();setMode("live")'); await sleep(1500);
+const hist = await js(`(()=>{const c=$('plot'),r=c.getBoundingClientRect();graph();const p=plotPts[2];c.dispatchEvent(new MouseEvent('click',{clientX:r.left+p.x/900*r.width,clientY:r.top+p.y/230*r.height,bubbles:true}));return {view,run,g:current().g}})()`);
+check(hist.view === 2 && hist.run === false, 'clicking the chart opens that snapshot', JSON.stringify(hist));
+await shot('after_desktop_history'); await js('setMode("live");pick=7;cam.follow=false'); await sleep(1200); await shot('after_desktop');
+await js('pick=7;$("follow").onclick()'); await sleep(1800); await shot('after_desktop_follow'); await js('cam.follow=false;cam.z=1;camClamp()');
+// keyboard
+await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check((await js('run')) === false, 'Space pauses'); await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check(await js('run'), 'Space resumes');
+const nw = await js(`(()=>{const g0=s.g;$('reset').onclick();const after1=s.g;$('reset').onclick();return {g0,after1,after2:s.g,H:H.length}})()`);
+check(nw.after1 === nw.g0 && nw.after2 === 1 && nw.H === 0, 'New world needs a second tap, then starts fresh', JSON.stringify(nw));
+for (let i = 0; i < 4; i++) await js('$("step").onclick()'); await js('setMode("live")');
+// phone widths (the saved world carries over)
+for (const w of [390, 320]) { await open(w, 844); const m = await js('({sw:document.documentElement.scrollWidth,cw:innerWidth,frames})');
+  check(m.sw <= m.cw + 1, `no horizontal overflow at ${w}px`, JSON.stringify(m)); check(m.frames > 20, `animates at ${w}px`); await shot(`after_${w}`); await shot(`after_${w}_full`, true); }
+// rotation
+await open(844, 390); check((await js('frames')) > 20, 'landscape phone animates'); await shot('after_landscape');
+check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
+console.log(`${pass} passed, ${fail} failed`);
+ws.close(); chrome.kill(); process.exit(fail ? 1 : 0);
