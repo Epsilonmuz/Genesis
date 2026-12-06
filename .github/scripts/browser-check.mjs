@@ -47,6 +47,9 @@ await shot('after_desktop_history'); await js('setMode("live");pick=7;cam.follow
 await js('pick=7;$("follow").onclick()'); await sleep(1800); await shot('after_desktop_follow'); await js('cam.follow=false;cam.z=1;camClamp()');
 // keyboard
 await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check((await js('run')) === false, 'Space pauses'); await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check(await js('run'), 'Space resumes');
+const nw = await js(`(()=>{const g0=s.g;$('reset').onclick();const after1=s.g;$('reset').onclick();return {g0,after1,after2:s.g,H:H.length}})()`);
+check(nw.after1 === nw.g0 && nw.after2 === 1 && nw.H === 0, 'New world needs a second tap, then starts fresh', JSON.stringify(nw));
+for (let i = 0; i < 4; i++) await js('$("step").onclick()'); await js('setMode("live")');
 // phone widths (the saved world carries over)
 for (const w of [390, 320]) { await open(w, 844); const m = await js('({sw:document.documentElement.scrollWidth,cw:innerWidth,frames})');
   check(m.sw <= m.cw + 1, `no horizontal overflow at ${w}px`, JSON.stringify(m)); check(m.frames > 20, `animates at ${w}px`); await shot(`after_${w}`); await shot(`after_${w}_full`, true); }

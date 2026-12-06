@@ -34,12 +34,13 @@
   - archive capped at 120
   - an old-format save round-trips
   - Live/Paused/History modes, tap-to-select, tap-to-drop and the brain/chart drawing all run.
-- `node .github/scripts/browser-check.mjs http://127.0.0.1:8080/ shots`: **18/18 passed** in headless Chrome 13x (Linux):
+- `node .github/scripts/browser-check.mjs http://127.0.0.1:8080/ shots`: **19/19 passed** in headless Chrome 13x (Linux):
   - frames drawn; the cycle changes within 2 s; no error panel on a healthy start
   - pause holds; Next generation steps exactly one and pauses; resume continues
   - tapping a swimmer selects it (real pointer events); tapping water drops lights
   - wheel zoom works; clicking the chart opens that snapshot; Space pauses and resumes
   - no horizontal overflow at **390 px** and **320 px**; it animates at both widths and in landscape (844×390)
+  - New world needs a second tap, then starts fresh (pop-up dialogs replaced with in-page ones)
   - no page errors
 
 ## Not verified (needs a real device)

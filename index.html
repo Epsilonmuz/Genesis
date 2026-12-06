@@ -40,6 +40,7 @@ h1{font:600 46px/1.05 Georgia,"Times New Roman",serif;margin:6px 0 2px;letter-sp
 /* transport */
 .transport{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 4px}
 #play{min-width:132px;font-weight:700;background:linear-gradient(#8ff3d9,#5fd6ba);color:#062621;border:0;display:inline-flex;align-items:center;gap:8px;justify-content:center;box-shadow:0 8px 24px -8px rgba(111,227,200,.6)}
+button.warn{border-color:var(--coral);color:var(--coral)}
 #play.paused{background:linear-gradient(#ffe2a0,#ffc35c);color:#2b1a02;box-shadow:0 8px 24px -8px rgba(255,206,113,.6)}
 .spacer{flex:1}
 .kbd{font-size:11.5px;color:var(--faint)}
@@ -186,7 +187,7 @@ function restore(t){let b=JSON.parse(t),num=Number.isFinite;if(!Array.isArray(b.
 
 // =============================================================== UI STATE
 const G=globalThis,DPR=()=>Math.min(2,G.devicePixelRatio||1),qa=sel=>Array.from(document.querySelectorAll?.(sel)??[]);
-let saved=null,famFocus=-1,cam={z:1,x:450,y:300,follow:false},fx=[],trails=[],frames=0,lastUI=0,shownG=0,time=0,timer=null,hover=-1;
+let armed=0,saved=null,famFocus=-1,cam={z:1,x:450,y:300,follow:false},fx=[],trails=[],frames=0,lastUI=0,shownG=0,time=0,timer=null,hover=-1;
 const hue=f=>(f*137.508)%360,col=(f,l=67,a=1)=>`hsla(${hue(f)},78%,${l}%,${a})`;
 function pause(v){run=!v;let b=$('play');b.innerHTML=run?'<span>❚❚</span> Pause':'<span>▶</span> Resume';b.classList?.toggle('paused',!run)}
 function setMode(m){if(m==='live'){view=-1;clearInterval(timer);pause(false)}else if(m==='paused'){view=-1;pause(true)}else{if(!H.length){toast('History starts after generation 1');return}pause(true);view=H.length-1;pick=-1}}
@@ -195,7 +196,7 @@ function toast(t){let e=$('toast');e.textContent=t;e.classList?.add('show');clea
 // =============================================================== CONTROLS
 $('play').onclick=()=>{view=-1;pause(run)};
 $('step').onclick=()=>{pause(true);view=-1;let g=s.g;while(s.g===g)tick()};
-$('reset').onclick=()=>{if(confirm('Replace this world? Download it first to keep it.')){fresh();pause(false);checkpoint();trails=[];toast('A new world with 160 founding families')}};
+$('reset').onclick=()=>{let b=$('reset');if(!armed){armed=1;b.textContent='Tap again to replace';b.classList?.add('warn');toast('This replaces your world · download it first to keep it');clearTimeout(armed.t);setTimeout(()=>{armed=0;b.textContent='New world';b.classList?.remove('warn')},3500);return}armed=0;b.textContent='New world';b.classList?.remove('warn');fresh();pause(false);checkpoint();trails=[];toast('A new world with 160 founding families')};
 for(let id of ['world','food','mut'])$(id).oninput=()=>{view=-1;s.w=$('world').value;s.n=+$('food').value;s.m=+$('mut').value;if(id!=='mut')scatter();note(s.w+', '+s.n+' lights, '+s.m+'% mutation');dirty=true};
 $('seek').oninput=()=>{pause(true);view=+$('seek').value;pick=-1;if(view>=H.length)view=-1};
 $('live').onclick=()=>{clearInterval(timer);view=pick=-1;pause(false)};
@@ -208,7 +209,7 @@ $('zin').onclick=()=>zoomAt(cam.x,cam.y,1.4);$('zout').onclick=()=>zoomAt(cam.x,
 $('insFam').onclick=()=>{let q=focusSwimmer();famFocus=famFocus===q.f?-1:q.f};
 $('insClear').onclick=()=>{pick=-1;famFocus=-1};
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pack()],{type:'application/json'}));a.download='Genesis-G'+s.g+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('World downloaded')};
-$('load').onchange=async e=>{try{restore(await e.target.files[0].text());pause(true);checkpoint();trails=[];toast('World restored · press Resume')}catch{alert('Cannot read this world. Nothing was changed.')}};
+$('load').onchange=async e=>{try{restore(await e.target.files[0].text());pause(true);checkpoint();trails=[];toast('World restored · press Resume')}catch{toast('Cannot read this file · nothing was changed')}};
 addEventListener('keydown',e=>{if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;let k=e.key;
  if(k===' '){e.preventDefault();$('play').onclick()}else if(k==='n'||k==='N')$('step').onclick();else if('1234'.includes(k)&&k.length===1)qa('#speedSeg button')[+k-1]?.onclick();
  else if(k==='f'||k==='F')$('follow').onclick();else if(k==='h'||k==='H')setMode('history');else if(k==='l'||k==='L')$('live').onclick();
