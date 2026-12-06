@@ -4,7 +4,7 @@ name: iOS build
 # Unsigned: this proves the code builds. Installing on a phone still needs signing (see ios/README.md).
 on:
   push:
-    branches: [ios-app, genesis-all]
+    branches: [ios-app, genesis-all, main, keeper]
     paths: ['ios/**', 'index.html', '.github/workflows/ios-build.yml']
   workflow_dispatch:
 
