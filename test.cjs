@@ -23,6 +23,8 @@ if(baseline){
 // ---------------------------------------------------------------- 2. engine, saves and UI paths
 const C=page(src)
 vm.runInContext(`
+// a fresh page starts a Genesis 4 world; the classic checks below run on a classic world
+assert.equal(s.v,4);fresh()
 // original baseline checks
 assert.equal(s.p.length,160);assert.equal(s.p[0].a.length,83);assert.equal(s.v,2)
 assert.equal(wrap(896,900),-4)
@@ -98,5 +100,32 @@ tap(w[0],w[1]);assert(ans&&ans.n0===0);for(let i=0;i<20;i++){s.p[i].x=w[0]+i;s.p
 // imports with a bad name or mission are refused
 {let z=JSON.parse(JSON.stringify(s));z.p[0].n='x'.repeat(30);assert.throws(()=>restore(JSON.stringify({s:z,H:[]})));z=JSON.parse(JSON.stringify(s));z.ms={id:5};assert.throws(()=>restore(JSON.stringify({s:z,H:[]})))}
 setLang('es');lastUI=0;btKey=msKey='';draw();setLang('en')
-console.log('PASS: engine v2, signals, saves, languages and UI paths with a stubbed DOM. Real browser checks still required.')
+// ---- Genesis 4: growing brains, two parents, species, lifetime learning, water, hall of fame, information
+{fresh4(160);s.m=15;assert.equal(s.v,4);assert.equal(s.p.length,160);assert(s.sp.length>=1)
+ for(let i=0;i<600*3;i++)tick();assert.equal(s.g,4);assert.equal(H.length,3);assert(H[0].p[0].g===undefined&&H[0].p[0].t.length===3,'snapshots are slim')
+ assert(s.p.every(p=>p.g.c.every((c,i,a)=>!i||a[i-1][0]<c[0])),'connections sorted by innovation');assert(s.p.every(p=>s.sp.some(z=>z.id===p.sp)),'every swimmer has a species')
+ assert(Object.keys(s.me).length>=5,'hall of fame filled');let flow=0;for(let k=0;k<FCN;k++)flow=Math.max(flow,Math.abs(FU[k])+Math.abs(FV[k]));assert(flow>.01,'the water moves')
+ // a reward strengthens recently active connections (lifetime learning), and a probe changes nothing
+ {let p=s.p[0];p.g.t[2]=1;STATE.delete(p);p.L=p.g.c.map(()=>0);for(let i=0;i<5;i++){IN.fill(.5);think4(p,true)}reward(p,1);assert(p.L.some(v=>v!==0),'learned');const d=JSON.stringify(p);probe4(p,true);assert.equal(JSON.stringify(p),d)}
+ // crossover keeps innovations aligned; compatibility is zero for a genome with itself
+ {let A=s.p[1],B=s.p[2],c=cross(A,B);assert(c.c.every(x=>A.g.c.some(y=>y[0]===x[0])),'child genes come from the fitter parent');assert.equal(compat(A.g,A.g),0)}
+ // mutation grows brains: force structural mutations
+ {let g=JSON.parse(JSON.stringify(s.p[3].g)),n0=hidden(g);const m0=s.m;s.m=100;for(let i=0;i<30;i++)mutate4(g);s.m=m0;assert(hidden(g)>n0,'neurons grew');assert(g.c.length<=260)}
+ // zero mutation: genes copy exactly (crossover only mixes existing genes)
+ {s.m=0;const set=new Set(s.p.flatMap(p=>p.g.c.map(c=>c.slice(0,4).join())));next4();assert(s.p.every(p=>p.g.c.every(c=>set.has(c.slice(0,4).join()))),'no new genes or weights at 0%');s.m=15}
+ // information in bits: none for independent counts, one bit for a perfect code
+ assert.equal(bits([10,10,10,10,10,10]),0);assert(Math.abs(bits([50,0,0,0,0,50])-1)<1e-9)
+ // round trip, slim history, and atomic rejection of broken Genesis 4 files
+ {const d=pack();restore(d);assert.equal(pack(),d,'Genesis 4 round trip');const before=pack(),bad=[];const cp=()=>JSON.parse(d)
+  {let b=cp();b.s.p[0].g.c[0][2]=3;bad.push(b)}{let b=cp();b.s.p[0].sp=99999;bad.push(b)}{let b=cp();b.s.p.pop();bad.push(b)}{let b=cp();b.s.nid=1e9;bad.push(b)}{let b=cp();b.s.fl={u:[1],v:[1]};bad.push(b)}{let b=cp();b.s.sp[0].name='x'.repeat(40);bad.push(b)}{let b=cp();b.H[0].p[0].t=[1];bad.push(b)}
+  for(const b of bad)assert.throws(()=>restore(JSON.stringify(b)));assert.equal(pack(),before,'atomic reject')}
+ // revive a hall-of-fame champion into the tank
+ {const k=Object.keys(s.me)[0],n0=s.p.length;revive(+k);assert.equal(s.p.length,n0);assert(s.p.some(p=>JSON.stringify(p.g)===JSON.stringify(s.me[k].gn)),'champion is back')}
+ // 1000 swimmers use the spatial hash and give the same nearest light as a full scan
+ {fresh4(1000);for(let i=0;i<5;i++)tick();load(s);let ok=0;for(let i=0;i<200;i++){let p=s.p[i];useGrid=false;sense(p,i,s);let a=[TB,TBEST,NB];gridFish(N);gridLights();useGrid=true;sense(p,i,s);useGrid=false;if(a[0]===TB&&a[1]===TBEST&&a[2]===NB)ok++}assert.equal(ok,200,'grid = full scan')}
+ lastUI=0;btKey=msKey=treeKey=hofKey='';draw();graph();treeDraw();hofUI();setLang('es');draw();setLang('en')
+ // the new breakthroughs read Genesis 4 snapshots
+ {s.sp.push({id:999,par:0,g0:1,g1:5});let z={v:4,p:[{sp:1,hn:5},{sp:2,hn:0}],lm:.5,dl:[1,1]};for(const id of['species','brain5','learner','dialects'])assert(BT.find(b=>b[0]===id)[2](z),id)}
+ fresh()}
+console.log('PASS: classic engine (identical to the original), Genesis 4 engine, saves, languages and UI paths with a stubbed DOM. Real browser checks still required.')
 `,C)

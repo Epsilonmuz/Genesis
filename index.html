@@ -123,6 +123,13 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 .active .mrow b{font:700 15px/1.3 -apple-system,system-ui,sans-serif;color:var(--ink)}.active .meter div{background:linear-gradient(90deg,#6fe3c8,#ffce71)}.active small{color:var(--quiet)}
 .namebox{display:flex;gap:8px;margin-top:8px}.namebox[hidden]{display:none}.namebox input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#07131e;color:var(--ink)}
 @media(max-width:520px){.badges{grid-template-columns:repeat(3,minmax(0,1fr))}.row button{min-width:0}}
+/* genesis 4: tree of life, hall of fame */
+#tree{width:100%;aspect-ratio:900/260;display:block;border-radius:12px;background:#07131e;cursor:pointer}
+.hofwrap{display:flex;gap:6px;align-items:stretch}.hof{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.hof button{aspect-ratio:1;min-height:0;min-width:0;padding:0;border-radius:8px;background:#0a1520;border:1px solid var(--line)}.hof button.on{outline:2px solid #fff;outline-offset:1px}
+.hofy{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11.5px;color:var(--quiet);text-align:center}.hofx{text-align:center;font-size:11.5px;color:var(--quiet);margin:4px 0 0 20px}
+#hofSel{margin-top:10px;font-size:13.5px;color:var(--ink)}#hofSel .row{margin-top:8px}
+.seg.full{display:flex;width:100%}.seg.full button{flex:1}
 @media(max-width:900px){main{grid-template-columns:1fr}h1{font-size:38px}}
 @media(max-width:520px){.trh{top:auto;bottom:8px}.fl{display:none}.chip.fm{display:none}#toast{top:auto;bottom:62px;transform:translate(-50%,40%);font-size:12.5px;white-space:normal;text-align:center;width:max-content;max-width:86%}#toast.show{transform:translate(-50%,0)}.wrap{padding-left:12px;padding-right:12px}.tank{border-radius:16px}.chip{min-width:0;padding:5px 9px}.chip b{font-size:15px}.chip span{font-size:8.5px}.tl{left:8px;top:8px;gap:5px}.trh{right:8px;align-items:flex-end}.bl{left:8px;right:8px;bottom:8px}.hint{display:none}.chip.cyc svg{width:22px;height:22px}#play{flex:1}.transport .seg{order:3;width:100%;justify-content:space-between}.transport .seg button{flex:1}.kbd{display:none}}
 @media(max-width:350px){h1{font-size:32px}.ibtn{min-width:40px;min-height:40px}}
@@ -172,6 +179,11 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <h3><span data-t=btT>BREAKTHROUGHS</span><small id=btCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
       <div class=badges id=badges></div>
     </article>
+    <article class=card id=treeCard>
+      <h3><span data-t=treeT>TREE OF LIFE</span><small id=treeCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <canvas id=tree width=900 height=260 aria-label="Tree of life"></canvas>
+      <p class=note data-t=treeNote></p>
+    </article>
     <article class=card>
       <h3><span data-t=famT>FAMILIES</span><small id=famCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
       <div id=famStrip></div><div id=famList></div>
@@ -191,9 +203,16 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <h3><span data-t=langT>LANGUAGE</span></h3>
       <div class=mrow><span data-t=meaning>Shared meaning</span><b id=meanPct>0%</b></div>
       <div class=meter><div id=meanBar></div></div>
+      <div class=mrow><span data-t=info>Information</span><b id=infoBits>0.00</b></div>
+      <div class=meter><div id=infoBar></div></div>
       <p class=note data-t=langNote></p>
       <div class=sigkey><span><i style="background:#7ff6ff;box-shadow:0 0 8px #7ff6ff"></i><span data-t=sigPos></span></span><span><i style="background:#ff7ad9;box-shadow:0 0 8px #ff7ad9"></i><span data-t=sigNeg></span></span></div>
       <div class=words id=words></div>
+    </article>
+    <article class=card id=hofCard>
+      <h3><span data-t=hofT>HALL OF FAME</span><small id=hofCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <div class=hofwrap><div class=hofy data-t=hofY>louder voice →</div><div class=hof id=hof></div></div><div class=hofx data-t=hofX>faster body →</div>
+      <div id=hofSel></div><p class=note data-t=hofNote></p>
     </article>
     <article class=card>
       <h3><span data-t=worldT>WORLD CONTROLS</span></h3>
@@ -206,6 +225,8 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <label class=lbl for=food><span data-t=foodL>Available lights</span> <output id=count></output></label><input id=food type=range min=15 max=160 value=90>
       <label class=lbl for=mut><span data-t=mutL>Mutation chance</span> <output id=chance></output></label><input id=mut type=range min=0 max=50 value=12>
       <p class=note data-t=worldNote></p>
+      <div class=lbl><span data-t=popL>Swimmers in your next new world</span></div><div class="seg full" id=popSeg><button data-n=160>160</button><button data-n=400>400</button><button data-n=1000>1000</button></div>
+      <div class=lbl><span data-t=colorL>Colour swimmers by</span></div><div class="seg full" id=colSeg><button data-c=sp data-t=cSp>Species</button><button data-c=f data-t=cFam>Founding family</button></div>
     </article>
     <article class=card><h3><span data-t=notesT>FIELD NOTES</span></h3><ul id=notes></ul></article>
     <article class=card><h3><span data-t=keepT>KEEP THIS WORLD</span></h3>
@@ -214,7 +235,7 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
   </aside>
 </main>
 <details><summary data-t=expT>Your first experiment</summary><p data-t=expP></p></details>
-<details><summary data-t=insideT>Inside the simulation</summary><p data-t=in1></p><p data-t=in2></p><p data-t=in3></p></details>
+<details><summary data-t=insideT>Inside the simulation</summary><p data-t=in4></p><p data-t=in1></p><p data-t=in2></p><p data-t=in3></p></details>
 <footer>EPSILON SOUNDS · GENESIS</footer>
 </div>
 <script>
@@ -223,31 +244,48 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 // Genome: 83 numbers. Indices 0–26 are the original brain (speed, vision, four tanh units, turn bias) and work exactly as before.
 // 27–46: the four original units also read the new senses. 47–68: two new units. 69–75: voice head. 76–82: dash head.
 // A save from the original page has 27 genes: it is padded with zeros, so its swimmers behave identically until mutation finds a use for the new wiring.
-const $=id=>document.getElementById(id),N=160,T=600,GL=83,K='epsilonGenesis02',K1='epsilonGenesis01',R=Math.random,clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),wrap=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x,rand=n=>Math.floor(R()*n),r4=v=>Math.round(v*1e4)/1e4;
-let s,H=[],run=true,view=-1,pick=-1,dirty=true,onCollect=null;
-const XS=new Float64Array(N),YS=new Float64Array(N),OS=new Float64Array(N),BOOST=new Float32Array(N),IN=new Float64Array(9),HD=new Float64Array(6);
+const $=id=>document.getElementById(id),T=600,GL=83,K='epsilonGenesis02',K1='epsilonGenesis01',R=Math.random,clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),wrap=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x,rand=n=>Math.floor(R()*n),r4=v=>Math.round(v*1e4)/1e4;
+let N=160,s,H=[],run=true,view=-1,pick=-1,dirty=true,onCollect=null;
+const NMAX=1000,XS=new Float64Array(NMAX),YS=new Float64Array(NMAX),OS=new Float64Array(NMAX),BOOST=new Float32Array(NMAX),IN=new Float64Array(12),HD=new Float64Array(6);
+// spatial hash: 15 × 10 buckets of 60 units. A search walks rings of buckets outward and stops once no closer item can exist.
+// Ties go to the lowest index, so results match a scan of the whole array exactly.
+const CS=60,GC=15,GRW=10,LCELL=Array.from({length:GC*GRW},()=>[]),FCELL=Array.from({length:GC*GRW},()=>[]),LIX=new Int32Array(4096);
+const cellOf=(x,y)=>clamp(Math.floor(y/CS),0,GRW-1)*GC+clamp(Math.floor(x/CS),0,GC-1);
+let GB=-1,GD=0,GX=0,GY=0;
+const LX=new Float64Array(4096),LY=new Float64Array(4096);
+function scanCell(L,xa,ya,px,py,skip){for(let q=0;q<L.length;q++){let j=L[q];if(j===skip)continue;let x=wrap(xa[j]-px,900),y=wrap(ya[j]-py,600),d=x*x+y*y;if(d<GD||(d===GD&&GB>=0&&j<GB)){GD=d;GB=j;GX=x;GY=y}}}
+function nearestGrid(cells,px,py,r2,xa,ya,skip){let fx=clamp(Math.floor(px/CS),0,GC-1),fy=clamp(Math.floor(py/CS),0,GRW-1),ox=px-fx*CS,oy=py-fy*CS,edge=Math.max(0,Math.min(ox,CS-ox,oy,CS-oy)),K=Math.ceil(Math.sqrt(r2)/CS)+1;
+ GB=-1;GD=r2;GX=GY=0;const C=(dx,dy)=>cells[((fy+dy)%GRW+GRW)%GRW*GC+((fx+dx)%GC+GC)%GC];
+ scanCell(C(0,0),xa,ya,px,py,skip);
+ for(let k=1;k<=K;k++){let lb=(k-1)*CS+edge;if(lb*lb>GD)break;
+  for(let dx=-k;dx<=k;dx++){scanCell(C(dx,-k),xa,ya,px,py,skip);scanCell(C(dx,k),xa,ya,px,py,skip)}
+  for(let dy=-k+1;dy<k;dy++){scanCell(C(-k,dy),xa,ya,px,py,skip);scanCell(C(k,dy),xa,ya,px,py,skip)}}}
+let useGrid=false;
+function gridLights(){let n=s.l.length;for(let j=0;j<n;j++){LX[j]=s.l[j].x;LY[j]=s.l[j].y}for(let c of LCELL)c.length=0;for(let j=0;j<n;j++){let c=cellOf(LX[j],LY[j]);LCELL[c].push(j);LIX[j]=c}}
+function gridFish(n){for(let c of FCELL)c.length=0;for(let j=0;j<n;j++)FCELL[cellOf(XS[j],YS[j])].push(j)}
+function gridMoveLight(j){let c=LIX[j],L=LCELL[c],q=L.indexOf(j);if(q>=0)L.splice(q,1);LX[j]=s.l[j].x;LY[j]=s.l[j].y;let c2=cellOf(LX[j],LY[j]);LCELL[c2].push(j);LIX[j]=c2}
 let O_T=0,O_D=0,O_S=0,TB=-1,TBEST=0,TX=0,TY=0,NB=-1,NX=0,NY=0,HAND=null,onGen=null;
 // your hand: a tap or call is heard like a companion signalling +1 for 120 ticks (cyan)
 const tickNo=z=>z.g*T+z.t,handOf=z=>z.hand&&tickNo(z)-z.hand.k>=0&&tickNo(z)-z.hand.k<120?z.hand:null;
 function child(p,i){let a=p?p.a.map((v,j)=>clamp(v+(R()*100<s.m?(R()+R()-1)*(j<2?.23:.7):0),j<2?0:-4,j<2?1:4)):Array.from({length:GL},(_,j)=>j<2?R():R()*3-1.5);let c={a,f:p?p.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0,o:0,e:0,h:0};if(p&&p.n){c.n=p.n;c.nv=(p.nv||1)+1}return c}
 function light(){let x=R()*900,y=R()*600;if(s.w!=='Scattered'){let t=(s.g*T+s.t)/450;x=(s.w==='Two islands'?(R()<.5?225:675):450+290*Math.cos(t))+160*(R()+R()-1);y=(s.w==='Two islands'?300:300+150*Math.sin(t))+130*(R()+R()-1)}return {x,y}}
 function scatter(){s.l=Array.from({length:s.n},light)}
-function fresh(){s={v:2,g:1,t:0,m:12,n:90,w:'Scattered',p:[],notes:[],c:[0,0,0,0],bt:{},fed:0,hand:null};s.p=Array.from({length:N},(_,i)=>child(null,i));scatter();H=[];sync()}
-function sync(){view=pick=-1;BOOST.fill(0);$('world').value=s.w;$('food').value=s.n;$('mut').value=s.m;dirty=true}
-const score=p=>p.k-1.6*p.a[0]**2-.002*(p.e||0),avg=(a,f)=>a.reduce((v,p)=>v+f(p),0)/a.length,fams=z=>new Set(z.p.map(p=>p.f)).size;
+function fresh(){N=160;s={v:2,g:1,t:0,m:12,n:90,w:'Scattered',p:[],notes:[],c:[0,0,0,0],bt:{},fed:0,hand:null};s.p=Array.from({length:N},(_,i)=>child(null,i));scatter();H=[];sync()}
+function sync(){N=s.p.length;view=pick=-1;BOOST.fill(0);$('world').value=s.w;$('food').value=s.n;$('mut').value=s.m;dirty=true}
+const score=p=>p.k-1.6*gS(p)**2-.002*(p.e||0),avg=(a,f)=>a.reduce((v,p)=>v+f(p),0)/a.length,fams=z=>new Set(z.p.map(p=>p.f)).size;
 // shared meaning: how differently the whole population signals with food in sight versus without (0–1)
 const meaningOf=z=>{let c=z.c;return c&&c[0]&&c[2]?Math.abs(c[1]/c[0]-c[3]/c[2])/2:0};
 function note(k,...a){s.notes.unshift('G'+s.g+' · @'+[k,...a].join('|'));s.notes.length=Math.min(6,s.notes.length)}
-function next(){let f=fams(s),snap=JSON.parse(JSON.stringify(s));for(let p of snap.p)p.a=p.a.map(r4);H.push(snap);if(H.length>120)H.shift();
+function next(){if(s.v===4)return next4();meUpdate(s.p);let f=fams(s),snap=JSON.parse(JSON.stringify(s));for(let p of snap.p)p.a=p.a.map(r4);H.push(snap);if(H.length>120)H.shift();
  let m1=meaningOf(s),m0=H.length>1?meaningOf(H[H.length-2]):0;
  s.p=s.p.map(()=>{let p=s.p[rand(N)];for(let i=0;i<3;i++){let q=s.p[rand(N)];if(score(q)>score(p))p=q}return child(p)});s.g++;s.t=0;s.c=[0,0,0,0];s.hand=null;BOOST.fill(0);scatter();
  if(fams(s)<f)note('fams',fams(s));if(m0<.25&&m1>=.25)note('lang',Math.round(m1*100));dirty=true;pick=-1;if(onGen)onGen(snap)}
 function load(z){for(let i=0;i<N;i++){let p=z.p[i];XS[i]=p.x;YS[i]=p.y;OS[i]=p.o||0}}
 // senses: nearest light (as before), nearest companion and what it is signalling, hunger
-function sense(p,i,z){let a=p.a,r=35+200*a[1],best=r*r,b=-1,X=0,Y=0;
- for(let j=0;j<z.l.length;j++){let q=z.l[j],x=wrap(q.x-p.x,900),y=wrap(q.y-p.y,600),d=x*x+y*y;if(d<best){best=d;b=j;X=x;Y=y}}
+function sense(p,i,z){let r=35+200*gV(p),best=r*r,b=-1,X=0,Y=0;
+ if(useGrid){nearestGrid(LCELL,p.x,p.y,best,LX,LY,-1);b=GB;best=GD;X=GX;Y=GY}else for(let j=0;j<z.l.length;j++){let q=z.l[j],x=wrap(q.x-p.x,900),y=wrap(q.y-p.y,600),d=x*x+y*y;if(d<best){best=d;b=j;X=x;Y=y}}
  let an=Math.atan2(Y,X)-p.d;IN[0]=b<0?0:Math.sin(an);IN[1]=b<0?0:Math.cos(an);IN[2]=1-Math.sqrt(best)/r;IN[3]=p.u;
- let nb=-1,nd=r*r,nx=0,ny=0;for(let j=0;j<N;j++){if(j===i)continue;let x=wrap(XS[j]-p.x,900),y=wrap(YS[j]-p.y,600),d=x*x+y*y;if(d<nd){nd=d;nb=j;nx=x;ny=y}}
+ let nb=-1,nd=r*r,nx=0,ny=0;if(useGrid){nearestGrid(FCELL,p.x,p.y,nd,XS,YS,i);nb=GB;nd=GD;nx=GX;ny=GY}else for(let j=0;j<N;j++){if(j===i)continue;let x=wrap(XS[j]-p.x,900),y=wrap(YS[j]-p.y,600),d=x*x+y*y;if(d<nd){nd=d;nb=j;nx=x;ny=y}}
  if(HAND){let x=wrap(HAND.x-p.x,900),y=wrap(HAND.y-p.y,600),d=x*x+y*y;if(d<nd){nd=d;nb=-2;nx=x;ny=y}}
  if(nb!==-1){let a2=Math.atan2(ny,nx)-p.d;IN[4]=Math.sin(a2);IN[5]=Math.cos(a2);IN[6]=1-Math.sqrt(nd)/r;IN[7]=nb===-2?HAND.v:OS[nb]}else IN[4]=IN[5]=IN[6]=IN[7]=0;
  IN[8]=Math.min(1,(p.h||0)/300);TB=b;TBEST=best;TX=X;TY=Y;NB=nb;NX=nx;NY=ny}
@@ -257,20 +295,36 @@ function evalBrain(a){let v=a[26];
  O_T=Math.tanh(v);let sg=a[75],ds=a[82];for(let h=0;h<6;h++){sg+=a[69+h]*HD[h];ds+=a[76+h]*HD[h]}O_S=Math.tanh(sg);O_D=Math.tanh(ds)}
 // weight from input i to hidden unit h, and from hidden unit h to each output
 const wIn=(a,h,i)=>h<4?(i<4?a[2+h*6+i]:a[27+h*5+i-4]):a[47+(h-4)*11+i],wOut=(a,h,o)=>o===0?(h<4?a[2+h*6+5]:a[47+(h-4)*11+10]):o===1?a[76+h]:a[69+h];
-function tick(){let P=s.p,c=s.c;load(s);HAND=handOf(s);
+function tick(){if(s.v===4)return tick4();let P=s.p,c=s.c;load(s);HAND=handOf(s);if(N>200){gridFish(N);gridLights();useGrid=true}
  for(let i=0;i<N;i++){let p=P[i],a=p.a;sense(p,i,s);evalBrain(a);
-  p.u=O_T;p.d+=.23*p.u;p.o=O_S;if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
+  p.u=O_T;p.d+=.23*p.u;p.o=O_S;p.vs=(p.vs||0)+Math.abs(O_S);if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
   let boost=O_D;BOOST[i]=boost;if(boost>0)p.e+=boost;
   let speed=(.65+2.1*a[0])*(1+.6*boost);p.x=(p.x+speed*Math.cos(p.d)+900)%900;p.y=(p.y+speed*Math.sin(p.d)+600)%600;
-  if(TBEST<64&&TB>=0){p.k++;p.h=0;if(s.l[TB].u){p.fd=(p.fd||0)+1;s.fed=(s.fed||0)+1}if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light()}else p.h++}
- if(++s.t>=T)next()}
+  if(TBEST<64&&TB>=0){p.k++;p.h=0;if(s.l[TB].u){p.fd=(p.fd||0)+1;s.fed=(s.fed||0)+1}if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light();if(useGrid)gridMoveLight(TB)}else p.h++;miCount(O_S,TB>=0,p)}
+ useGrid=false;if(++s.t>=T)next()}
 // what a brain says with food ahead versus with nothing in sight (used for the family dictionary)
 function probe(a,food){IN.fill(0);if(food){IN[1]=1;IN[2]=.6}IN[8]=.3;evalBrain(a);return O_S}
-function pack(){return JSON.stringify({v:2,s,H})}
-function checkpoint(){try{localStorage.setItem(K,JSON.stringify({v:2,s,H:H.slice(-12)}));saved=new Date();$('msg').textContent=t('saved',saved.toLocaleTimeString())}catch{$('msg').textContent=t('storeFail')}}
+function pack(){stash();return JSON.stringify({v:s.v===4?4:2,s,H})}
+function checkpoint(){try{stash();localStorage.setItem(K,JSON.stringify({v:s.v===4?4:2,s,H:H.slice(N>160?-4:-12)}));saved=new Date();$('msg').textContent=t('saved',saved.toLocaleTimeString())}catch{$('msg').textContent=t('storeFail')}}
 const WORLDS=['Scattered','Two islands','Moving oasis'];
 function migrate(z){if(!z.c)z.c=[0,0,0,0];z.bt??={};z.fed??=0;z.hand??=null;for(let p of z.p){if(p.a.length===27)p.a=p.a.concat(Array(GL-27).fill(0));p.o??=0;p.e??=0;p.h??=0}z.v=2;return z}
 // validates everything first, then replaces the world in one step (a bad file changes nothing). Returns true for an original-format save.
+function valid4(b){const num=Number.isFinite,int=Number.isInteger,z=b.s,n=z.p&&z.p.length,nid=z.nid,str=(v,m)=>typeof v==='string'&&v.length<=m,arr=(a,len)=>Array.isArray(a)&&a.length===len&&a.every(num);
+ if(![160,400,1000].includes(n)||!int(nid)||nid<15||nid>30000||!int(z.inn)||!int(z.spn)||!num(z.dt))throw Error('g4');
+ const gen=g=>g&&typeof g==='object'&&arr(g.t,3)&&g.t.every(v=>v>=0&&v<=1)&&Array.isArray(g.c)&&g.c.length<=260&&g.c.every(c=>Array.isArray(c)&&c.length===5&&c.every(num)&&int(c[1])&&int(c[2])&&c[1]>=0&&c[1]<nid&&c[2]>=12&&c[2]<nid&&(c[1]<15||c[1]>=15)&&(c[4]===0||c[4]===1));
+ const base=(y,live)=>y&&typeof y==='object'&&y.v===4&&num(y.g)&&int(y.t)&&y.t>=0&&y.t<=(live?599:600)&&Array.isArray(y.notes)&&y.notes.every(x=>typeof x==='string')&&WORLDS.includes(y.w)&&num(y.n)&&num(y.m)
+  &&Array.isArray(y.l)&&y.l.length>=15&&y.l.length<=400&&y.l.every(l=>l&&num(l.x)&&num(l.y))&&Array.isArray(y.p)&&y.p.length===n&&Array.isArray(y.c)&&y.c.length===4&&y.c.every(num)
+  &&(y.mi===undefined||arr(y.mi,6))&&(y.bt===undefined||!!y.bt&&typeof y.bt==='object'&&Object.values(y.bt).every(num))&&(y.fed===undefined||num(y.fed))
+  &&(y.hand==null||[y.hand.x,y.hand.y,y.hand.k,y.hand.v].every(num))&&(y.ms==null||typeof y.ms.id==='string'&&num(y.ms.g0))
+  &&y.p.every(p=>p&&[p.f,p.x,p.y,p.d,p.k,p.u].every(num)&&int(p.sp)&&['o','e','h','vs','fd'].every(k=>p[k]===undefined||num(p[k]))&&(p.n===undefined||str(p.n,24))&&(p.nv===undefined||int(p.nv))
+   &&(live?gen(p.g)&&(p.L===undefined||arr(p.L,p.g.c.length)):(p.t===undefined||arr(p.t,3))));
+ if(!base(z,true)||!b.H.every(y=>base(y,false)))throw Error('g4');
+ if(!Array.isArray(z.sp)||z.sp.length>400||!z.sp.every(x=>x&&int(x.id)&&int(x.par)&&num(x.g0)&&num(x.g1)&&str(x.name,24)&&num(x.hue)&&[x.pk,x.best,x.stale].every(num)&&(x.rep===undefined||gen(x.rep))))throw Error('g4');
+ if(z.p.some(p=>!z.sp.some(x=>x.id===p.sp)))throw Error('g4');
+ if(z.fl!==undefined&&!(z.fl&&arr(z.fl.u,FCN)&&arr(z.fl.v,FCN)))throw Error('g4');
+ if(z.me!==undefined&&!(z.me&&typeof z.me==='object'&&Object.entries(z.me).every(([k,c])=>int(+k)&&+k>=0&&+k<36&&c&&num(c.sc)&&num(c.g)&&(c.a?arr(c.a,GL):gen(c.gn)))))throw Error('g4');
+ if(z.mis!==undefined&&!(z.mis&&typeof z.mis==='object'&&Object.values(z.mis).every(v=>arr(v,6))))throw Error('g4');
+ if(z.ix!==undefined&&!(z.ix&&typeof z.ix==='object'&&Object.values(z.ix).every(int)))throw Error('g4')}
 function restore(t){if(typeof t!=='string'||t.length>6e7)throw Error('size');let b=JSON.parse(t),num=Number.isFinite;
  if(!b||typeof b!=='object'||!b.s||typeof b.s!=='object'||!Array.isArray(b.H)||b.H.length>120)throw Error('shape');
  const ok=z=>z&&typeof z==='object'&&num(z.g)&&Number.isInteger(z.t)&&z.t>=0&&z.t<=(z===b.s?599:600)&&Array.isArray(z.notes)&&z.notes.every(n=>typeof n==='string')&&WORLDS.includes(z.w)&&num(z.n)&&num(z.m)
@@ -278,14 +332,116 @@ function restore(t){if(typeof t!=='string'||t.length>6e7)throw Error('size');let
   &&z.p.every(p=>p&&[p.f,p.x,p.y,p.d,p.k,p.u].every(num)&&Array.isArray(p.a)&&(p.a.length===27||p.a.length===GL)&&p.a.every(num)&&['o','e','h'].every(k=>p[k]===undefined||num(p[k])))
   &&(z.c===undefined||Array.isArray(z.c)&&z.c.length===4&&z.c.every(num))
   &&(z.bt===undefined||!!z.bt&&typeof z.bt==='object'&&!Array.isArray(z.bt)&&Object.values(z.bt).every(num))&&(z.fed===undefined||num(z.fed))
-  &&(z.hand==null||typeof z.hand==='object'&&[z.hand.x,z.hand.y,z.hand.k,z.hand.v].every(num))&&(z.ms==null||typeof z.ms==='object'&&typeof z.ms.id==='string'&&num(z.ms.g0))
+  &&(z.hand==null||typeof z.hand==='object'&&[z.hand.x,z.hand.y,z.hand.k,z.hand.v].every(num))&&(z.ms==null||typeof z.ms==='object'&&typeof z.ms.id==='string'&&num(z.ms.g0))&&(z.mi===undefined||Array.isArray(z.mi)&&z.mi.length===6&&z.mi.every(num))
+  &&(z.me===undefined||!!z.me&&typeof z.me==='object'&&Object.entries(z.me).every(([k,c])=>Number.isInteger(+k)&&+k>=0&&+k<36&&c&&num(c.sc)&&Array.isArray(c.a)&&c.a.length===GL&&c.a.every(num)))
   &&z.p.every(p=>(p.n===undefined||typeof p.n==='string'&&p.n.length<=24)&&(p.nv===undefined||Number.isInteger(p.nv))&&(p.fd===undefined||num(p.fd)));
+ if(b.s.v===4){valid4(b);s=b.s;H=b.H;sync();unstash();return false}
  if(![b.s,...b.H].every(ok))throw Error('schema');
  let legacy=b.s.p[0].a.length===27;s=migrate(b.s);H=b.H.map(migrate);sync();return legacy}
 
+// =============================================================== GENESIS 4 ENGINE (new worlds; classic worlds above are untouched)
+// Brains grow (NEAT), babies have two parents (crossover), lineages split into species,
+// each swimmer keeps learning during its life (reward-modulated Hebbian plasticity),
+// the water moves (Stam's stable fluids), and searches use the spatial hash.
+const gS=p=>p.a?p.a[0]:(p.g?p.g.t:p.t||[.5,.5,0])[0],gV=p=>p.a?p.a[1]:(p.g?p.g.t:p.t||[.5,.5,0])[1],gEta=p=>p.g?p.g.t[2]:p.t?p.t[2]||0:0;
+// information: counts of (food in sight?) × (signal low / middle / high), per generation; mutual information in bits (0–1)
+function miCount(o,food,p){let z=s,b=o<-1/3?0:o>1/3?2:1,k=(food?3:0)+b;(z.mi||(z.mi=[0,0,0,0,0,0]))[k]++;let key=z.v===4?'s'+p.sp:'f'+p.f,m=(z.mis||(z.mis={}));(m[key]||(m[key]=[0,0,0,0,0,0]))[k]++}
+function bits(c){if(!c)return 0;let n=c.reduce((a,b)=>a+b,0);if(n<30)return 0;let I=0;for(let f=0;f<2;f++){let pf=(c[f*3]+c[f*3+1]+c[f*3+2])/n;for(let b=0;b<3;b++){let pj=c[f*3+b]/n,pb=(c[b]+c[3+b])/n;if(pj>0)I+=pj*Math.log2(pj/(pf*pb))}}return Math.max(0,I)}
+const wordSign=c=>c?((c[5]-c[3])/Math.max(1,c[3]+c[4]+c[5]))-((c[2]-c[0])/Math.max(1,c[0]+c[1]+c[2])):0;
+// ---- Hall of Fame (MAP-Elites): the best swimmer of every style, speed × voice, 6 × 6 cells
+function meUpdate(P){let me=s.me||(s.me={});for(const p of P){let x=clamp(Math.floor(gS(p)*6),0,5),y=clamp(Math.floor(((p.vs||0)/T)*6),0,5),key=x*6+y,sc=score(p),c=me[key];
+ if(!c||sc>c.sc){me[key]={sc:r4(sc),g:s.g,f:p.f,sp:p.sp??-1,name:p.n?dispName(p):'',...(p.a?{a:p.a.slice()}:{gn:JSON.parse(JSON.stringify(p.g))})}}}}
+// ---- the water: a 48 × 32 periodic grid, advected and made divergence-free every 2 ticks
+const FW=48,FH=32,FCN=FW*FH,FS=900/FW,FU=new Float32Array(FCN),FV=new Float32Array(FCN),FU0=new Float32Array(FCN),FV0=new Float32Array(FCN),FP=new Float32Array(FCN),FP2=new Float32Array(FCN),FDV=new Float32Array(FCN);
+const fi=(i,j)=>(((j%FH)+FH)%FH)*FW+(((i%FW)+FW)%FW),NL=new Int32Array(FCN),NR=new Int32Array(FCN),NU=new Int32Array(FCN),ND=new Int32Array(FCN);
+for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){let k=j*FW+i;NL[k]=fi(i-1,j);NR[k]=fi(i+1,j);NU[k]=fi(i,j-1);ND[k]=fi(i,j+1)}
+function fs(U,x,y){let gx=x/FS-.5,gy=y/FS-.5,i0=Math.floor(gx),j0=Math.floor(gy),sx=gx-i0,sy=gy-j0;i0=((i0%FW)+FW)%FW;j0=((j0%FH)+FH)%FH;let i1=i0+1===FW?0:i0+1,r0=j0*FW,r1=(j0+1===FH?0:j0+1)*FW;
+ return(1-sy)*((1-sx)*U[r0+i0]+sx*U[r0+i1])+sy*((1-sx)*U[r1+i0]+sx*U[r1+i1])}
+function fluidStep(P){let n=P.length,w=.03*160/n,tk=tickNo(s);
+ for(const p of P){let k=fi(Math.floor(p.x/FS),Math.floor(p.y/FS));FU[k]+=Math.cos(p.d)*w;FV[k]+=Math.sin(p.d)*w}
+ for(let v=0;v<3;v++){let T0=tk/1400+v*2.1,cx=450+300*Math.cos(T0),cy=300+170*Math.sin(T0*1.3),i=Math.floor(cx/FS),j=Math.floor(cy/FS),sg=v%2?1:-1;
+  for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){let r2=a*a+b*b;if(!r2||r2>9)continue;let k=fi(i+a,j+b);FU[k]+=-b*sg*.006/r2;FV[k]+=a*sg*.006/r2}}
+ if(s.hand&&tk-s.hand.k<2){let i=Math.floor(s.hand.x/FS),j=Math.floor(s.hand.y/FS);for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){let r=Math.hypot(a,b);if(!r||r>3)continue;let k=fi(i+a,j+b);FU[k]+=a/r*.35;FV[k]+=b/r*.35}}
+ FU0.set(FU);FV0.set(FV);for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){let k=j*FW+i,x=(i+.5)*FS-2*FU0[k],y=(j+.5)*FS-2*FV0[k];FU[k]=fs(FU0,x,y);FV[k]=fs(FV0,x,y)}
+ for(let k=0;k<FCN;k++){FDV[k]=-.5*(FU[NR[k]]-FU[NL[k]]+FV[ND[k]]-FV[NU[k]]);FP[k]=0}
+ for(let it=0;it<10;it++){for(let k=0;k<FCN;k++)FP2[k]=(FDV[k]+FP[NL[k]]+FP[NR[k]]+FP[NU[k]]+FP[ND[k]])*.25;FP.set(FP2)}
+ for(let k=0;k<FCN;k++){FU[k]=clamp((FU[k]-.5*(FP[NR[k]]-FP[NL[k]]))*.993,-1.4,1.4);FV[k]=clamp((FV[k]-.5*(FP[ND[k]]-FP[NU[k]]))*.993,-1.4,1.4)}}
+function stash(){if(s&&s.v===4)s.fl={u:Array.from(FU,r4),v:Array.from(FV,r4)}}
+function unstash(){FU.fill(0);FV.fill(0);if(s&&s.v===4&&s.fl){FU.set(s.fl.u);FV.set(s.fl.v)}}
+// ---- NEAT genomes. Nodes: 0–10 senses, 11 bias, 12 steer, 13 dash, 14 voice, 15+ grown neurons. A connection = [innovation, from, to, weight, on].
+const NI=11,BIAS=11,NO=[12,13,14],isOut=n=>n>=12&&n<=14;
+const STATE=new WeakMap();// per swimmer: compiled brain, activity, eligibility traces (rebuilt after loading)
+function compile(g){let map=new Map(),order=[];for(let i=0;i<15;i++){map.set(i,i);order.push(i)}let src=[],dst=[],ci=[];
+ g.c.forEach((c,k)=>{for(const n of [c[1],c[2]])if(!map.has(n)){map.set(n,order.length);order.push(n)}if(c[4]){src.push(map.get(c[1]));dst.push(map.get(c[2]));ci.push(k)}});
+ return{n:order.length,order,src:Int16Array.from(src),dst:Int16Array.from(dst),ci:Int16Array.from(ci)}}
+function st(p){let S=STATE.get(p);if(!S){let b=compile(p.g);S={b,act:new Float32Array(b.n),sum:new Float32Array(b.n),E:new Float32Array(b.ci.length)};STATE.set(p,S);if(!p.L||p.L.length!==p.g.c.length)p.L=p.g.c.map(()=>0)}return S}
+function think4(p,learn){let S=st(p),b=S.b,A=S.act,M=S.sum,g=p.g.c,L=p.L;for(let i=0;i<NI;i++)A[i]=IN[i];A[BIAS]=1;
+ for(let pass=0;pass<2;pass++){M.fill(0,12);for(let k=0;k<b.ci.length;k++){let c=b.ci[k];M[b.dst[k]]+=(g[c][3]+L[c])*A[b.src[k]]}for(let j=12;j<b.n;j++)A[j]=Math.tanh(M[j])}
+ O_T=A[12];O_D=A[13];O_S=A[14];if(learn&&p.g.t[2]>0)for(let k=0;k<b.ci.length;k++)S.E[k]=.85*S.E[k]+.15*A[b.src[k]]*A[b.dst[k]]}
+function reward(p,r){let S=st(p),eta=.25*p.g.t[2],L=p.L;if(!eta)return;for(let k=0;k<S.b.ci.length;k++){let c=S.b.ci[k];L[c]=r4(clamp(L[c]+eta*r*S.E[k],-3,3))}}
+// what a brain says with food ahead versus with nothing in sight, on a scratch copy (the swimmer is not changed)
+function probe4(p,food){let b=compile(p.g),A=new Float32Array(b.n),M=new Float32Array(b.n),g=p.g.c,L=p.L||[];if(food){A[1]=1;A[2]=.6}A[8]=.3;A[BIAS]=1;
+ for(let pass=0;pass<2;pass++){M.fill(0,12);for(let k=0;k<b.ci.length;k++){let c=b.ci[k];M[b.dst[k]]+=(g[c][3]+(L[c]||0))*A[b.src[k]]}for(let j=12;j<b.n;j++)A[j]=Math.tanh(M[j])}return A[14]}
+const hidden=g=>{let h=new Set();for(const c of g.c)for(const n of [c[1],c[2]])if(n>=15)h.add(n);return h.size};
+function genome0(){let c=[],k=0;for(let i=0;i<12;i++)for(const o of NO)c.push([k++,i,o,r4(R()*2-1),R()<.6?1:0]);return{t:[r4(R()),r4(R()),r4(R())],c}}
+function innov(key,make){let ix=s.ix||(s.ix={});if(ix[key]==null)ix[key]=make();return ix[key]}
+function mutate4(g){let m=s.m/100;if(!m)return g;g.t=g.t.map(v=>R()<m?clamp(v+(R()+R()-1)*.23,0,1):v);
+ for(const c of g.c)if(R()<m){c[3]=R()<.1?R()*4-2:clamp(c[3]+(R()+R()-1)*.7,-4,4)}
+ if(R()<m*.5){let nodes=new Set([...Array(12).keys()]);for(const c of g.c){nodes.add(c[1]);nodes.add(c[2])}let all=[...nodes],from=all[rand(all.length)],tos=all.filter(n=>n>=12),to=tos[rand(tos.length)];
+  if(!g.c.some(c=>c[1]===from&&c[2]===to)&&g.c.length<240)g.c.push([innov('c'+from+'>'+to,()=>s.inn++),from,to,R()*2-1,1])}
+ if(R()<m*.25&&g.c.length<238){let on=g.c.filter(c=>c[4]);if(on.length){let c=on[rand(on.length)],nid=innov('n'+c[0],()=>s.nid++);if(!g.c.some(x=>x[1]===nid||x[2]===nid)){c[4]=0;
+  g.c.push([innov('c'+c[1]+'>'+nid,()=>s.inn++),c[1],nid,1,1],[innov('c'+nid+'>'+c[2],()=>s.inn++),nid,c[2],c[3],1])}}}
+ if(R()<m*.05&&g.c.length){let c=g.c[rand(g.c.length)];c[4]=c[4]?0:1}
+ g.c.sort((a,b)=>a[0]-b[0]);for(const c of g.c)c[3]=r4(c[3]);g.t=g.t.map(r4);return g}
+function cross(A,B){let mb=new Map(B.g.c.map(c=>[c[0],c])),c=A.g.c.map(x=>{let y=mb.get(x[0]);if(!y)return x.slice();let z=(R()<.5?x:y).slice();z[4]=(!x[4]||!y[4])&&R()<.75?0:1;return z});
+ return{t:A.g.t.map((v,i)=>R()<.5?v:B.g.t[i]),c:c.sort((a,b)=>a[0]-b[0])}}
+function compat(a,b){let mb=new Map(b.c.map(c=>[c[0],c])),ma=a.c.length?a.c[a.c.length-1][0]:0,mbx=b.c.length?b.c[b.c.length-1][0]:0,lim=Math.min(ma,mbx),E=0,D=0,W=0,M=0;
+ for(const c of a.c){let d=mb.get(c[0]);if(d){W+=Math.abs(c[3]-d[3]);M++;mb.delete(c[0])}else c[0]>lim?E++:D++}for(const c of mb.values())c[0]>lim?E++:D++;
+ let n=Math.max(a.c.length,b.c.length);n=n<20?1:n/20;return(E+D)/n+(M?W/M:0)}
+const SYL=['lu','mi','ra','ve','no','ka','zi','or','pha','sel','tri','ny','xa','bo','li','ae','tho','qu','en','sa','ri','do','ul','mo'];
+const spName=id=>{let h=(id+1)*2654435761>>>0,n=2+(h%2),w='';for(let i=0;i<n;i++){w+=SYL[h%SYL.length];h=Math.imul(h^(h>>>13),1103515245)>>>0}return w[0].toUpperCase()+w.slice(1)};
+const spHue=id=>(id*97.3+200)%360,spOf=id=>(s.sp||[]).find(x=>x.id===id);
+function speciate(kids,parents){let live=s.sp.filter(x=>x.g1===s.g-1&&x.rep),dt=s.dt;
+ for(const k of kids){let sp=live.find(x=>compat(k.g,x.rep)<dt);if(!sp){let par=parents.get(k)??-1;sp={id:s.spn++,par,g0:s.g,g1:s.g,pk:0,best:-1e9,stale:0,rep:JSON.parse(JSON.stringify(k.g))};sp.name=spName(sp.id);sp.hue=spHue(sp.id);s.sp.push(sp);live.push(sp)}k.sp=sp.id}
+ let cnt=new Map();for(const k of kids)cnt.set(k.sp,(cnt.get(k.sp)||0)+1);
+ for(const sp of s.sp){let n=cnt.get(sp.id)||0;if(n){sp.g1=s.g;sp.pk=Math.max(sp.pk,n);let m=kids.filter(k=>k.sp===sp.id);sp.rep=JSON.parse(JSON.stringify(m[rand(m.length)].g))}else if(sp.rep&&sp.g1<s.g)delete sp.rep}
+ let alive=cnt.size;s.dt=clamp(s.dt+(alive>14?.25:alive<6?-.25:0),.6,8);
+ if(s.sp.length>360){let keep=new Set(s.sp.filter(x=>x.g1>=s.g-1).map(x=>x.id));for(const x of s.sp)if(keep.has(x.id)&&x.par>=0)keep.add(x.par);s.sp=s.sp.filter(x=>keep.has(x.id)||x.pk>=8).slice(-360)}}
+function baby(par,i,g){let c={g,L:g.c.map(()=>0),f:par?par.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0,o:0,e:0,h:0,vs:0};if(par&&par.n){c.n=par.n;c.nv=(par.nv||1)+1}return c}
+function fresh4(n=160){N=n;s={v:4,g:1,t:0,m:12,n:Math.round(90*Math.sqrt(n/160)),w:'Scattered',p:[],notes:[],c:[0,0,0,0],bt:{},fed:0,hand:null,mi:[0,0,0,0,0,0],mis:{},sp:[],spn:0,inn:36,nid:15,ix:{},dt:3,me:{}};
+ s.p=Array.from({length:n},(_,i)=>baby(null,i,genome0()));let pm=new Map();
+ // start with about 8 species: the smallest threshold that groups the first swimmers into 8 or fewer
+ for(let d=.3;d<4;d+=.05){let reps=[];for(const p of s.p)if(!reps.some(r=>compat(p.g,r)<d))reps.push(p.g);if(reps.length<=8){s.dt=d;break}}
+ s.g=0;speciate(s.p,pm);s.g=1;for(const sp of s.sp){sp.g0=sp.g1=1;sp.par=-1}
+ FU.fill(0);FV.fill(0);scatter();H=[];sync()}
+function slim(z){return{v:4,g:z.g,t:z.t,m:z.m,n:z.n,w:z.w,notes:z.notes.slice(),c:z.c.slice(),mi:(z.mi||[]).slice(),bt:{...z.bt},fed:z.fed,hand:null,l:z.l.map(l=>({x:r4(l.x),y:r4(l.y)})),
+ p:z.p.map(p=>{let q={f:p.f,sp:p.sp,x:r4(p.x),y:r4(p.y),d:r4(p.d),u:r4(p.u),k:p.k,o:r4(p.o),e:r4(p.e),h:p.h,vs:r4(p.vs||0),t:p.g.t.map(r4),hn:hidden(p.g)};if(p.n){q.n=p.n;q.nv=p.nv}if(p.fd)q.fd=p.fd;return q})}}
+function next4(){let P=s.p,n=P.length,f=fams(s),snap=slim(s);meUpdate(P);snap.lm=r4(avg(P,p=>Math.max(0,...(p.L||[]).map(Math.abs))));snap.dl=[0,0];for(const[k,c]of Object.entries(s.mis||{}))if(k[0]==='s'&&bits(c)>=.1)snap.dl[wordSign(c)>0?0:1]++;H.push(snap);if(H.length>120)H.shift();
+ let m1=meaningOf(s),m0=H.length>1?meaningOf(H[H.length-2]):0,sc=P.map(score),lo=Math.min(...sc),fit=sc.map(v=>v-lo+.1),groups=new Map();
+ P.forEach((p,i)=>{if(!groups.has(p.sp))groups.set(p.sp,[]);groups.get(p.sp).push(i)});
+ let info=[...groups].map(([id,ix])=>{let sp=spOf(id),mean=ix.reduce((a,i)=>a+fit[i],0)/ix.length,top=Math.max(...ix.map(i=>sc[i]));if(top>sp.best+1e-9){sp.best=top;sp.stale=0}else sp.stale++;ix.sort((a,b)=>fit[b]-fit[a]);return{sp,ix,mean,top}});
+ info.sort((a,b)=>b.top-a.top);let ok=info.filter((x,r)=>x.sp.stale<=15||r<2),tot=ok.reduce((a,x)=>a+x.mean,0),alloc=ok.map(x=>Math.floor(n*x.mean/tot)),left=n-alloc.reduce((a,b)=>a+b,0);
+ for(let r=0;left>0;r=(r+1)%ok.length,left--)alloc[r]++;
+ let kids=[],par=new Map(),tour=pool=>{let b=pool[rand(pool.length)];for(let t=0;t<2;t++){let c=pool[rand(pool.length)];if(fit[c]>fit[b])b=c}return b};
+ ok.forEach((x,r)=>{let pool=x.ix.slice(0,Math.max(1,Math.ceil(x.ix.length/2)));for(let q=0;q<alloc[r];q++){let child;
+  if(q===0&&x.ix.length>=5){let c=P[x.ix[0]];child=baby(c,0,JSON.parse(JSON.stringify(c.g)))}
+  else{let a=tour(pool),A=P[a],g;if(R()<.75){let b=R()<.02?rand(n):tour(pool),B=P[b];g=mutate4(fit[a]>=fit[b]?cross(A,B):cross(B,A))}else g=mutate4(JSON.parse(JSON.stringify(A.g)));child=baby(A,0,g)}
+  par.set(child,x.sp.id);kids.push(child)}});
+ s.g++;s.t=0;s.c=[0,0,0,0];s.mi=[0,0,0,0,0,0];s.mis={};s.ix={};s.hand=null;BOOST.fill(0);s.p=kids;speciate(kids,par);scatter();
+ if(fams(s)<f)note('fams',fams(s));if(m0<.25&&m1>=.25)note('lang',Math.round(m1*100));dirty=true;pick=-1;if(onGen)onGen(snap)}
+function tick4(){let P=s.p,n=P.length,c=s.c;HAND=handOf(s);if(s.t%2===0)fluidStep(P);
+ for(const l of s.l){l.x=(l.x+fs(FU,l.x,l.y)*.5+900)%900;l.y=(l.y+fs(FV,l.x,l.y)*.5+600)%600}
+ load(s);if(n>200){gridFish(n);gridLights();useGrid=true}
+ for(let i=0;i<n;i++){let p=P[i],t=p.g.t;sense(p,i,s);let u=fs(FU,p.x,p.y),v=fs(FV,p.x,p.y),cs=Math.cos(p.d),sn=Math.sin(p.d);IN[9]=Math.tanh(2*(-sn*u+cs*v));IN[10]=Math.tanh(2*(cs*u+sn*v));
+  think4(p,true);p.u=O_T;p.d+=.23*p.u;p.o=O_S;p.vs=(p.vs||0)+Math.abs(O_S);if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
+  let boost=O_D;BOOST[i]=boost;if(boost>0)p.e+=boost;let speed=(.65+2.1*t[0])*(1+.6*boost);
+  p.x=(p.x+speed*cs+u*.8+900)%900;p.y=(p.y+speed*sn+v*.8+600)%600;
+  if(TBEST<64&&TB>=0){p.k++;p.h=0;reward(p,1);if(s.l[TB].u){p.fd=(p.fd||0)+1;s.fed=(s.fed||0)+1}if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light();if(useGrid)gridMoveLight(TB)}else p.h++;miCount(O_S,TB>=0,p)}
+ useGrid=false;if(s.t%10===9)for(const p of P){const L=p.L;for(let k=0;k<L.length;k++)if(L[k])L[k]=r4(L[k]*.995)}if(++s.t>=T)next4()}
+
 // =============================================================== LANGUAGE (English / Español)
 const D={en:{
-sub:'An evolving aquarium · 160 swimmers with neural brains that can signal to each other',live:'Live',paused:'Paused',history:'History',
+sub:'An evolving aquarium · swimmers whose brains grow, learn, talk and split into species',live:'Live',paused:'Paused',history:'History',
 st_ev:'EVOLVING',st_pa:'PAUSED',st_ar:'ARCHIVE',hint:'Tap a swimmer to inspect · tap water to drop lights · pinch or scroll to zoom · drag to pan',
 sound:' Sound',follow:' Follow',soundTip:'Sound (M)',followTip:'Follow the selected swimmer (F)',pause:'Pause',resume:'Resume',step:'Next generation',reset:'New world',resetArm:'Tap again to replace',
 kbd:'Space pause · N next · 1–4 speed · F follow · M sound · C feed/call · H history · ← → snapshots',timeT:'TIME MACHINE',replay:'▶ Replay',toLive:'Return to live',
@@ -293,7 +449,7 @@ lgHaul:'Mean lights per swimmer',lgFam:'Founding families',lgLang:'Shared meanin
 famT:'FAMILIES',famNote:'Tap a family to spotlight it in the tank. Colour marks founding ancestry, not skill.',leader:'CURRENT LEADER',selected:'SELECTED SWIMMER',
 leaderSub:'Highest selection score right now',selSub:'Tap empty water to drop lights near it',spot:'Spotlight family {0}',clearSpot:'Clear spotlight',back:'Back to leader',
 langT:'LANGUAGE',meaning:'Shared meaning',langNote:'Each swimmer can glow a signal and hear its nearest companion. No words are built in: a call that means “food here” only spreads if it helps a family eat. Tap ♪ to hear a family’s word.',
-sigPos:'Cyan: signal above zero',sigNeg:'Magenta: signal below zero',w_none:'No word for food yet',w_pos:'Glows cyan at food',w_neg:'Glows magenta at food',hearWord:'Hear family {0}',
+sigPos:'Cyan: signal above zero',sigNeg:'Magenta: signal below zero',w_none:'No word for food yet',w_pos:'Glows cyan at food',w_neg:'Glows magenta at food',hearWord:'Hear {0}',
 worldT:'WORLD CONTROLS',w_Scattered:'Scattered','w_Two islands':'Two islands','w_Moving oasis':'Moving oasis',foodL:'Available lights',mutL:'Mutation chance',
 worldNote:'Map and density apply immediately and are marked on the chart. Mutation applies at the next generation.',notesT:'FIELD NOTES',keepT:'KEEP THIS WORLD',
 save:'⤓ Download world',load:'⤒ Resume from file',msg0:'Automatic checkpoints every 30 s keep the latest 12 snapshots in this browser.',
@@ -304,18 +460,18 @@ in1:'Each of 160 swimmers has a small neural brain. Six tanh neurons read nine s
 in2:'After 600 ticks each new swimmer inherits from the highest scoring of four randomly drawn candidates. Score is lights collected minus costs for top speed and dashing. Each inherited number has the selected chance of a random change. No words are built in. Shared meaning measures how differently the whole population signals with food in sight versus without, from 0 to 100%. It can rise, drift or vanish.',
 in3:'Worlds saved before talking brains load with every new connection at zero, so they behave exactly as before until mutation finds a use for them. History holds the last 120 generation-end snapshots. One run cannot establish cause.',
 gen:'Generation',cyc:'Cycle',fams:'Families',haul:'Mean haul',lang:'Meaning',tLights:'LIGHTS',tSpeed:'SPEED',tVision:'VISION',tScore:'SCORE',tVoice:'VOICE',tHunger:'HUNGER',
-fam:'Family {0}',nsw:'{0} swimmers',alive:'{0} of 160 lines alive',stampLive:'Live world',stampSnap:'Snapshot',stamp:'{0} · Generation {1} · {2} · {3} lights',
-histStart:'History starts after generation 1',finishGen:'Finish a generation first',newWorld:'A new world with 160 founding families',replaceWarn:'This replaces your world · download it first to keep it',
+fam:'Family {0}',nsw:'{0} swimmers',alive:'{0} of {1} founding lines alive',stampLive:'Live world',stampSnap:'Snapshot',stamp:'{0} · Generation {1} · {2} · {3} lights',
+histStart:'History starts after generation 1',finishGen:'Finish a generation first',newWorld:'A new world with {0} founding families',replaceWarn:'This replaces your world · download it first to keep it',
 following:'Following {0}',theLeader:'the leader',yourSw:'your swimmer',freeCam:'Free camera',downloaded:'World downloaded',restored:'World restored · press Resume',
 upgraded:'Your world now has talking brains · it behaves as before until they evolve',badFile:'Cannot read this file · nothing was changed',picked:'Family {0} · swimmer selected',
 spotOn:'Spotlight on family {0}',spotOff:'Spotlight off',genDone:'Generation {0} complete · mean haul {1}',snapT:'Snapshot · generation {0}',soundOn:'Sound on',soundOff:'Sound off',noAudio:'This browser cannot play sound',
-n_new:'A new world with 160 founding families.',n_world:'{0}, {1} lights, {2}% mutation',n_drop:'dropped 15 lights at {0}, {1}',n_fams:'{0} founding families remain',n_lang:'a shared food call emerged ({0}% meaning)',
+n_new:'A new world with {0} founding families.',n_world:'{0}, {1} lights, {2}% mutation',n_drop:'dropped 15 lights at {0}, {1}',n_fams:'{0} founding families remain',n_lang:'a shared food call emerged ({0}% meaning)',
 g_y:'MEAN LIGHTS',g_x:'COMPLETED GENERATION',g_peak:'Peak {0}',g_empty:'The chart starts when generation 1 completes',tip:'<b>Generation {0}</b> · {1} lights · {2} families · {3}% meaning',
-snapOver:'SNAPSHOT · GENERATION {0}',b_in:['FOOD ◁▷','FOOD ↑','FOOD NEAR','LAST TURN','MATE ◁▷','MATE ↑','MATE NEAR','HEARS','HUNGER'],b_out:['STEER','DASH','VOICE'],b_cap:['SENSES','6 NEURONS','ACTIONS'],
+snapOver:'SNAPSHOT · GENERATION {0}',b_in:['FOOD ◁▷','FOOD ↑','FOOD NEAR','LAST TURN','MATE ◁▷','MATE ↑','MATE NEAR','HEARS','HUNGER','CURRENT ◁▷','CURRENT ↑'],b_out:['STEER','DASH','VOICE'],b_cap:['SENSES','6 NEURONS','ACTIONS'],
 feed:'Feed',call:'Call',feedMode:'Feed mode · tap water to drop lights (they hear you too)',callMode:'Call mode · tap water to call without food and see who comes',
 nameBtn:'Name',saveName:'Save',namedT:'{0} named · every child will carry the name',nameLive:'Return to live to name a swimmer',lineageOf:'Lineage of {0} · {1} alive',
 tFed:'FED BY YOU',tFam:'FAMILY SIZE',answered:'{0} swimmers came when you called!',notAnswered:'Only {0} more came · feed while you call to teach them',
-btT:'BREAKTHROUGHS',btCount:'{0} of 15 found',btK:'BREAKTHROUGH',btNew:'NEW',btGen:'Generation {0}',btGenShort:'G{0}',btElse:'Other world',btLocked:'Locked',
+btT:'BREAKTHROUGHS',btCount:'{0} of {1} found',btK:'BREAKTHROUGH',btNew:'NEW',btGen:'Generation {0}',btGenShort:'G{0}',btElse:'Other world',btLocked:'Locked',
 msT:'MISSIONS',msNote:'A mission starts a fresh tank with its own settings. Your world waits safely at home.',start:'Start',startArm:'Tap again',msWarn:'Your world goes home safely · tap again to start',
 msGo:'Mission: {0}',msDoneK:'MISSION COMPLETE',msFailed:'Out of time',gensLeft:'{0} generations left',msLim:'{0} generations',home:'Return home',noHome:'No home world is saved',welcomeHome:'Welcome home · your world is back',msFail:'Out of time: {0} · try again',best:'Best',
 ms_feed:'Feeding Frenzy',msd_feed:'Reach 8 lights per swimmer.',ms_talk:'Teach Them to Talk',msd_talk:'Reach 30% shared meaning.',ms_islands:'Island Life',msd_islands:'Two islands, 60 lights: reach 6 per swimmer.',
@@ -326,9 +482,15 @@ bt_word25:'First Word',btd_word25:'Shared meaning passed 25%. Their glow now say
 bt_school:'School’s In',btd_school:'Swimmers now travel together, with neighbours under 15 units apart.',bt_dynasty:'Dynasty',btd_dynasty:'One family is half the tank.',bt_mono:'One Bloodline',btd_mono:'Every swimmer descends from a single founder.',
 bt_diverse:'Many Voices',btd_diverse:'20 families still alive at generation 30.',bt_islands:'Island Hoppers',btd_islands:'8 lights per swimmer on Two islands.',bt_oasis:'Oasis Chasers',btd_oasis:'8 lights per swimmer chasing the Moving oasis.',
 bt_famine:'Lean Times',btd_famine:'4 lights per swimmer with 30 lights or fewer.',bt_legacy:'Legacy',btd_legacy:'A lineage you named reached 40 swimmers.',bt_answer:'They Answered',btd_answer:'Swimmers gathered when you called, with no food at all.',bt_fed:'Benefactor',btd_fed:'You have fed 100 swimmers by hand.',
-n_bt:'breakthrough: {0}',n_ms:'mission started: {0}',n_msdone:'mission complete: {0} {1}',n_msfail:'mission out of time: {0}',n_named:'you named a swimmer of family {1} “{0}”'},
+n_bt:'breakthrough: {0}',n_revive:'{0} revived from the Hall of Fame',
+info:'Information (bits)',treeT:'TREE OF LIFE',treeNote:'Each bar is a species, from the generation it branched off to now. Thicker bars hold more swimmers. Tap a species to spotlight it.',treeClassic:'Species and the tree of life grow in Genesis 4 worlds · tap New world',treeLeft:'',treeCount:'{0} alive · {1} named so far',
+hofT:'HALL OF FAME',hofY:'louder voice →',hofX:'faster body →',hofNote:'MAP-Elites keeps the best swimmer of every style ever seen in this world, from slow and quiet to fast and loud. Tap a style, then Revive to bring it back.',hofCount:'{0} of 36 styles',hofEmpty:'No swimmer of this style yet',hofPick:'Tap a style to see its champion',hofScore:'score {0} · generation {1}',revive:'Revive in tank',revived:'{0} is back in the tank',extinct:'Extinct species',
+popL:'Swimmers in your next new world',colorL:'Colour swimmers by',cSp:'Species',cFam:'Founding family',popSet:'Next new world: {0} swimmers',noBrain:'Brains are not kept in snapshots',neur:'{0} GROWN NEURONS',goldLearn:'gold = learned this life',
+tSpecies:'SPECIES',tLearn:'LEARNING',tNeurons:'NEURONS',spSub:'Species {0} · {1} alive',realSpeed:'Real speed',g4:'Genesis 4',classic:'Classic',
+in4:'Genesis 4 worlds (every new world) go further. Brains start with no hidden neurons and grow them (NEAT). Babies mix two parents, and lineages that drift apart become named species. Each swimmer keeps learning during its life: connections that were active just before a meal get stronger (reward-modulated Hebbian learning). The water flows (Stam’s stable fluids), pushing swimmers and food around, and swimmers can feel the current. Worlds saved before Genesis 4 keep their original rules.',
+bt_species:'Origin of Species',btd_species:'A lineage drifted so far it became a new species.',bt_brain5:'Bigger Brains',btd_brain5:'A swimmer grew 5 hidden neurons of its own.',bt_learner:'Quick Learner',btd_learner:'Swimmers now rewire themselves noticeably during a single life.',bt_dialects:'Dialects',btd_dialects:'Two species glow opposite colours for food, and both mean it.',n_ms:'mission started: {0}',n_msdone:'mission complete: {0} {1}',n_msfail:'mission out of time: {0}',n_named:'you named a swimmer of family {1} “{0}”'},
 es:{
-sub:'Un acuario que evoluciona · 160 nadadores con cerebros neuronales que se envían señales',live:'En vivo',paused:'Pausa',history:'Historia',
+sub:'Un acuario que evoluciona · nadadores cuyos cerebros crecen, aprenden, hablan y forman especies',live:'En vivo',paused:'Pausa',history:'Historia',
 st_ev:'EVOLUCIONANDO',st_pa:'EN PAUSA',st_ar:'ARCHIVO',hint:'Toca un nadador para inspeccionarlo · toca el agua para soltar luces · pellizca o usa la rueda para el zoom · arrastra para moverte',
 sound:' Sonido',follow:' Seguir',soundTip:'Sonido (M)',followTip:'Seguir al nadador seleccionado (F)',pause:'Pausa',resume:'Reanudar',step:'Siguiente generación',reset:'Mundo nuevo',resetArm:'Toca otra vez para reemplazar',
 kbd:'Espacio pausa · N siguiente · 1–4 velocidad · F seguir · M sonido · C alimentar/llamar · H historia · ← → instantáneas',timeT:'MÁQUINA DEL TIEMPO',replay:'▶ Repetir',toLive:'Volver al vivo',
@@ -336,7 +498,7 @@ lgHaul:'Luces medias por nadador',lgFam:'Familias fundadoras',lgLang:'Significad
 famT:'FAMILIAS',famNote:'Toca una familia para destacarla en el acuario. El color marca el linaje fundador, no la habilidad.',leader:'LÍDER ACTUAL',selected:'NADADOR SELECCIONADO',
 leaderSub:'La puntuación de selección más alta ahora mismo',selSub:'Toca agua vacía para soltar luces cerca',spot:'Destacar familia {0}',clearSpot:'Quitar destacado',back:'Volver al líder',
 langT:'LENGUAJE',meaning:'Significado compartido',langNote:'Cada nadador puede brillar con una señal y oír a su compañero más cercano. No hay palabras de fábrica: una llamada que significa «aquí hay comida» solo se extiende si ayuda a una familia a comer. Toca ♪ para oír la palabra de una familia.',
-sigPos:'Cian: señal por encima de cero',sigNeg:'Magenta: señal por debajo de cero',w_none:'Aún sin palabra para comida',w_pos:'Brilla cian ante la comida',w_neg:'Brilla magenta ante la comida',hearWord:'Oír a la familia {0}',
+sigPos:'Cian: señal por encima de cero',sigNeg:'Magenta: señal por debajo de cero',w_none:'Aún sin palabra para comida',w_pos:'Brilla cian ante la comida',w_neg:'Brilla magenta ante la comida',hearWord:'Oír a {0}',
 worldT:'CONTROLES DEL MUNDO',w_Scattered:'Dispersas','w_Two islands':'Dos islas','w_Moving oasis':'Oasis móvil',foodL:'Luces disponibles',mutL:'Probabilidad de mutación',
 worldNote:'El mapa y la densidad se aplican al instante y se marcan en el gráfico. La mutación se aplica en la siguiente generación.',notesT:'NOTAS DE CAMPO',keepT:'GUARDA ESTE MUNDO',
 save:'⤓ Descargar mundo',load:'⤒ Abrir desde archivo',msg0:'Cada 30 s se guarda un punto de control con las últimas 12 instantáneas en este navegador.',
@@ -347,18 +509,18 @@ in1:'Cada uno de los 160 nadadores tiene un pequeño cerebro neuronal. Seis neur
 in2:'Tras 600 pasos, cada nadador nuevo hereda del que más puntúa entre cuatro candidatos elegidos al azar. La puntuación son las luces recogidas menos el coste de la velocidad máxima y del impulso. Cada número heredado tiene la probabilidad elegida de cambiar al azar. No hay palabras de fábrica. El significado compartido mide cuánto cambia la señal de toda la población con comida a la vista frente a sin ella, de 0 a 100 %. Puede subir, variar o desaparecer.',
 in3:'Los mundos guardados antes de los cerebros que hablan se cargan con todas las conexiones nuevas en cero, así que se comportan igual que antes hasta que la mutación les encuentre un uso. La historia guarda las últimas 120 instantáneas de fin de generación. Una sola partida no demuestra causas.',
 gen:'Generación',cyc:'Ciclo',fams:'Familias',haul:'Captura media',lang:'Significado',tLights:'LUCES',tSpeed:'VELOCIDAD',tVision:'VISIÓN',tScore:'PUNTOS',tVoice:'VOZ',tHunger:'HAMBRE',
-fam:'Familia {0}',nsw:'{0} nadadores',alive:'{0} de 160 linajes vivos',stampLive:'Mundo en vivo',stampSnap:'Instantánea',stamp:'{0} · Generación {1} · {2} · {3} luces',
-histStart:'La historia empieza tras la generación 1',finishGen:'Primero termina una generación',newWorld:'Un mundo nuevo con 160 familias fundadoras',replaceWarn:'Esto reemplaza tu mundo · descárgalo antes para conservarlo',
+fam:'Familia {0}',nsw:'{0} nadadores',alive:'{0} de {1} linajes fundadores vivos',stampLive:'Mundo en vivo',stampSnap:'Instantánea',stamp:'{0} · Generación {1} · {2} · {3} luces',
+histStart:'La historia empieza tras la generación 1',finishGen:'Primero termina una generación',newWorld:'Un mundo nuevo con {0} familias fundadoras',replaceWarn:'Esto reemplaza tu mundo · descárgalo antes para conservarlo',
 following:'Siguiendo a {0}',theLeader:'el líder',yourSw:'tu nadador',freeCam:'Cámara libre',downloaded:'Mundo descargado',restored:'Mundo restaurado · pulsa Reanudar',
 upgraded:'Tu mundo ahora tiene cerebros que hablan · se comporta igual hasta que evolucionen',badFile:'No se puede leer este archivo · no se cambió nada',picked:'Familia {0} · nadador seleccionado',
 spotOn:'Destacando la familia {0}',spotOff:'Destacado desactivado',genDone:'Generación {0} completa · captura media {1}',snapT:'Instantánea · generación {0}',soundOn:'Sonido activado',soundOff:'Sonido desactivado',noAudio:'Este navegador no puede reproducir sonido',
-n_new:'Un mundo nuevo con 160 familias fundadoras.',n_world:'{0}, {1} luces, {2} % de mutación',n_drop:'soltaste 15 luces en {0}, {1}',n_fams:'quedan {0} familias fundadoras',n_lang:'surgió una llamada de comida compartida ({0} % de significado)',
+n_new:'Un mundo nuevo con {0} familias fundadoras.',n_world:'{0}, {1} luces, {2} % de mutación',n_drop:'soltaste 15 luces en {0}, {1}',n_fams:'quedan {0} familias fundadoras',n_lang:'surgió una llamada de comida compartida ({0} % de significado)',
 g_y:'LUCES MEDIAS',g_x:'GENERACIÓN COMPLETADA',g_peak:'Máximo {0}',g_empty:'El gráfico empieza cuando termina la generación 1',tip:'<b>Generación {0}</b> · {1} luces · {2} familias · {3} % de significado',
-snapOver:'INSTANTÁNEA · GENERACIÓN {0}',b_in:['COMIDA ◁▷','COMIDA ↑','COMIDA CERCA','GIRO PREVIO','COMPA ◁▷','COMPA ↑','COMPA CERCA','OYE','HAMBRE'],b_out:['GIRO','IMPULSO','VOZ'],b_cap:['SENTIDOS','6 NEURONAS','ACCIONES'],
+snapOver:'INSTANTÁNEA · GENERACIÓN {0}',b_in:['COMIDA ◁▷','COMIDA ↑','COMIDA CERCA','GIRO PREVIO','COMPA ◁▷','COMPA ↑','COMPA CERCA','OYE','HAMBRE','CORRIENTE ◁▷','CORRIENTE ↑'],b_out:['GIRO','IMPULSO','VOZ'],b_cap:['SENTIDOS','6 NEURONAS','ACCIONES'],
 feed:'Alimentar',call:'Llamar',feedMode:'Modo alimentar · toca el agua para soltar luces (también te oyen)',callMode:'Modo llamar · toca el agua para llamar sin comida y mira quién viene',
 nameBtn:'Nombrar',saveName:'Guardar',namedT:'{0} tiene nombre · cada hijo lo heredará',nameLive:'Vuelve al vivo para nombrar a un nadador',lineageOf:'Linaje de {0} · {1} vivos',
 tFed:'ALIMENTADO POR TI',tFam:'TAMAÑO FAMILIA',answered:'¡{0} nadadores acudieron a tu llamada!',notAnswered:'Solo vinieron {0} más · alimenta mientras llamas para enseñarles',
-btT:'HITOS',btCount:'{0} de 15 descubiertos',btK:'HITO EVOLUTIVO',btNew:'NUEVO',btGen:'Generación {0}',btGenShort:'G{0}',btElse:'Otro mundo',btLocked:'Bloqueado',
+btT:'HITOS',btCount:'{0} de {1} descubiertos',btK:'HITO EVOLUTIVO',btNew:'NUEVO',btGen:'Generación {0}',btGenShort:'G{0}',btElse:'Otro mundo',btLocked:'Bloqueado',
 msT:'MISIONES',msNote:'Una misión empieza un acuario nuevo con sus propios ajustes. Tu mundo te espera a salvo en casa.',start:'Empezar',startArm:'Toca otra vez',msWarn:'Tu mundo queda a salvo en casa · toca otra vez para empezar',
 msGo:'Misión: {0}',msDoneK:'MISIÓN CUMPLIDA',msFailed:'Se acabó el tiempo',gensLeft:'quedan {0} generaciones',msLim:'{0} generaciones',home:'Volver a casa',noHome:'No hay un mundo guardado en casa',welcomeHome:'Bienvenido a casa · tu mundo ha vuelto',msFail:'Se acabó el tiempo: {0} · inténtalo otra vez',best:'Mejor',
 ms_feed:'Banquete',msd_feed:'Llega a 8 luces por nadador.',ms_talk:'Enséñales a hablar',msd_talk:'Llega a un 30 % de significado compartido.',ms_islands:'Vida en las islas',msd_islands:'Dos islas, 60 luces: llega a 6 por nadador.',
@@ -369,7 +531,13 @@ bt_word25:'Primera palabra',btd_word25:'El significado compartido pasó del 25 %
 bt_school:'Banco de peces',btd_school:'Los nadadores ya viajan juntos, con vecinos a menos de 15 unidades.',bt_dynasty:'Dinastía',btd_dynasty:'Una familia es la mitad del acuario.',bt_mono:'Un solo linaje',btd_mono:'Todos los nadadores descienden de un único fundador.',
 bt_diverse:'Muchas voces',btd_diverse:'20 familias siguen vivas en la generación 30.',bt_islands:'Saltaislas',btd_islands:'8 luces por nadador en Dos islas.',bt_oasis:'Cazaoasis',btd_oasis:'8 luces por nadador persiguiendo el Oasis móvil.',
 bt_famine:'Tiempos difíciles',btd_famine:'4 luces por nadador con 30 luces o menos.',bt_legacy:'Legado',btd_legacy:'Un linaje que nombraste llegó a 40 nadadores.',bt_answer:'Te respondieron',btd_answer:'Los nadadores acudieron a tu llamada sin nada de comida.',bt_fed:'Benefactor',btd_fed:'Has alimentado a mano a 100 nadadores.',
-n_bt:'hito: {0}',n_ms:'misión iniciada: {0}',n_msdone:'misión cumplida: {0} {1}',n_msfail:'misión sin tiempo: {0}',n_named:'nombraste «{0}» a un nadador de la familia {1}'}};
+n_bt:'hito: {0}',n_revive:'{0} volvió del Salón de la Fama',
+info:'Información (bits)',treeT:'ÁRBOL DE LA VIDA',treeNote:'Cada barra es una especie, desde la generación en que se separó hasta hoy. Las barras más gruesas tienen más nadadores. Toca una especie para destacarla.',treeClassic:'Las especies y el árbol de la vida crecen en los mundos Genesis 4 · toca Mundo nuevo',treeLeft:'',treeCount:'{0} vivas · {1} con nombre hasta ahora',
+hofT:'SALÓN DE LA FAMA',hofY:'voz más fuerte →',hofX:'cuerpo más rápido →',hofNote:'MAP-Elites guarda al mejor nadador de cada estilo visto en este mundo, de lento y callado a rápido y ruidoso. Toca un estilo y luego Revivir para traerlo de vuelta.',hofCount:'{0} de 36 estilos',hofEmpty:'Aún no hay un nadador de este estilo',hofPick:'Toca un estilo para ver a su campeón',hofScore:'puntos {0} · generación {1}',revive:'Revivir en el acuario',revived:'{0} ha vuelto al acuario',extinct:'Especie extinta',
+popL:'Nadadores en tu próximo mundo nuevo',colorL:'Colorear nadadores por',cSp:'Especie',cFam:'Familia fundadora',popSet:'Próximo mundo nuevo: {0} nadadores',noBrain:'Las instantáneas no guardan los cerebros',neur:'{0} NEURONAS CRECIDAS',goldLearn:'dorado = aprendido en vida',
+tSpecies:'ESPECIE',tLearn:'APRENDIZAJE',tNeurons:'NEURONAS',spSub:'Especie {0} · {1} vivos',realSpeed:'Velocidad real',g4:'Genesis 4',classic:'Clásico',
+in4:'Los mundos Genesis 4 (todo mundo nuevo) van más allá. Los cerebros empiezan sin neuronas ocultas y las hacen crecer (NEAT). Las crías mezclan a dos padres, y los linajes que se separan se convierten en especies con nombre. Cada nadador sigue aprendiendo durante su vida: las conexiones activas justo antes de comer se refuerzan (aprendizaje hebbiano modulado por recompensa). El agua fluye (fluidos estables de Stam), empuja a nadadores y comida, y los nadadores sienten la corriente. Los mundos guardados antes de Genesis 4 conservan sus reglas originales.',
+bt_species:'El origen de las especies',btd_species:'Un linaje se alejó tanto que se convirtió en una especie nueva.',bt_brain5:'Cerebros más grandes',btd_brain5:'Un nadador hizo crecer 5 neuronas ocultas propias.',bt_learner:'Aprende rápido',btd_learner:'Los nadadores ya se reconectan de forma notable durante una sola vida.',bt_dialects:'Dialectos',btd_dialects:'Dos especies brillan con colores opuestos ante la comida, y ambas lo dicen en serio.',n_ms:'misión iniciada: {0}',n_msdone:'misión cumplida: {0} {1}',n_msfail:'misión sin tiempo: {0}',n_named:'nombraste «{0}» a un nadador de la familia {1}'}};
 let LANG=(()=>{try{let v=localStorage.getItem('genesisLang');if(v==='en'||v==='es')return v}catch{}return String(globalThis.navigator?.language||'en').startsWith('es')?'es':'en'})();
 const tr=k=>D[LANG]?.[k]??D.en[k]??k,t=(k,...a)=>String(tr(k)).replace(/\{(\d)\}/g,(_,i)=>a[i]);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -400,20 +568,21 @@ function tone(f,{at=0,dur=.25,vol=.1,type='sine',pan=0,to=0,fm=0}={}){let c=A.c;
  if(c.createStereoPanner){out=c.createStereoPanner();out.pan.value=clamp(pan,-1,1);g.connect(out)}out.connect(A.m);out.connect(A.fx);o.start(n);o.stop(n+dur+.05)}
 const plink=(p,l)=>tone(hz(69+SCALE[p.f%5]+12*(p.f%3===0)),{dur:.6,vol:.045,pan:l.x/450-1});
 const chirp=(v,vol=.05,pan=0)=>tone(hz(74+v*8),{to:hz(74+v*14),dur:.13,vol,type:'sine',fm:2,pan});
-function playWord(a,f){let q=probe(a,false),w=probe(a,true);chirp(q,.06);tone(hz(74+w*8),{at:.17,to:hz(74+w*14),dur:.22,vol:.08,fm:2});toast(t('hearWord',f+1))}
+function playWord(p,label){let q=p.a?probe(p.a,false):probe4(p,false),w=p.a?probe(p.a,true):probe4(p,true);chirp(q,.06);tone(hz(74+w*8),{at:.17,to:hz(74+w*14),dur:.22,vol:.08,fm:2});toast(label)}
 function chime(){[69,76,81,88].forEach((m,i)=>tone(hz(m),{at:i*.09,dur:.9,vol:.05,type:'triangle'}))}
 function setSound(on){if(on){if(!aStart())return;A.c.resume?.();A.on=true;A.m.gain.setTargetAtTime(.85,A.c.currentTime,.3)}else if(A.c){A.on=false;A.m.gain.setTargetAtTime(0,A.c.currentTime,.08)}$('sound').classList?.toggle('on',A.on)}
 document.addEventListener?.('visibilitychange',()=>{if(!A.c)return;document.hidden?A.c.suspend?.():A.on&&A.c.resume?.()});
 
 // =============================================================== PLAY: breakthroughs, missions, names and your hand
-const mh=z=>avg(z.p,p=>p.k),famCounts=z=>{let c=new Map();for(let p of z.p)c.set(p.f,(c.get(p.f)||0)+1);return c},topFam=z=>Math.max(...famCounts(z).values()),
- nnd=z=>{let tt=0;for(let i=0;i<N;i++){let b=1e9,p=z.p[i];for(let j=0;j<N;j++)if(j!==i){let x=wrap(z.p[j].x-p.x,900),y=wrap(z.p[j].y-p.y,600),d=x*x+y*y;if(d<b)b=d}tt+=Math.sqrt(b)}return tt/N},
+const famCountsBy=(P,f)=>{let c=new Map();for(let p of P){let k=f(p);c.set(k,(c.get(k)||0)+1)}return c},mh=z=>avg(z.p,p=>p.k),famCounts=z=>{let c=new Map();for(let p of z.p)c.set(p.f,(c.get(p.f)||0)+1);return c},topFam=z=>Math.max(...famCounts(z).values()),
+ nnd=z=>{let tt=0,n=z.p.length;for(let i=0;i<n;i++){let b=1e9,p=z.p[i];for(let j=0;j<n;j++)if(j!==i){let x=wrap(z.p[j].x-p.x,900),y=wrap(z.p[j].y-p.y,600),d=x*x+y*y;if(d<b)b=d}tt+=Math.sqrt(b)}return tt/n},
  lineage=z=>{let c=new Map();for(let p of z.p)if(p.n)c.set(p.n,(c.get(p.n)||0)+1);return c},maxLineage=z=>Math.max(0,...lineage(z).values());
 const roman=n=>{let r='',v=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];for(let[a,b]of v)while(n>=a){r+=b;n-=a}return r},dispName=p=>p.n?p.n+(p.nv>1?' '+roman(p.nv):''):'';
 // [id, icon, test on a generation-end snapshot] (They Answered is tested live, when you call)
 const BT=[['haul3','sun',z=>mh(z)>=3],['haul10','sun',z=>mh(z)>=10],['haul20','sun',z=>mh(z)>=20],['word25','wave',z=>meaningOf(z)>=.25],['word50','wave',z=>meaningOf(z)>=.5],
- ['school','school',z=>nnd(z)<15],['dynasty','crown',z=>topFam(z)>=80],['mono','crown',z=>fams(z)===1],['diverse','fams',z=>z.g>=30&&fams(z)>=20],['islands','isl',z=>z.w==='Two islands'&&mh(z)>=8],
- ['oasis','isl',z=>z.w==='Moving oasis'&&mh(z)>=8],['famine','sun',z=>z.n<=30&&mh(z)>=4],['legacy','name',z=>maxLineage(z)>=40],['answer','hand',null],['fed','hand',z=>(z.fed||0)>=100]];
+ ['school','school',z=>nnd(z)<15],['dynasty','crown',z=>topFam(z)>=z.p.length/2],['mono','crown',z=>fams(z)===1],['diverse','fams',z=>z.g>=30&&fams(z)>=20],['islands','isl',z=>z.w==='Two islands'&&mh(z)>=8],
+ ['oasis','isl',z=>z.w==='Moving oasis'&&mh(z)>=8],['famine','sun',z=>z.n<=30&&mh(z)>=4],['legacy','name',z=>maxLineage(z)>=40],['answer','hand',null],['fed','hand',z=>(z.fed||0)>=100],
+ ['species','tree',z=>z.v===4&&(s.sp||[]).some(x=>x.par>=0&&x.g1-x.g0>=3)],['brain5','brain',z=>z.v===4&&z.p.some(p=>(p.hn||0)>=5)],['learner','learn',z=>z.v===4&&(z.lm||0)>=.35],['dialects','wave',z=>z.v===4&&z.dl&&z.dl[0]>0&&z.dl[1]>0]];
 // goal(z) returns progress (1 = done, below 0 = failed) for a generation-end snapshot
 const MS=[{id:'feed',w:'Scattered',n:90,m:12,lim:15,goal:z=>mh(z)/8},{id:'talk',w:'Scattered',n:90,m:15,lim:40,goal:z=>meaningOf(z)/.3},
  {id:'islands',w:'Two islands',n:60,m:12,lim:25,goal:z=>mh(z)/6},{id:'oasis',w:'Moving oasis',n:70,m:12,lim:30,goal:z=>mh(z)/6},{id:'famine',w:'Scattered',n:25,m:15,lim:30,goal:z=>mh(z)/3},
@@ -426,6 +595,9 @@ const IC={sun:'<circle cx=32 cy=32 r=10 fill=currentColor /><path d="M32 8v8M32 
  isl:'<g fill=currentColor><ellipse cx=19 cy=38 rx=12 ry=6 /><ellipse cx=46 cy=34 rx=11 ry=5.5 /></g><path d="M8 50c8-4 14 4 24 0s16-4 24 0" stroke=currentColor stroke-width=3.5 fill=none stroke-linecap=round />',
  name:'<path d="M10 30l20-20h22v22L32 52z" fill=none stroke=currentColor stroke-width=4.5 stroke-linejoin=round /><circle cx=42 cy=21 r=4 fill=currentColor />',
  hand:'<circle cx=32 cy=32 r=6 fill=currentColor /><g fill=none stroke=currentColor stroke-width=3.5><circle cx=32 cy=32 r=15 opacity=.7 /><circle cx=32 cy=32 r=25 opacity=.4 /></g>',
+ tree:'<path d="M32 56V30M32 30L16 14M32 30l16-16M32 40L20 30M32 40l12-8" stroke=currentColor stroke-width=4.5 fill=none stroke-linecap=round /><circle cx=16 cy=14 r=5 fill=currentColor /><circle cx=48 cy=14 r=5 fill=currentColor /><circle cx=20 cy=30 r=4 fill=currentColor /><circle cx=44 cy=32 r=4 fill=currentColor />',
+ brain:'<g fill=currentColor><circle cx=14 cy=20 r=5 /><circle cx=14 cy=44 r=5 /><circle cx=32 cy=14 r=5 /><circle cx=32 cy=32 r=5 /><circle cx=32 cy=50 r=5 /><circle cx=50 cy=32 r=6 /></g><path d="M14 20L32 14M14 20L32 32M14 44L32 32M14 44L32 50M32 14L50 32M32 32L50 32M32 50L50 32" stroke=currentColor stroke-width=2.5 />',
+ learn:'<path d="M10 46c10-24 34-24 44 0" fill=none stroke=currentColor stroke-width=4.5 stroke-linecap=round /><path d="M32 10v18M24 20l8 8 8-8" stroke=currentColor stroke-width=4.5 fill=none stroke-linecap=round stroke-linejoin=round />',
  star:'<path d="M32 6l7.6 16.8 18.4 2-13.7 12.4 3.9 18.1L32 46l-16.2 9.3 3.9-18.1L6 24.8l18.4-2z" fill=currentColor />'};
 const icon=k=>`<svg viewBox="0 0 64 64" aria-hidden=true>${IC[k]}</svg>`;
 const lsGet=(k,d)=>{try{let v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));return true}catch{return false}};
@@ -436,7 +608,7 @@ function checkMission(z){let ms=s.ms;if(!ms||ms.done||ms.fail)return;let M=MS.fi
  else if(pr<0||used>=M.lim){ms.fail=1;note('msfail',M.id);toast(t('msFail',t('ms_'+M.id)))}}
 onGen=snap=>{for(const[id,,f]of BT)if(f&&s.bt[id]==null&&f(snap))unlock(id,snap.g);checkMission(snap)};
 function startMission(id){let M=MS.find(m=>m.id===id);if(!M)return;if(!s.ms){home=JSON.stringify({v:2,s,H:H.slice(-12)});lsSet('epsilonGenesisHome',home)}
- fresh();s.w=M.w;s.n=M.n;s.m=M.m;scatter();s.ms={id,g0:1};note('ms',id);sync();pause(false);trails=[];ans=null;cam.z=1;cam.follow=false;camClamp();checkpoint();msArm=null;msKey='';toast(t('msGo',t('ms_'+id)))}
+ fresh4(160);s.w=M.w;s.n=M.n;s.m=M.m;scatter();s.ms={id,g0:1};note('ms',id);sync();pause(false);trails=[];ans=null;cam.z=1;cam.follow=false;camClamp();checkpoint();msArm=null;msKey='';toast(t('msGo',t('ms_'+id)))}
 function goHome(){let h=home;if(!h)try{h=localStorage.getItem('epsilonGenesisHome')}catch{}if(!h){toast(t('noHome'));return}
  try{restore(h);home=null;try{localStorage.removeItem('epsilonGenesisHome')}catch{}pause(false);trails=[];ans=null;checkpoint();msKey='';toast(t('welcomeHome'))}catch{toast(t('badFile'))}}
 const hasHome=()=>{if(home)return true;try{return !!localStorage.getItem('epsilonGenesisHome')}catch{return false}};
@@ -452,7 +624,7 @@ function showBt(){if(btOn||!btQ.length)return;let e=btQ.shift(),el=$('bt');btOn=
 function hideBt(){let el=$('bt');clearTimeout(showBt.h);el.classList?.remove('show');setTimeout(()=>{el.hidden=true;btOn=false},450)}
 function playUI(){
  let bk=LANG+JSON.stringify(s.bt)+found.size;if(bk!==btKey){btKey=bk;let n=0;
-  $('badges').innerHTML=BT.map(([id,k])=>{let here=s.bt[id]!=null,el=found.has(id);if(here||el)n++;return`<div class="badge${here?' on':el?' else':''}" title="${esc(t('btd_'+id))}">${icon(k)}<b>${t('bt_'+id)}</b><span>${here?t('btGenShort',s.bt[id]):el?t('btElse'):t('btLocked')}</span></div>`}).join('');$('btCount').textContent=t('btCount',n)}
+  $('badges').innerHTML=BT.map(([id,k])=>{let here=s.bt[id]!=null,el=found.has(id);if(here||el)n++;return`<div class="badge${here?' on':el?' else':''}" title="${esc(t('btd_'+id))}">${icon(k)}<b>${t('bt_'+id)}</b><span>${here?t('btGenShort',s.bt[id]):el?t('btElse'):t('btLocked')}</span></div>`}).join('');$('btCount').textContent=t('btCount',n,BT.length)}
  let best=lsGet('genesisStars',{}),ms=s.ms,hh=hasHome(),mk=LANG+JSON.stringify(ms||0)+s.g+JSON.stringify(best)+msArm+hh;if(mk===msKey)return;msKey=mk;
  let stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
  if(ms){let M=MS.find(m=>m.id===ms.id),left=Math.max(0,M.lim-(s.g-ms.g0)),stt=ms.done?`<span class=st>${stars(ms.done)}</span>`:ms.fail?t('msFailed'):t('gensLeft',left);
@@ -462,10 +634,64 @@ function playUI(){
  for(let b of qa('#msList button'))b.onclick=()=>{let id=b.dataset.ms;if(msArm!==id){msArm=id;msKey='';toast(t('msWarn'));clearTimeout(playUI.h);playUI.h=setTimeout(()=>{msArm=null;msKey=''},3500);return}startMission(id)};
  let hb=$('homeBtn');if(hb&&hb.onclick!==undefined)hb.onclick=goHome}
 
+// ---- Genesis 4 rendering helpers: colour by species or family, spotlight, water particles, the grown brain, tree of life, hall of fame
+let colorBy=lsGet('genesisColor','sp')==='f'?'f':'sp',spFocus=-1,treeRows=[],hofSel=-1,treeKey='',hofKey='';
+const useSp=()=>s.v===4&&colorBy==='sp',hueP=p=>useSp()&&p.sp!=null?spHue(p.sp):hue(p.f),colP=(p,l=67,a=1)=>`hsla(${hueP(p)},78%,${l}%,${a})`;
+const glowP=p=>useSp()?glow('s'+p.sp,hslRgb(spHue(p.sp),85,62)):famGlow(p.f),dimOf=p=>(famFocus>=0&&p.f!==famFocus)||(spFocus>=0&&p.sp!==spFocus);
+const popN=()=>{let n=+lsGet('genesisPop',160);return[160,400,1000].includes(n)?n:160};
+const FPN=420,FPX=new Float32Array(FPN),FPY=new Float32Array(FPN);let fpS=99;const vr_=()=>(fpS=fpS*16807%2147483647)/2147483647;for(let i=0;i<FPN;i++){FPX[i]=vr_()*900;FPY[i]=vr_()*600}
+function flow(ctx){ctx.lineCap='round';ctx.lineWidth=.9;for(let i=0;i<FPN;i++){let x=FPX[i],y=FPY[i],u=fs(FU,x,y),v=fs(FV,x,y),m=Math.hypot(u,v);x=(x+u*2.2+900)%900;y=(y+v*2.2+600)%600;if(vr_()<.004){x=vr_()*900;y=vr_()*600}FPX[i]=x;FPY[i]=y;
+ ctx.strokeStyle=`rgba(170,235,255,${Math.min(.5,.06+m*1.2)})`;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-u*14-.01,y-v*14);ctx.stroke()}}
+function brain4(q){let c=$('brain'),cw=fitCanvas(c,300,200),x=c.getContext('2d'),k=cw/300;x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,300,200);
+ if(!q.g){x.fillStyle='#9fb3c2';x.font='600 11px system-ui';x.textAlign='center';x.fillText(t('noBrain'),150,104);x.textAlign='left';return}
+ let S=st(q),b=S.b,A=S.act,g=q.g.c,L=q.L||[],names=tr('b_in'),onames=tr('b_out'),pos=new Map(),adj=new Map(),depth=new Map();
+ for(let j=0;j<b.ci.length;j++){let a0=b.order[b.src[j]],d0=b.order[b.dst[j]];if(!adj.has(a0))adj.set(a0,[]);adj.get(a0).push(d0)}
+ let qu=[...Array(12).keys()];for(const i of qu)depth.set(i,0);while(qu.length){let n=qu.shift();for(const m of adj.get(n)||[])if(m>=15&&!depth.has(m)){depth.set(m,depth.get(n)+1);qu.push(m)}}
+ let hid=b.order.filter(n=>n>=15),cols=new Map();for(const n of hid){let d=Math.min(3,depth.get(n)||1);if(!cols.has(d))cols.set(d,[]);cols.get(d).push(n)}let D=Math.max(1,...cols.keys());
+ const ix=74,ox=236;for(let i=0;i<11;i++)pos.set(i,[ix,11+i*16]);pos.set(11,[ix,187]);NO.forEach((o,j)=>pos.set(o,[ox,46+j*48]));
+ for(const[d,list]of cols)list.forEach((n,j)=>pos.set(n,[ix+(ox-ix)*d/(D+1),18+(j+.5)*(164/list.length)]));
+ x.lineCap='round';
+ for(let j=0;j<b.ci.length;j++){let a0=b.order[b.src[j]],d0=b.order[b.dst[j]],ci=b.ci[j],w=g[ci][3]+(L[ci]||0),P0=pos.get(a0),P1=pos.get(d0),act=Math.abs(A[b.src[j]]);if(!P0||!P1||Math.abs(w)<.05)continue;
+  let back=P0[0]>=P1[0]-1;x.strokeStyle=w>=0?`rgba(111,227,200,${.06+.55*act})`:`rgba(255,138,138,${.06+.55*act})`;x.lineWidth=.4+Math.min(2.4,Math.abs(w)*.6);x.beginPath();x.moveTo(P0[0],P0[1]);
+  if(back)x.bezierCurveTo(P0[0]+30,P0[1]-40,P1[0]-30,P1[1]-40,P1[0],P1[1]);else x.bezierCurveTo(P0[0]+40,P0[1],P1[0]-40,P1[1],P1[0],P1[1]);x.stroke();
+  if(Math.abs(L[ci]||0)>.05){x.strokeStyle=`rgba(255,206,113,${.25+.5*Math.min(1,Math.abs(L[ci]))})`;x.lineWidth=1.1;x.setLineDash?.([2,3]);x.stroke();x.setLineDash?.([])}}
+ const node=(px,py,v,r,lab,al,c2,lc='#9fb3c2')=>{let gg=x.createRadialGradient(px,py,0,px,py,r*2.4);gg.addColorStop(0,c2||(v>=0?`rgba(111,227,200,${.25+.6*Math.abs(v)})`:`rgba(255,138,138,${.25+.6*Math.abs(v)})`));gg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gg;x.beginPath();x.arc(px,py,r*2.4,0,7);x.fill();
+  x.fillStyle='#0b1a27';x.strokeStyle=c2||(v>=0?'#6fe3c8':'#ff8a8a');x.lineWidth=1.3;x.beginPath();x.arc(px,py,r,0,7);x.fill();x.stroke();if(lab){x.fillStyle=lc;x.font='600 7.5px system-ui';x.textAlign=al;x.fillText(lab,al==='right'?px-r-4:px+r+5,py+3)}};
+ for(let i=0;i<11;i++){let v=A[i];node(ix,11+i*16,v,4.6,names[i],'right',i===7&&Math.abs(v)>.05?sigCol(v,.9):null,i>=4&&i<8?'#a9e8f2':i>=9?'#b9d8ff':'#9fb3c2')}
+ for(const n of hid){let P=pos.get(n);node(P[0],P[1],A[b.order.indexOf(n)],5.5,'')}
+ NO.forEach((o,j)=>{let v=A[12+j];node(ox,46+j*48,v,8,onames[j],'left',j===2&&Math.abs(v)>.05?sigCol(v,.9):null,'#e3f1f6');x.fillStyle='#9fb3c2';x.font='600 8px ui-monospace,Menlo,monospace';x.fillText(j===0?(v>.05?'→ ':v<-.05?'← ':'')+Math.abs(v).toFixed(2):(v>=0?'+':'')+v.toFixed(2),ox+13,46+j*48+14)});
+ x.fillStyle='#62798b';x.font='600 8px system-ui';x.textAlign='center';x.fillText(tr('b_cap')[0],ix-26,198);x.fillText(t('neur',hid.length),(ix+ox)/2,198);x.fillText(tr('b_cap')[2],ox+18,198);
+ x.textAlign='right';x.fillStyle='rgba(255,206,113,.9)';x.fillText(t('goldLearn'),298,9);x.textAlign='left'}
+function treeDraw(){let c=$('tree'),cw=fitCanvas(c,900,260),x=c.getContext('2d'),k=cw/900;x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,900,260);treeRows=[];
+ if(s.v!==4){x.fillStyle='#9fb3c2';x.font='600 15px system-ui';x.textAlign='center';x.fillText(t('treeClassic'),450,134);x.textAlign='left';return}
+ let g1=s.g,g0=Math.max(1,g1-120),alive=new Set(s.p.map(p=>p.sp)),cnt=new Map();for(const p of s.p)cnt.set(p.sp,(cnt.get(p.sp)||0)+1);
+ let show=s.sp.filter(z=>alive.has(z.id)).sort((a,b)=>cnt.get(b.id)-cnt.get(a.id)).slice(0,12).concat(s.sp.filter(z=>!alive.has(z.id)&&z.pk>=N/8&&z.g1>=g0).slice(-4)),ids=new Set(show.map(z=>z.id));for(const z of show){let p=spOf(z.par);while(p&&!ids.has(p.id)){ids.add(p.id);show.push(p);p=spOf(p.par)}}
+ show=show.slice(0,22);let kids=new Map(),roots=[];for(const z of show){if(z.par>=0&&ids.has(z.par)&&show.includes(spOf(z.par))){if(!kids.has(z.par))kids.set(z.par,[]);kids.get(z.par).push(z)}else roots.push(z)}
+ let order=[],walk=z=>{order.push(z);for(const c2 of(kids.get(z.id)||[]).sort((a,b)=>a.g0-b.g0))walk(c2)};roots.sort((a,b)=>a.g0-b.g0).forEach(walk);
+ let L=96,Rr=820,X=g=>L+(clamp(g,g0,g1)-g0)/Math.max(1,g1-g0)*(Rr-L),rh=Math.min(22,224/Math.max(1,order.length)),Y=i=>18+(i+.5)*rh,row=new Map();order.forEach((z,i)=>row.set(z.id,i));
+ x.strokeStyle='rgba(98,121,139,.25)';x.fillStyle='#62798b';x.font='600 11px system-ui';x.textAlign='center';let st5=Math.max(1,Math.ceil((g1-g0)/8));for(let g=g0;g<=g1;g+=st5){x.beginPath();x.moveTo(X(g),12);x.lineTo(X(g),244);x.stroke();x.fillText('G'+g,X(g),256)}
+ order.forEach((z,i)=>{if(z.par>=0&&row.has(z.par)){x.strokeStyle=`hsla(${z.hue},70%,62%,.45)`;x.lineWidth=1;x.beginPath();x.moveTo(X(z.g0),Y(row.get(z.par)));x.lineTo(X(z.g0),Y(i));x.stroke()}});
+ order.forEach((z,i)=>{let on=alive.has(z.id),y=Y(i),th=Math.max(2,Math.min(rh*.7,2+Math.sqrt(on?cnt.get(z.id):z.pk)*1.2)),dim=spFocus>=0&&spFocus!==z.id;x.globalAlpha=dim?.25:on?1:.45;
+  x.fillStyle=`hsl(${z.hue},75%,60%)`;x.beginPath();x.roundRect?x.roundRect(X(z.g0),y-th/2,Math.max(3,X(on?g1:z.g1)-X(z.g0)),th,th/2):x.rect(X(z.g0),y-th/2,Math.max(3,X(on?g1:z.g1)-X(z.g0)),th);x.fill();
+  if(on&&rh>=7){x.fillStyle='#e3f1f6';x.font=`600 ${Math.min(11,rh*1.15)}px system-ui`;x.textAlign='left';x.fillText(z.name+' · '+cnt.get(z.id),Math.min(X(g1)+6,826),y+4)}x.globalAlpha=1;treeRows.push({id:z.id,y})});
+ x.textAlign='left';x.fillStyle='#9fb3c2';x.font='600 11px system-ui';x.fillText(t('treeLeft'),8,18)}
+function hofUI(){let me=s.me||{},key=LANG+JSON.stringify(Object.entries(me).map(([k2,c])=>[k2,c.sc]))+hofSel+s.v;if(key===hofKey)return;hofKey=key;let mx=Math.max(1,...Object.values(me).map(c=>c.sc));
+ let cells=[];for(let y=5;y>=0;y--)for(let xx=0;xx<6;xx++){let k2=xx*6+y,c=me[k2],h=c?(c.gn?spHue(c.sp):hue(c.f)):0;cells.push(`<button data-k=${k2} class="${hofSel===k2?'on':''}" aria-label="${c?esc(hofName(c)):t('hofEmpty')}" style="${c?`background:hsla(${h},75%,58%,${.25+.75*clamp(c.sc/mx,0,1)})`:''}"></button>`)}
+ $('hof').innerHTML=cells.join('');$('hofCount').textContent=t('hofCount',Object.keys(me).length);
+ for(let b of qa('#hof button'))b.onclick=()=>{hofSel=+b.dataset.k;hofKey=''};
+ let c=me[hofSel];$('hofSel').innerHTML=c?`<b>${esc(hofName(c))}</b> · ${t('hofScore',c.sc.toFixed(1),c.g)}<div class=row><button id=revive>${t('revive')}</button></div>`:t(hofSel>=0?'hofEmpty':'hofPick');
+ let rb=$('revive');if(rb&&rb.onclick!==undefined)rb.onclick=()=>revive(hofSel)}
+const hofName=c=>(c.name?c.name+' · ':'')+(c.gn?(spOf(c.sp)?.name||t('extinct')):t('fam',c.f+1));
+function revive(key){let c=(s.me||{})[key];if(!c||view>=0){toast(t('nameLive'));return}let w=0;s.p.forEach((p,i)=>{if(score(p)<score(s.p[w]))w=i});let old=s.p[w],q;
+ if(c.a&&s.v!==4){q={...old,a:c.a.slice(),f:c.f,k:0,e:0,h:0,o:0,u:0,vs:0};delete q.n;delete q.nv}
+ else if(c.gn&&s.v===4){q=baby(null,c.f,JSON.parse(JSON.stringify(c.gn)));let sp=s.sp.find(z=>z.rep&&z.g1===s.g&&compat(q.g,z.rep)<s.dt)||(spOf(c.sp)&&spOf(c.sp).g1===s.g?spOf(c.sp):null);
+  if(!sp){sp={id:s.spn++,par:c.sp,g0:s.g,g1:s.g,pk:1,best:-1e9,stale:0,rep:JSON.parse(JSON.stringify(q.g))};sp.name=spName(sp.id);sp.hue=spHue(sp.id);s.sp.push(sp)}q.sp=sp.id}else return;
+ q.x=cam.x;q.y=cam.y;s.p[w]=q;trails[w]=null;pick=w;note('revive',hofName(c).replace(/[|]/g,''));dirty=true;treeKey='';toast(t('revived',hofName(c)));if(A.on)chime()}
+
 // =============================================================== CONTROLS
 $('play').onclick=()=>{view=-1;pause(run)};
 $('step').onclick=()=>{pause(true);view=-1;let g=s.g;while(s.g===g)tick()};
-$('reset').onclick=()=>{let b=$('reset');if(!armed){armed=1;b.textContent=t('resetArm');b.classList?.add('warn');toast(t('replaceWarn'));setTimeout(()=>{armed=0;b.textContent=t('reset');b.classList?.remove('warn')},3500);return}armed=0;b.textContent=t('reset');b.classList?.remove('warn');fresh();pause(false);checkpoint();trails=[];toast(t('newWorld'))};
+$('reset').onclick=()=>{let b=$('reset');if(!armed){armed=1;b.textContent=t('resetArm');b.classList?.add('warn');toast(t('replaceWarn'));setTimeout(()=>{armed=0;b.textContent=t('reset');b.classList?.remove('warn')},3500);return}armed=0;b.textContent=t('reset');b.classList?.remove('warn');fresh4(popN());pause(false);checkpoint();trails=[];spFocus=famFocus=-1;treeKey=hofKey='';hofSel=-1;cam.z=1;camClamp();toast(t('newWorld',N))};
 for(let id of ['world','food','mut'])$(id).oninput=()=>{view=-1;s.w=$('world').value;s.n=+$('food').value;s.m=+$('mut').value;if(id!=='mut')scatter();note('world',s.w,s.n,s.m);dirty=true};
 $('seek').oninput=()=>{pause(true);view=+$('seek').value;pick=-1;if(view>=H.length)view=-1};
 $('live').onclick=()=>{clearInterval(timer);view=pick=-1;pause(false)};
@@ -478,17 +704,20 @@ for(let b of qa('#tapSeg button'))b.onclick=()=>{tapMode=b.dataset.tm;for(let o 
 $('bt').onclick=hideBt;
 $('nameBtn').onclick=()=>{if(view>=0){toast(t('nameLive'));return}let b=$('nameBox');b.hidden=!b.hidden;if(!b.hidden){$('nameIn').value='';$('nameIn').focus?.()}};
 $('nameBox').onsubmit=e=>{e.preventDefault?.();let v=String($('nameIn').value||'').replace(/[|<>]/g,'').trim().slice(0,18);if(!v||view>=0)return;let q=focusSwimmer();pick=s.p.indexOf(q);q.n=v;q.nv=1;note('named',v,q.f+1);$('nameBox').hidden=true;dirty=true;toast(t('namedT',v));if(A.on)chime()};
+for(let b of qa('#popSeg button'))b.onclick=()=>{lsSet('genesisPop',b.dataset.n);for(let o of qa('#popSeg button'))o.classList.toggle('on',o===b);toast(t('popSet',b.dataset.n))};
+for(let b of qa('#colSeg button'))b.onclick=()=>{colorBy=b.dataset.c;lsSet('genesisColor',colorBy);for(let o of qa('#colSeg button'))o.classList.toggle('on',o===b)};
+{let c=$('tree');c.onclick=e=>{let r=c.getBoundingClientRect(),y=(e.clientY-r.top)/r.height*260,b=null,d=1e9;for(const w of treeRows){let dd=Math.abs(w.y-y);if(dd<d){d=dd;b=w}}if(!b||d>14)return;spFocus=spFocus===b.id?-1:b.id;treeKey='';toast(spFocus<0?t('spotOff'):spOf(b.id).name)}}
 $('sound').onclick=()=>{setSound(!A.on);toast(t(A.on?'soundOn':'soundOff'))};
 $('follow').onclick=()=>{cam.follow=!cam.follow;if(cam.follow&&cam.z<2)cam.z=2.2;toast(cam.follow?t('following',t(pick<0?'theLeader':'yourSw')):t('freeCam'))};
 $('zin').onclick=()=>zoomAt(cam.x,cam.y,1.4);$('zout').onclick=()=>zoomAt(cam.x,cam.y,1/1.4);
 $('insFam').onclick=()=>{let q=focusSwimmer();famFocus=famFocus===q.f?-1:q.f};
-$('insClear').onclick=()=>{pick=-1;famFocus=-1};
+$('insClear').onclick=()=>{pick=-1;famFocus=-1;spFocus=-1};
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pack()],{type:'application/json'}));a.download='Genesis-G'+s.g+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast(t('downloaded'))};
 $('load').onchange=async e=>{try{let old=restore(await e.target.files[0].text());pause(true);checkpoint();trails=[];toast(t(old?'upgraded':'restored'))}catch{toast(t('badFile'))}};
 addEventListener('keydown',e=>{if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;let k=e.key;
  if(k===' '){e.preventDefault();$('play').onclick()}else if(k==='n'||k==='N')$('step').onclick();else if('1234'.includes(k)&&k.length===1)qa('#speedSeg button')[+k-1]?.onclick();
  else if(k==='f'||k==='F')$('follow').onclick();else if(k==='m'||k==='M')$('sound').onclick();else if(k==='c'||k==='C')qa('#tapSeg button')[tapMode==='feed'?1:0]?.onclick();else if(k==='h'||k==='H')setMode('history');else if(k==='l'||k==='L')$('live').onclick();
- else if(k==='+'||k==='=')$('zin').onclick();else if(k==='-')$('zout').onclick();else if(k==='Escape'){pick=-1;famFocus=-1}
+ else if(k==='+'||k==='=')$('zin').onclick();else if(k==='-')$('zout').onclick();else if(k==='Escape'){pick=-1;famFocus=-1;spFocus=-1}
  else if((k==='ArrowLeft'||k==='ArrowRight')&&H.length){pause(true);view=view<0?H.length-1:clamp(view+(k==='ArrowLeft'?-1:1),0,H.length-1);pick=-1}});
 
 // =============================================================== CAMERA + POINTER (tap, drag, pinch, wheel)
@@ -531,7 +760,7 @@ function focusSwimmer(){let z=current();return z.p[pick]||z.p.reduce((a,b)=>scor
 let Q={};// the focused swimmer's senses and brain this frame (shared by the tank and the brain view)
 function draw(){
  let z=current(),c=$('sea'),cw=fitCanvas(c,900,600),ctx=c.getContext('2d'),k=cw/900,q=focusSwimmer(),live=z===s,qi=z.p.indexOf(q);
- load(z);HAND=live?handOf(s):null;sense(q,qi,z);evalBrain(q.a);Q={inp:[...IN],hid:[...HD],out:[O_T,O_D,O_S],tb:TB,tx:TX,ty:TY,nb:NB,nx:NX,ny:NY};
+ load(z);HAND=live?handOf(s):null;sense(q,qi,z);Q={tb:TB,tx:TX,ty:TY,nb:NB,nx:NX,ny:NY};if(q.a){evalBrain(q.a);Object.assign(Q,{inp:[...IN],hid:[...HD],out:[O_T,O_D,O_S]})}
  if(cam.follow){cam.x+=(wrap(q.x-cam.x,900))*.12;cam.y+=(wrap(q.y-cam.y,600))*.12;camClamp()}
  // backdrop
  ctx.setTransform(k,0,0,k,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -545,10 +774,11 @@ function draw(){
  // world space
  ctx.setTransform(k*cam.z,0,0,k*cam.z,cw/2-cam.x*k*cam.z,cw/3-cam.y*k*cam.z);
  if(caus){causPat??=ctx.createPattern(caus,'repeat');ctx.fillStyle=causPat;for(let[sc,vx,vy,al]of[[1.6,9,5,.09/Math.sqrt(cam.z)],[2.6,-6,7,.07/Math.sqrt(cam.z)]]){let ox=(time*vx)%(256*sc),oy=(time*vy+Math.sin(time*.5)*10)%(256*sc);ctx.save();ctx.globalAlpha=al;ctx.translate(ox,oy);ctx.scale(sc,sc);ctx.fillRect(-256,-256,(900+600)/sc,(600+600)/sc);ctx.restore()}}
+ if(s.v===4&&live)flow(ctx);
  ctx.globalCompositeOperation='source-over';
  // vision field, target line and hearing link of the focused swimmer
- let vr=35+200*q.a[1],vg=ctx.createRadialGradient(q.x,q.y,10,q.x,q.y,vr);vg.addColorStop(0,col(q.f,70,.10));vg.addColorStop(1,col(q.f,70,0));ctx.fillStyle=vg;ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.fill();
- ctx.strokeStyle=col(q.f,75,.35);ctx.lineWidth=1.2/cam.z;ctx.setLineDash?.([6/cam.z,6/cam.z]);ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.stroke();
+ let vr=35+200*gV(q),vg=ctx.createRadialGradient(q.x,q.y,10,q.x,q.y,vr);vg.addColorStop(0,colP(q,70,.10));vg.addColorStop(1,colP(q,70,0));ctx.fillStyle=vg;ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.fill();
+ ctx.strokeStyle=colP(q,75,.35);ctx.lineWidth=1.2/cam.z;ctx.setLineDash?.([6/cam.z,6/cam.z]);ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.stroke();
  if(Q.nb!==-1){let hv=Q.nb===-2?HAND.v:OS[Q.nb];ctx.strokeStyle=sigCol(hv,.25+.5*Math.abs(hv));ctx.lineWidth=1.3/cam.z;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Q.nx,q.y+Q.ny);ctx.stroke();
   if(Math.abs(hv)>.25){ctx.setLineDash?.([]);let L=Math.hypot(Q.nx,Q.ny),ang=Math.atan2(-Q.ny,-Q.nx);for(let w=0;w<3;w++){let u=(time*1.6+w/3)%1;ctx.strokeStyle=sigCol(hv,(1-u)*.7*Math.abs(hv));ctx.beginPath();ctx.arc(q.x+Q.nx,q.y+Q.ny,6+u*L*.8,ang-.35,ang+.35);ctx.stroke()}}}
  ctx.setLineDash?.([]);
@@ -561,24 +791,24 @@ function draw(){
  {let hd=live&&handOf(s);if(hd){let age=(tickNo(s)-hd.k)/120;for(let w=0;w<3;w++){let u=(time*.9+w/3)%1;ctx.strokeStyle=`rgba(127,246,255,${.5*(1-u)*(1-age)})`;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(hd.x,hd.y,8+50*u,0,7);ctx.stroke()}ctx.drawImage(sigGlow(1),hd.x-16,hd.y-16,32,32)}}
  // trails (live only)
  let sp=+$('speed').value||5;
- if(live&&sp<=20){for(let i=0;i<z.p.length;i++){let p=z.p[i],tr=trails[i]||(trails[i]=[]);let L=tr[tr.length-1];if(L&&(Math.abs(L[0]-p.x)>60||Math.abs(L[1]-p.y)>60))tr.length=0;if(!L||Math.hypot(L[0]-p.x,L[1]-p.y)>2.5){tr.push([p.x,p.y]);if(tr.length>(sp>5?4:7))tr.shift()}}
+ if(live&&sp<=20&&N<=400){for(let i=0;i<z.p.length;i++){let p=z.p[i],tr=trails[i]||(trails[i]=[]);let L=tr[tr.length-1];if(L&&(Math.abs(L[0]-p.x)>60||Math.abs(L[1]-p.y)>60))tr.length=0;if(!L||Math.hypot(L[0]-p.x,L[1]-p.y)>2.5){tr.push([p.x,p.y]);if(tr.length>(sp>5?4:7))tr.shift()}}
   ctx.lineCap='round';
-  for(let i=0;i<z.p.length;i++){let tr=trails[i],p=z.p[i];if(!tr||tr.length<3)continue;let dim=famFocus>=0&&p.f!==famFocus?.15:1,hx=p.x-Math.cos(p.d)*12,hy=p.y-Math.sin(p.d)*12,left=26;for(let j=tr.length-1;j>=0&&left>0;j--){let dx=tr[j][0]-hx,dy=tr[j][1]-hy,L=Math.hypot(dx,dy);if(L<.5)continue;let f=Math.min(1,left/L),u=left/26,nx=hx+dx*f,ny=hy+dy*f;ctx.strokeStyle=col(p.f,66,.28*u*dim);ctx.lineWidth=.6+2.4*u;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(nx,ny);ctx.stroke();left-=L;hx=nx;hy=ny}}}
+  for(let i=0;i<z.p.length;i++){let tr=trails[i],p=z.p[i];if(!tr||tr.length<3)continue;let dim=dimOf(p)?.15:1,hx=p.x-Math.cos(p.d)*12,hy=p.y-Math.sin(p.d)*12,left=26;for(let j=tr.length-1;j>=0&&left>0;j--){let dx=tr[j][0]-hx,dy=tr[j][1]-hy,L=Math.hypot(dx,dy);if(L<.5)continue;let f=Math.min(1,left/L),u=left/26,nx=hx+dx*f,ny=hy+dy*f;ctx.strokeStyle=colP(p,66,.28*u*dim);ctx.lineWidth=.6+2.4*u;ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(nx,ny);ctx.stroke();left-=L;hx=nx;hy=ny}}}
  else trails=[];
  // glow pass: family colour, plus the signal glow when a swimmer is calling
- for(let p of z.p){let dim=famFocus>=0&&p.f!==famFocus?.12:1,o=p.o||0;ctx.globalAlpha=.7*dim;ctx.drawImage(famGlow(p.f),p.x-17,p.y-17,34,34);if(Math.abs(o)>.3){ctx.globalAlpha=Math.min(.6,(Math.abs(o)-.3)*.8)*dim;ctx.drawImage(sigGlow(o),p.x-15,p.y-15,30,30)}}
+ for(let p of z.p){let dim=dimOf(p)?.12:1,o=p.o||0;ctx.globalAlpha=.7*dim;ctx.drawImage(glowP(p),p.x-17,p.y-17,34,34);if(Math.abs(o)>.3){ctx.globalAlpha=Math.min(.6,(Math.abs(o)-.3)*.8)*dim;ctx.drawImage(sigGlow(o),p.x-15,p.y-15,30,30)}}
  // calling rings
  ctx.lineWidth=1.2/cam.z;for(let i of [qi,Q.nb]){let p=z.p[i];if(!p)continue;let o=p.o||0,a0=Math.abs(o);if(a0<.3)continue;let u=(time*1.2)%1,dim=1;ctx.globalAlpha=1;for(let w of[0,.5]){let v=(u+w)%1;ctx.strokeStyle=sigCol(o,a0*.8*(1-v)*dim);ctx.beginPath();ctx.arc(p.x,p.y,10+22*v,0,7);ctx.stroke()}}
  ctx.globalCompositeOperation='source-over';
- for(let i=0;i<z.p.length;i++){let p=z.p[i],o=p.o||0,dim=famFocus>=0&&p.f!==famFocus?.22:1,wag=Math.sin(time*(8+6*p.a[0])+p.f+i)*3.5+5*p.u,b=live?BOOST[i]:0;
+ for(let i=0;i<z.p.length;i++){let p=z.p[i],o=p.o||0,dim=dimOf(p)?.22:1,wag=Math.sin(time*(8+6*gS(p))+p.f+i)*3.5+5*p.u,b=live?BOOST[i]:0,big=N<=400;
   ctx.globalAlpha=dim;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.d);
   if(b>.3){ctx.strokeStyle=`rgba(220,245,255,${.35*b})`;ctx.lineWidth=1;for(let y of[-2.5,2.5]){ctx.beginPath();ctx.moveTo(-19,y);ctx.lineTo(-19-16*b,y);ctx.stroke()}}
-  ctx.fillStyle=col(p.f,58,.85);ctx.beginPath();ctx.moveTo(-6,0);ctx.quadraticCurveTo(-11,wag*.4,-17,-5+wag);ctx.lineTo(-15,wag*.5);ctx.lineTo(-17,5+wag);ctx.quadraticCurveTo(-11,wag*.4,-6,0);ctx.fill();
-  let bgr=ctx.createLinearGradient(0,-5,0,5);bgr.addColorStop(0,col(p.f,84));bgr.addColorStop(.55,col(p.f,58));bgr.addColorStop(1,col(p.f,40));ctx.fillStyle=bgr;ctx.beginPath();ctx.ellipse(0,0,9,4.3,0,0,7);ctx.fill();
-  ctx.strokeStyle=col(p.f,30,.5);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(-2,0,-3,3.6);ctx.stroke();
-  ctx.fillStyle=col(p.f,75,.7);ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(0,-8+Math.sin(time*6+i)*.8,3,-3.8);ctx.fill();ctx.beginPath();ctx.moveTo(0,3.6);ctx.quadraticCurveTo(2,6.5,3.5,3.6);ctx.fill();
+  ctx.fillStyle=colP(p,58,.85);ctx.beginPath();ctx.moveTo(-6,0);ctx.quadraticCurveTo(-11,wag*.4,-17,-5+wag);ctx.lineTo(-15,wag*.5);ctx.lineTo(-17,5+wag);ctx.quadraticCurveTo(-11,wag*.4,-6,0);ctx.fill();
+  if(big){let bgr=ctx.createLinearGradient(0,-5,0,5);bgr.addColorStop(0,colP(p,84));bgr.addColorStop(.55,colP(p,58));bgr.addColorStop(1,colP(p,40));ctx.fillStyle=bgr}else ctx.fillStyle=colP(p,64);ctx.beginPath();ctx.ellipse(0,0,9,4.3,0,0,7);ctx.fill();
+  if(big){ctx.strokeStyle=colP(p,30,.5);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(-2,0,-3,3.6);ctx.stroke()}
+  ctx.fillStyle=colP(p,75,.7);ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(0,-8+Math.sin(time*6+i)*.8,3,-3.8);ctx.fill();ctx.beginPath();ctx.moveTo(0,3.6);ctx.quadraticCurveTo(2,6.5,3.5,3.6);ctx.fill();
   ctx.fillStyle='#03121e';ctx.beginPath();ctx.arc(4.6,-1,1.5,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(5,-1.4,.5,0,7);ctx.fill();
-  if(Math.abs(o)>.1){ctx.strokeStyle=col(p.f,70,.6);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(6,-3);ctx.quadraticCurveTo(10,-7,12,-4);ctx.stroke();ctx.fillStyle=sigCol(o,.35+.65*Math.abs(o));ctx.beginPath();ctx.arc(12,-4,1+1.4*Math.abs(o),0,7);ctx.fill()}
+  if(Math.abs(o)>.1){ctx.strokeStyle=colP(p,70,.6);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(6,-3);ctx.quadraticCurveTo(10,-7,12,-4);ctx.stroke();ctx.fillStyle=sigCol(o,.35+.65*Math.abs(o));ctx.beginPath();ctx.arc(12,-4,1+1.4*Math.abs(o),0,7);ctx.fill()}
   ctx.restore()}
  ctx.globalAlpha=1;
  // names you gave: a gold dot, and the name when zoomed in or selected
@@ -601,11 +831,11 @@ function draw(){
  if(cam.z>1.01){ctx.fillStyle='rgba(200,230,240,.75)';ctx.font='600 13px system-ui';ctx.fillText(cam.z.toFixed(1)+'×',16,585)}
  brain(q);
  if(A.on&&live&&run){let n=A.c.currentTime;if(n-A.chirp>.24&&Math.abs(q.o||0)>.3){A.chirp=n;chirp(q.o,.045,(q.x-cam.x)/450)}
-  if(n-A.amb>.6&&sp<=20){A.amb=n;let p=z.p[rand(N)];if(Math.abs(p.o||0)>.5)chirp(p.o,.018,(p.x-cam.x)/450)}A.pf.frequency.setTargetAtTime(380+1500*meaningOf(s),n,2)}
+  if(n-A.amb>.6&&sp<=20){A.amb=n;let p=z.p[Math.floor(vr_()*z.p.length)];if(Math.abs(p.o||0)>.5)chirp(p.o,.018,(p.x-cam.x)/450)}A.pf.frequency.setTargetAtTime(380+1500*meaningOf(s),n,2)}
  let now=G.performance?performance.now():0;if(now-lastUI>140||!run||dirty){lastUI=now;ui(z,q)}
  if(dirty)graph()}
 // the brain view: 9 senses -> 6 neurons -> steer, dash, voice
-function brain(q){let c=$('brain'),cw=fitCanvas(c,300,200),x=c.getContext('2d'),k=cw/300,a=q.a,inp=Q.inp,hid=Q.hid,out=Q.out;
+function brain(q){if(!q.a)return brain4(q);let c=$('brain'),cw=fitCanvas(c,300,200),x=c.getContext('2d'),k=cw/300,a=q.a,inp=Q.inp,hid=Q.hid,out=Q.out;
  x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,300,200);
  let ix=74,hx=162,ox=238,iy=i=>14+i*20,hy=h=>24+h*28.5,oy=o=>48+o*48,names=tr('b_in'),onames=tr('b_out'),cap=tr('b_cap'),pos=v=>`rgba(111,227,200,${v})`,neg=v=>`rgba(255,138,138,${v})`;
  x.lineCap='round';
@@ -620,45 +850,50 @@ function wave(v){let pts=[],f=1.5+2.5*(v+1)/2,amp=2+9*Math.abs(v);for(let i=0;i<
 let wordsKey='';
 function ui(z,q){
  let cyc=z.t/T,R2=12,C=2*Math.PI*R2,mn=meaningOf(z);
- $('stats').innerHTML=`<div class=chip><span>${t('gen')}</span><b>${z.g}</b></div><div class="chip cyc"><svg viewBox="0 0 30 30"><circle cx=15 cy=15 r=${R2} fill=none stroke="#1d3446" stroke-width=4 /><circle cx=15 cy=15 r=${R2} fill=none stroke="#6fe3c8" stroke-width=4 stroke-linecap=round stroke-dasharray="${C*cyc} ${C}" transform="rotate(-90 15 15)"/></svg><div><span>${t('cyc')}</span><b>${Math.floor(z.t/6)}%</b></div></div><div class="chip fm"><span>${t('fams')}</span><b>${fams(z)}</b></div><div class=chip><span>${t('haul')}</span><b>${avg(z.p,p=>p.k).toFixed(2)}</b></div><div class="chip fm"><span>${t('lang')}</span><b style="color:#c7f9ff">${Math.round(mn*100)}%</b></div>`;
+ $('stats').innerHTML=`<div class=chip><span>${t('gen')}</span><b>${z.g}</b></div><div class="chip cyc"><svg viewBox="0 0 30 30"><circle cx=15 cy=15 r=${R2} fill=none stroke="#1d3446" stroke-width=4 /><circle cx=15 cy=15 r=${R2} fill=none stroke="#6fe3c8" stroke-width=4 stroke-linecap=round stroke-dasharray="${C*cyc} ${C}" transform="rotate(-90 15 15)"/></svg><div><span>${t('cyc')}</span><b>${Math.floor(z.t/6)}%</b></div></div><div class="chip fm"><span>${t('fams')}</span><b>${fams(z)}</b></div><div class=chip><span>${t('haul')}</span><b>${avg(z.p,p=>p.k).toFixed(2)}</b></div><div class="chip fm"><span>${t('lang')}</span><b style="color:#c7f9ff">${Math.round(mn*100)}%</b></div>${run&&view<0&&tps?`<div class="chip fm"><span>${t('realSpeed')}</span><b>≈${Math.max(1,Math.round(tps/30))}×</b></div>`:''}`;
  let st=view>=0?'st_ar':run?'st_ev':'st_pa';$('status').textContent=t(st);let pl=$('pill');if(pl.className!==undefined)pl.className='pill '+(st==='st_ar'?'ar':st==='st_ev'?'ev':'pa');
  let m=view>=0?'history':run?'live':'paused';for(let b of qa('#mode button'))b.classList.toggle('on',b.dataset.m===m);
  for(let b of qa('#worldSeg button'))b.classList.toggle('on',b.dataset.w===s.w);
  $('follow').classList?.toggle('on',cam.follow);$('sound').classList?.toggle('on',A.on);
  // inspector
- $('insKind').textContent=t(pick<0?'leader':'selected');$('insName').textContent=q.n?dispName(q):t('fam',q.f+1);$('insSub').textContent=q.n?t('lineageOf',q.n,lineage(z).get(q.n)||0):t(pick<0?'leaderSub':'selSub');
- let sw=$('insSw');if(sw.style){sw.style.background=`linear-gradient(135deg,${col(q.f,80)},${col(q.f,50)})`;sw.style.color=col(q.f,60)}
- let spd=.65+2.1*q.a[0],vr=35+200*q.a[1],o=q.o||0,trt=(n,v,frac,c)=>`<div class=trait><span>${n}</span><b>${v}</b><div class=bar><div style="width:${clamp(frac,0,1)*100}%;background:${c}"></div></div></div>`;
- $('traits').innerHTML=trt(t('tLights'),q.k,q.k/Math.max(1,...z.p.map(p=>p.k)),'#ffce71')+trt(t('tSpeed'),spd.toFixed(2),q.a[0],'#6fe3c8')+trt(t('tVision'),Math.round(vr),q.a[1],'#b9a4ff')+trt(t('tScore'),score(q).toFixed(2),(score(q)+2)/Math.max(3,...z.p.map(p=>score(p)+2)),'#ff8a8a')
+ $('insKind').textContent=t(pick<0?'leader':'selected');let qsp=z.v===4?spOf(q.sp):null,spCount=qsp?z.p.filter(p=>p.sp===q.sp).length:0;$('insName').textContent=q.n?dispName(q):qsp?qsp.name:t('fam',q.f+1);$('insSub').textContent=q.n?t('lineageOf',q.n,lineage(z).get(q.n)||0):qsp?t('spSub',qsp.name,spCount)+' · '+t('fam',q.f+1):t(pick<0?'leaderSub':'selSub');
+ let sw=$('insSw');if(sw.style){sw.style.background=`linear-gradient(135deg,${colP(q,80)},${colP(q,50)})`;sw.style.color=colP(q,60)}
+ let spd=.65+2.1*gS(q),vr=35+200*gV(q),o=q.o||0,trt=(n,v,frac,c)=>`<div class=trait><span>${n}</span><b>${v}</b><div class=bar><div style="width:${clamp(frac,0,1)*100}%;background:${c}"></div></div></div>`;
+ $('traits').innerHTML=trt(t('tLights'),q.k,q.k/Math.max(1,...z.p.map(p=>p.k)),'#ffce71')+trt(t('tSpeed'),spd.toFixed(2),gS(q),'#6fe3c8')+trt(t('tVision'),Math.round(vr),gV(q),'#b9a4ff')+trt(t('tScore'),score(q).toFixed(2),(score(q)+2)/Math.max(3,...z.p.map(p=>score(p)+2)),'#ff8a8a')
   +trt(t('tVoice'),(o>=0?'+':'')+o.toFixed(2),Math.abs(o),sigCol(o))+trt(t('tHunger'),Math.round(Math.min(1,(q.h||0)/300)*100)+'%',(q.h||0)/300,'#9fb3c2')
-  +trt(t('tFed'),q.fd||0,(q.fd||0)/10,'#7ff6ff')+trt(t('tFam'),famCounts(z).get(q.f),famCounts(z).get(q.f)/N,col(q.f,62));
+  +trt(t('tFed'),q.fd||0,(q.fd||0)/10,'#7ff6ff')+trt(t('tFam'),famCounts(z).get(q.f),famCounts(z).get(q.f)/N,col(q.f,62))
+  +(z.v===4?trt(t('tLearn'),Math.round(gEta(q)*100)+'%',gEta(q),'#ffce71')+trt(t('tNeurons'),q.g?hidden(q.g):q.hn||0,(q.g?hidden(q.g):q.hn||0)/8,'#b9d8ff'):'');
  $('insFam').textContent=famFocus===q.f?t('clearSpot'):t('spot',q.f+1);
  // families
  let cnt=new Map();for(let p of z.p)cnt.set(p.f,(cnt.get(p.f)||0)+1);let fl=[...cnt].sort((a,b)=>b[1]-a[1]);
- $('famCount').textContent=t('alive',fl.length);
+ $('famCount').textContent=t('alive',fl.length,z.p.length);
  $('famStrip').innerHTML=fl.map(([f,n])=>`<div title="${t('fam',f+1)}: ${n}" style="width:${n/N*100}%;background:${col(f,62)};opacity:${famFocus<0||famFocus===f?1:.25}"></div>`).join('');
  $('famList').innerHTML=fl.slice(0,6).map(([f,n])=>`<button class="fam${famFocus===f?' on':''}" data-f=${f}><i style="background:${col(f,65)};box-shadow:0 0 10px ${col(f,60)}"></i><div><b>${t('fam',f+1)}</b> <small>${t('nsw',n)}</small><div class=bar><div style="width:${n/fl[0][1]*100}%;background:${col(f,62)}"></div></div></div><small>${(n/N*100).toFixed(0)}%</small></button>`).join('');
  for(let b of qa('#famList .fam'))b.onclick=()=>{let f=+b.dataset.f;famFocus=famFocus===f?-1:f;toast(famFocus<0?t('spotOff'):t('spotOn',f+1))};
  // language: shared meaning and each leading family's word for food
  $('meanPct').textContent=Math.round(mn*100)+'%';let mb=$('meanBar');if(mb.style)mb.style.width=Math.round(mn*100)+'%';
- let top=fl.slice(0,4).map(([f])=>z.p.filter(p=>p.f===f).reduce((a,b)=>score(a)>score(b)?a:b)),key=LANG+z.g+top.map(p=>p.f+':'+p.a[75].toFixed(3)).join();
- if(key!==wordsKey){wordsKey=key;$('words').innerHTML=top.map(p=>{let w=probe(p.a,true),qv=probe(p.a,false),d=w-qv,lab=Math.abs(d)<.2?t('w_none'):t(d>0?'w_pos':'w_neg');
-  return`<div class=word><i style="background:${col(p.f,65)};box-shadow:0 0 10px ${col(p.f,60)}"></i><div><b>${t('fam',p.f+1)}</b><small>${lab}</small></div>${wave(w)}<button data-f=${p.f} aria-label="${t('hearWord',p.f+1)}">♪</button></div>`}).join('');
-  for(let b of qa('#words button'))b.onclick=()=>{let f=+b.dataset.f,p=current().p.filter(p=>p.f===f).reduce((a,b)=>score(a)>score(b)?a:b);if(!A.on)setSound(true);playWord(p.a,f)}}
+ let ib=bits(z===s?s.mi:z.mi);$('infoBits').textContent=ib.toFixed(2);let inb=$('infoBar');if(inb.style)inb.style.width=Math.round(ib*100)+'%';
+ let g4=s.v===4,grp=g4?[...famCountsBy(s.p,p=>p.sp)].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([id])=>s.p.filter(p=>p.sp===id)):fl.slice(0,4).map(([f])=>z.p.filter(p=>p.f===f)),
+  top=grp.map(m=>m.reduce((a,b)=>score(a)>score(b)?a:b)),key=LANG+s.g+(g4?'':z.g)+top.map(p=>(g4?p.sp:p.f)+':'+Math.round(bits((s.mis||{})[(g4?'s'+p.sp:'f'+p.f)])*20)).join();
+ if(key!==wordsKey){wordsKey=key;$('words').innerHTML=top.map((p,i)=>{let w=p.a?probe(p.a,true):probe4(p,true),qv=p.a?probe(p.a,false):probe4(p,false),d=w-qv,lab=Math.abs(d)<.2?t('w_none'):t(d>0?'w_pos':'w_neg'),nm=g4?spOf(p.sp).name:t('fam',p.f+1),hc=g4?`hsl(${spHue(p.sp)},75%,62%)`:col(p.f,65),ib2=bits((s.mis||{})[(g4?'s'+p.sp:'f'+p.f)]);
+  return`<div class=word><i style="background:${hc};box-shadow:0 0 10px ${hc}"></i><div><b>${esc(nm)}</b><small>${lab} · ${ib2.toFixed(2)} bits</small></div>${wave(w)}<button data-i=${i} aria-label="${esc(t('hearWord',nm))}">♪</button></div>`}).join('');
+  for(let b of qa('#words button'))b.onclick=()=>{let p=top[+b.dataset.i];if(!A.on)setSound(true);playWord(p,t('hearWord',g4?spOf(p.sp).name:p.f+1))}}
  // notes, sliders, timeline
- $('notes').innerHTML=(z.notes.length?z.notes:['G1 · @new']).map(n=>{let[g,b]=noteParts(n);return `<li><b>${esc(g)}</b>${esc(b)}</li>`}).join('');
+ $('notes').innerHTML=(z.notes.length?z.notes:['G1 · @new|'+z.p.length]).map(n=>{let[g,b]=noteParts(n);return `<li><b>${esc(g)}</b>${esc(b)}</li>`}).join('');
  $('count').value=s.n;$('chance').value=s.m+'%';$('seek').max=H.length;$('seek').value=view<0?H.length:view;
- $('stamp').textContent=t('stamp',t(view<0?'stampLive':'stampSnap'),z.g,t('w_'+z.w),z.n);
+ $('stamp').textContent=t(s.v===4?'g4':'classic')+' · '+t('stamp',t(view<0?'stampLive':'stampSnap'),z.g,t('w_'+z.w),z.n);
+ for(let b of qa('#popSeg button'))b.classList.toggle('on',+b.dataset.n===popN());for(let b of qa('#colSeg button'))b.classList.toggle('on',b.dataset.c===colorBy);
+ let tk=LANG+s.g+spFocus+(s.sp||[]).length+s.v+(s.p.length);if(tk!==treeKey){treeKey=tk;treeDraw();if(s.v===4)$('treeCount').textContent=t('treeCount',new Set(s.p.map(p=>p.sp)).size,s.sp.length);else $('treeCount').textContent=''}hofUI();
  playUI();checkAnswer();showBt();
  if(s.g!==shownG){if(shownG&&s.g===shownG+1&&H.length){toast(t('genDone',s.g-1,avg(H[H.length-1].p,p=>p.k).toFixed(2)));flash=time;if(A.on)chime()}shownG=s.g;dirty=true}}
 // history chart: mean haul (gold), families (mint), shared meaning (pink), interventions (lavender); click to time-travel
 let plotPts=[];
 function graph(){let c=$('plot'),cw=fitCanvas(c,900,230),x=c.getContext('2d'),k=cw/900,css=(c.getBoundingClientRect?.().width)||900,u=clamp(560/css,1,2.4),a=H.map(z=>avg(z.p,p=>p.k)),fa=H.map(fams),la=H.map(meaningOf),m=Math.max(1,...a),P={l:40+12*u,r:32+12*u,t:18*u,b:22+14*u},W2=900-P.l-P.r,H2=230-P.t-P.b;
  x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,900,230);x.font=`600 ${11*u}px system-ui`;x.fillStyle='#62798b';x.strokeStyle='rgba(98,121,139,.25)';x.lineWidth=1;
- for(let i=0;i<=4;i++){let y=P.t+H2*i/4;x.beginPath();x.moveTo(P.l,y);x.lineTo(900-P.r,y);x.stroke();x.textAlign='right';x.fillText((m*(1-i/4)).toFixed(1),P.l-8,y+4);x.textAlign='left';x.fillStyle='#4f8f80';x.fillText(Math.round(160*(1-i/4)),900-P.r+8,y+4);x.fillStyle='#62798b'}
+ for(let i=0;i<=4;i++){let y=P.t+H2*i/4;x.beginPath();x.moveTo(P.l,y);x.lineTo(900-P.r,y);x.stroke();x.textAlign='right';x.fillText((m*(1-i/4)).toFixed(1),P.l-8,y+4);x.textAlign='left';x.fillStyle='#4f8f80';x.fillText(Math.round(N*(1-i/4)),900-P.r+8,y+4);x.fillStyle='#62798b'}
  if(u<1.5){x.save();x.translate(14,P.t+H2/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#c9a85a';x.fillText(t('g_y'),0,0);x.restore()}
  if(!a.length){x.textAlign='center';x.fillStyle='#9fb3c2';x.font='600 14px system-ui';x.fillText(t('g_empty'),450,120);x.textAlign='left';dirty=false;plotPts=[];return}
- let X=i=>P.l+(a.length<2?W2/2:i*W2/(a.length-1)),Y=v=>P.t+H2-v*H2/m,Yf=v=>P.t+H2-v*H2/160,Yl=v=>P.t+H2-v*H2;
+ let X=i=>P.l+(a.length<2?W2/2:i*W2/(a.length-1)),Y=v=>P.t+H2-v*H2/m,Yf=v=>P.t+H2-v*H2/N,Yl=v=>P.t+H2-v*H2;
  x.textAlign='center';let stepL=Math.max(1,Math.ceil(a.length/(u>1.5?5:10)));for(let i=0;i<a.length;i+=stepL)x.fillText('G'+H[i].g,X(i),230-P.b+14*u);if(u<1.5)x.fillText(t('g_x'),450,230-1);x.textAlign='left';
  let marks=new Set();for(let z of [s,...H])for(let n of z.notes){let g=+n.slice(1,n.indexOf(' '));if(!/founding families remain|@fams|@lang|@bt|@msdone|@msfail/.test(n))marks.add(g)}
  x.strokeStyle='rgba(185,164,255,.55)';x.setLineDash?.([3,4]);for(let g of marks){let i=H.findIndex(z=>z.g===g);if(i>=0){x.beginPath();x.moveTo(X(i),P.t);x.lineTo(X(i),P.t+H2);x.stroke()}}x.setLineDash?.([]);
@@ -677,12 +912,12 @@ function graph(){let c=$('plot'),cw=fitCanvas(c,900,230),x=c.getContext('2d'),k=
 // =============================================================== STARTUP + LOOP (watchdog keeps a visible error panel; saves are never erased)
 // Load order: this page's save, else an original-format save (upgraded in memory; the original stays untouched under its old key), else a new world.
 let upgradedAtBoot=false;
-try{restore(localStorage.getItem(K))}catch{try{upgradedAtBoot=restore(localStorage.getItem(K1))}catch{fresh()}}
+try{restore(localStorage.getItem(K))}catch{try{upgradedAtBoot=restore(localStorage.getItem(K1))}catch{fresh4(popN())}}
 applyLang();pause(false);try{makeCaustics()}catch{}
 if(upgradedAtBoot)setTimeout(()=>toast(t('upgraded')),900);
 setInterval(checkpoint,30000);addEventListener('pagehide',checkpoint);
-let last=G.performance?performance.now():0,credit=0;
-function frame(ts){credit+=Math.min(100,ts-last)*.03*+$('speed').value;time+=Math.min(100,ts-last)/1000;last=ts;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--}credit=run?Math.min(credit,100):0;draw();frames++;requestAnimationFrame(frame)}
+let last=G.performance?performance.now():0,credit=0,tps=0,tcount=0,tmark=last;
+function frame(ts){credit+=Math.min(100,ts-last)*.03*+$('speed').value;time+=Math.min(100,ts-last)/1000;last=ts;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--;tcount++}if(ts-tmark>1000){tps=tcount*1000/(ts-tmark);tcount=0;tmark=ts}credit=run?Math.min(credit,100):0;draw();frames++;requestAnimationFrame(frame)}
 draw();requestAnimationFrame(frame);
 setTimeout(()=>{if(frames<3&&!G.__genesisError){let b=$('boot');b.hidden=false;b.innerHTML='<b>The aquarium has not started · El acuario no ha arrancado.</b><pre>Frames: '+frames+' · canvas '+$('sea').width+'×'+$('sea').height+' · tick '+s.t+'</pre><button onclick="location.reload()">Retry · Reintentar</button>'}},3000);
 </script></html>

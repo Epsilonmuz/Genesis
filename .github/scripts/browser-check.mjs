@@ -48,15 +48,15 @@ await js('pick=7;$("follow").onclick()'); await sleep(1800); await shot('v2_desk
 // keyboard
 await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check((await js('run')) === false, 'Space pauses'); await js(`dispatchEvent(new KeyboardEvent('keydown',{key:' '}))`); check(await js('run'), 'Space resumes');
 // talking brains, sound and language switch
-const br = await js(`(()=>{const p=s.p[0];p.a[75]=4;for(let i=69;i<75;i++)p.a[i]=0;tick();return {o:p.o,genes:p.a.length,brainW:$('brain').width}})()`);
-check(br.genes === 83 && br.o > .99 && br.brainW > 0, 'talking brain: voice output and brain view', JSON.stringify(br));
+const br = await js(`(()=>({v:s.v,conns:s.p[0].g.c.length,species:s.sp.length,brainW:$('brain').width,flow:FU.some(v=>v!==0)}))()`);
+check(br.v === 4 && br.conns > 0 && br.brainW > 0 && br.flow, 'a new world runs Genesis 4: grown brain, species, moving water', JSON.stringify(br));
 await js('$("sound").onclick()'); await sleep(400); const au = await js('({on:A.on,state:A.c&&A.c.state})');
 check(au.on && au.state === 'running', 'sound starts on tap', JSON.stringify(au)); await js('$("sound").onclick()');
 await js('setLang("es")'); await sleep(300); const es = await js('({step:$("step").textContent,title:document.querySelector("[data-t=langT]").textContent,lang:document.documentElement.lang})');
 check(es.step === 'Siguiente generación' && es.title === 'LENGUAJE' && es.lang === 'es', 'Spanish switch', JSON.stringify(es));
 await shot('v2_desktop_es'); await js('setLang("en")');
 // an original-format save in this browser is upgraded and its original copy is left alone
-const mig = await js(`(()=>{const z=JSON.parse(JSON.stringify(s));for(const p of z.p){p.a=p.a.slice(0,27);delete p.o;delete p.e;delete p.h}delete z.c;delete z.v;const legacy=JSON.stringify({s:z,H:[]});removeEventListener('pagehide',checkpoint);localStorage.removeItem('epsilonGenesis02');localStorage.setItem('epsilonGenesis01',legacy);return legacy.length})()`);
+const mig = await js(`(()=>{fresh();const z=JSON.parse(JSON.stringify(s));for(const p of z.p){p.a=p.a.slice(0,27);delete p.o;delete p.e;delete p.h}delete z.c;delete z.v;const legacy=JSON.stringify({s:z,H:[]});removeEventListener('pagehide',checkpoint);localStorage.removeItem('epsilonGenesis02');localStorage.setItem('epsilonGenesis01',legacy);return legacy.length})()`);
 await cmd('Page.reload'); await sleep(2500);
 const mg = await js(`({genes:s.p[0].a.length,zeros:upgradedAtBoot,old:JSON.parse(localStorage.getItem('epsilonGenesis01')).s.p[0].a.length,frames})`);
 check(mg.genes === 83 && mg.zeros && mg.old === 27 && mg.frames > 20, 'original save upgraded at startup, original copy untouched', JSON.stringify(mg));
@@ -80,6 +80,19 @@ await sleep(1200); await js(`document.getElementById('msCard').scrollIntoView()`
 await js(`document.getElementById('homeBtn').click()`); await sleep(400);
 check((await js('({g:s.g,ms:!!s.ms})')).g >= g0 && !(await js('!!s.ms')), 'Return home restores your world');
 await js(`document.getElementById('btCard').scrollIntoView()`); await sleep(400); await shot('v3_badges'); await js('scrollTo(0,0)');
+// Genesis 4 panels and a 400-swimmer world
+await js(`$('reset').onclick();$('reset').onclick()`); await sleep(500);
+for (let i = 0; i < 6; i++) await js('$("step").onclick()'); await js('setMode("live")'); await sleep(800);
+const g4 = await js(`(()=>{treeKey='';hofKey='';lastUI=0;draw();return {v:s.v,rows:treeRows.length,hof:document.querySelectorAll('#hof button').length,filled:Object.keys(s.me||{}).length,bits:$('infoBits').textContent}})()`);
+check(g4.v === 4 && g4.rows >= 1 && g4.hof === 36 && g4.filled > 0, 'tree of life and hall of fame draw', JSON.stringify(g4));
+const rv = await js(`(()=>{const k=+Object.keys(s.me)[0];hofSel=k;hofKey='';hofUI();document.getElementById('revive').click();return s.v===4&&pick>=0&&!!s.me[k].gn&&JSON.stringify(s.p[pick].g)===JSON.stringify(s.me[k].gn)})()`);
+check(rv, 'Revive puts a hall-of-fame champion back in the tank');
+await js('btQ.length=0;hideBt()'); await sleep(500); await js(`document.getElementById('treeCard').scrollIntoView()`); await sleep(500); await shot('v4_tree'); await js(`document.getElementById('hofCard').scrollIntoView()`); await sleep(400); await shot('v4_hof'); await js('scrollTo(0,0)');
+await js(`document.querySelector('#popSeg button[data-n="400"]').click();$('reset').onclick();$('reset').onclick()`); await sleep(3000);
+const big = await js(`({n:s.p.length,tps:Math.round(tps),frames})`);
+check(big.n === 400 && big.tps > 30, '400 swimmers run', JSON.stringify(big)); await js('pick=-1;cam.z=1;camClamp();btQ.length=0;hideBt()'); await sleep(900); await shot('v4_400');
+await js(`document.querySelector('#popSeg button[data-n="160"]').click();$('reset').onclick();$('reset').onclick()`); await sleep(1500);
+await js(`for(let i=0;i<8;i++)$('step').onclick();setMode('live');pick=0;cam.z=2.4;cam.follow=true`); await sleep(900); await js('btQ.length=0;hideBt()'); await sleep(1200); await shot('v4_zoom'); await js('cam.follow=false'); await js('cam.z=1;camClamp()');
 const nw = await js(`(()=>{const g0=s.g;$('reset').onclick();const after1=s.g;$('reset').onclick();return {g0,after1,after2:s.g,H:H.length}})()`);
 check(nw.after1 === nw.g0 && nw.after2 === 1 && nw.H === 0, 'New world needs a second tap, then starts fresh', JSON.stringify(nw));
 for (let i = 0; i < 4; i++) await js('$("step").onclick()'); await js('setMode("live")');
