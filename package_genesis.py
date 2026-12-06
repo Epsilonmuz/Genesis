@@ -18,6 +18,8 @@ web['index.html']=Path('index.html').read_text().replace('<title>',"""<link rel=
 if(location.protocol!=='file:' && 'serviceWorker' in navigator)
  navigator.serviceWorker.register('./sw.js').catch(console.warn)
 </script><title>""",1).encode()
+web['minds.html']=Path('minds.html').read_bytes()
+web['index.html']=web['index.html'].replace(b'<header class=top>',b'<a style="display:inline-block;color:#7ee9d1;padding:10px 0;font-weight:bold" href="./minds.html">Open Genesis Minds / Laboratorio de inteligencia &#8599;</a><header class=top>',1)
 web['words.html']=Path('words.html').read_bytes()
 version=hashlib.sha256(b''.join(web.values())).hexdigest()[:16]
 web['sw.js']=("""const prefix='genesis:'+self.registration.scope+':',key=prefix+'%s',files=%s;
