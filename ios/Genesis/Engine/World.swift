@@ -1,4 +1,5 @@
 import Foundation
+import QuartzCore
 
 /// The Genesis world. Same equations as the web engine (see the repo's CLAUDE.md), rebuilt for
 /// iPhone silicon:
@@ -8,7 +9,7 @@ import Foundation
 ///  • collection is then resolved in swimmer order on one core, so results stay deterministic;
 ///  • one seeded random stream, saved with the world.
 /// Only the simulation thread touches a World.
-final class World {
+final class World: SimEngine {
     static let ticksPerGeneration = 600
     static let baseWidth: Float = 900
     static let baseHeight: Float = 600
@@ -67,7 +68,10 @@ final class World {
     var events: [SimEvent] = []
     private var eaten: [Int] = []
 
-    var uidRange: Range<UInt32> { genBaseUid..<(genBaseUid + UInt32(n)) }
+    var checksPerTick: Int { lastChecks }
+    var engineName: String { "CPU · \(ProcessInfo.processInfo.activeProcessorCount) cores" }
+    private var lastFish: [FishInstance]?
+    private var lastFishGeneration = 0
 
     // MARK: Creation
 
@@ -452,6 +456,39 @@ final class World {
         return found
     }
 
+    // MARK: Engine protocol
+
+    func advance(maxTicks: Int, deadline: Double) -> Int {
+        let startGen = g
+        var ran = 0
+        while ran < maxTicks {
+            tick()
+            ran += 1
+            if g != startGen || CACurrentMediaTime() >= deadline { break }
+        }
+        return ran
+    }
+
+    func takeEvents() -> [SimEvent] {
+        let e = events
+        events.removeAll(keepingCapacity: true)
+        return e
+    }
+
+    func renderPayload(focusFamily: Int32?) -> (fish: InstanceSource<FishInstance>, lights: InstanceSource<LightInstance>) {
+        let fish = fishInstances(focusFamily: focusFamily, previous: lastFishGeneration == g ? lastFish : nil)
+        lastFish = fish
+        lastFishGeneration = g
+        return (.array(fish), .array(lightInstances()))
+    }
+
+    func swimmer(_ i: Int) -> SwimmerInfo {
+        SwimmerInfo(pos: SIMD2(x[i], y[i]),
+                    genome: Array(UnsafeBufferPointer(start: genome.p + i * Brain.genes, count: Brain.genes)),
+                    catches: Int(k[i]), family: fam[i], parent: parent[i],
+                    inputs: i == watchIndex ? watchInputs.array : [0, 0, 0, 0])
+    }
+
     // MARK: Snapshot for the renderer
 
     /// `previous` is the last snapshot; it supplies the glide-from positions when it is the same generation.
@@ -545,13 +582,13 @@ struct WorldSave: Codable {
     func validate() throws {
         let n = config.population
         guard version >= 1 && version <= WorldSave.currentVersion else { throw Invalid(reason: "unknown version \(version)") }
-        guard n >= 16 && n <= 65536 else { throw Invalid(reason: "population \(n) is out of range") }
+        guard n >= 16 && n <= 1_048_576 else { throw Invalid(reason: "population \(n) is out of range") }
         guard genome.count == n * Brain.genes else { throw Invalid(reason: "genome length doesn't match the population") }
         for arr in [x, y, d, u] where arr.count != n { throw Invalid(reason: "swimmer arrays have the wrong length") }
         guard k.count == n && fam.count == n && parent.count == n else { throw Invalid(reason: "swimmer arrays have the wrong length") }
-        guard lx.count == ly.count && lx.count >= 15 && lx.count <= 200_000 else { throw Invalid(reason: "bad light list") }
+        guard lx.count == ly.count && lx.count >= 15 && lx.count <= 2_000_000 else { throw Invalid(reason: "bad light list") }
         guard g >= 1 && t >= 0 && t < World.ticksPerGeneration else { throw Invalid(reason: "bad generation or tick") }
-        guard (genome + x + y + d + u + lx + ly).allSatisfy({ $0.isFinite }) else { throw Invalid(reason: "it contains non-numbers") }
+        for arr in [genome, x, y, d, u, lx, ly] where !arr.allSatisfy({ $0.isFinite }) { throw Invalid(reason: "it contains non-numbers") }
         for i in 0..<n where fam[i] < 0 || Int(fam[i]) >= n { throw Invalid(reason: "bad family id") }
         for i in 0..<n where k[i] < 0 { throw Invalid(reason: "negative catch count") }
     }

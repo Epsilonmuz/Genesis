@@ -92,7 +92,7 @@ struct TopBar: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(sim.population.formatted()) swimmers")
                     .font(.caption.weight(.semibold)).foregroundStyle(Color.gInk)
-                Text("\(sim.ticksPerSecond.compact) ticks/s · \(sim.cores) cores")
+                Text("\(sim.ticksPerSecond.compact) ticks/s · \(sim.engineName.hasPrefix("GPU") ? "GPU" : "\(sim.cores) cores")")
                     .font(.caption2.monospacedDigit()).foregroundStyle(Color.gQuiet)
             }
         }

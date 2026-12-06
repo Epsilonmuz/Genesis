@@ -8,8 +8,8 @@ enum SimSpeed: Int, CaseIterable, Identifiable {
 }
 
 struct RenderSnapshot {
-    var fish: [FishInstance]
-    var lights: [LightInstance]
+    var fish: InstanceSource<FishInstance>
+    var lights: InstanceSource<LightInstance>
     var worldSize: SIMD2<Float>
     var selectedPos: SIMD2<Float>?
     var selectedVision: Float
@@ -35,7 +35,7 @@ struct FamilyShare: Identifiable, Equatable {
     var id: Int32 { family }
 }
 
-/// Owns the world and the simulation thread, and hands snapshots to the renderer and the UI.
+/// Owns the engine (CPU or GPU) and the simulation thread, and hands snapshots to the renderer and the UI.
 final class Simulation: ObservableObject {
     // MARK: UI state (main thread only)
     @Published private(set) var generation = 1
@@ -54,6 +54,8 @@ final class Simulation: ObservableObject {
     @Published private(set) var saveStatus = "Not saved yet"
     @Published private(set) var banner: String?
     @Published private(set) var lastSeed: UInt64 = 1
+    @Published private(set) var engineName = ""
+    @Published private(set) var thermal = "Normal"
 
     @Published var running = true {
         didSet { let v = running; queue.async { self.simRunning = v } }
@@ -73,7 +75,7 @@ final class Simulation: ObservableObject {
 
     // MARK: Simulation thread state
     private let queue = DispatchQueue(label: "epsilon.genesis.sim", qos: .userInteractive)
-    private var world: World
+    private var world: SimEngine
     private var timer: DispatchSourceTimer?
     private var credit: Double = 0
     private var lastStep = CACurrentMediaTime()
@@ -85,6 +87,7 @@ final class Simulation: ObservableObject {
     private var lastGeneration = 1
     private var dirty = true
     private var lastUIPush: Double = 0
+    private var lastFamilyPush: Double = 0
     private var lastAutosave = CACurrentMediaTime()
     private var lastHistoryCount = -1
     private var lastNotesTop = ""
@@ -93,8 +96,7 @@ final class Simulation: ObservableObject {
     private var statTime: Double = 0
     private var statChecks = 0
     private var lastPublish: Double = 0
-    private var lastFish: [FishInstance]?
-    private var lastFishGeneration = 0
+    private var hotWarned = false
 
     // MARK: Renderer handoff
     private let lock = NSLock()
@@ -103,10 +105,11 @@ final class Simulation: ObservableObject {
 
     private let saveQueue = DispatchQueue(label: "epsilon.genesis.save", qos: .utility)
 
-    static var saveURL: URL {
+    private static var documents: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Genesis World.json")
     }
+    static var saveURL: URL { documents.appendingPathComponent("Genesis World.genesis") }
+    private static var legacySaveURL: URL { documents.appendingPathComponent("Genesis World.json") }
 
     init() {
         let (w, startNote) = Simulation.loadOrCreate()
@@ -115,21 +118,22 @@ final class Simulation: ObservableObject {
         config = w.config
         lastSeed = w.config.seed
         population = w.n
+        engineName = w.engineName
         banner = startNote
         publishRender()
         start()
     }
 
-    private static func loadOrCreate() -> (World, String?) {
-        let fresh = { World(config: WorldConfig(seed: SplitMix64.randomSeed())) }
-        guard let data = try? Data(contentsOf: saveURL) else { return (fresh(), nil) }
+    private static func loadOrCreate() -> (SimEngine, String?) {
+        let fresh = { Engines.make(WorldConfig(seed: SplitMix64.randomSeed())) }
+        let url = FileManager.default.fileExists(atPath: saveURL.path) ? saveURL : legacySaveURL
+        guard let data = try? Data(contentsOf: url) else { return (fresh(), nil) }
         do {
-            let save = try JSONDecoder().decode(WorldSave.self, from: data)
-            return (try World(save: save), nil)
+            return (try Engines.load(try SaveFile.decode(data)), nil)
         } catch {
-            let backup = saveURL.deletingLastPathComponent().appendingPathComponent("Genesis World (unreadable).json")
+            let backup = documents.appendingPathComponent("Genesis World (unreadable).\(url.pathExtension)")
             try? FileManager.default.removeItem(at: backup)
-            try? FileManager.default.copyItem(at: saveURL, to: backup)
+            try? FileManager.default.copyItem(at: url, to: backup)
             return (fresh(), "The saved world couldn't be read, so a new one started. The old file was kept as a backup.")
         }
     }
@@ -150,19 +154,30 @@ final class Simulation: ObservableObject {
         let now = CACurrentMediaTime()
         let dt = min(0.1, now - lastStep)
         lastStep = now
-        let budget = 0.0065
+
+        // Ease off when the phone gets hot (the 17 Pro's vapor chamber delays this, but MAX can still get there).
+        let heat = ProcessInfo.processInfo.thermalState
+        var budget = 0.0065
+        if heat == .serious { budget = 0.004 } else if heat == .critical { budget = 0.002 }
+        let deadline = now + budget
         var ran = 0
-        let begin = CACurrentMediaTime()
 
         if simRunning {
+            var want: Int
             if simSpeed == 0 {
-                repeat { tickOnce(); ran += 1 } while CACurrentMediaTime() - begin < budget
+                want = Int.max
             } else {
-                credit += dt * 30 * Double(simSpeed)
-                while credit >= 1 && CACurrentMediaTime() - begin < budget {
-                    tickOnce(); credit -= 1; ran += 1
-                }
-                credit = min(credit, 100)
+                credit = min(credit + dt * 30 * Double(simSpeed), 100)
+                want = Int(credit)
+            }
+            while want > 0 && CACurrentMediaTime() < deadline {
+                let did = world.advance(maxTicks: want, deadline: deadline)
+                if did == 0 { break }
+                ran += did
+                want -= did
+                if simSpeed != 0 { credit -= Double(did) }
+                statChecks += world.checksPerTick * did
+                if world.g != lastGeneration { generationEnded() }
             }
         } else {
             credit = 0
@@ -170,7 +185,7 @@ final class Simulation: ObservableObject {
 
         if ran > 0 {
             statTicks += ran
-            statTime += CACurrentMediaTime() - begin
+            statTime += CACurrentMediaTime() - now
         }
         if dirty || (ran > 0 && now - lastPublish > 1.0 / 65) {
             publishRender()
@@ -179,18 +194,13 @@ final class Simulation: ObservableObject {
         }
         if now - lastUIPush > 0.2 {
             lastUIPush = now
-            pushUI(now: now)
+            pushUI(now: now, heat: heat)
         }
-        if now - lastAutosave > 30 {
+        let autosaveEvery: Double = world.n > 100_000 ? 120 : 30
+        if now - lastAutosave > autosaveEvery {
             lastAutosave = now
             autosave()
         }
-    }
-
-    private func tickOnce() {
-        world.tick()
-        statChecks += world.lastChecks
-        if world.g != lastGeneration { generationEnded() }
     }
 
     private func generationEnded() {
@@ -220,20 +230,16 @@ final class Simulation: ObservableObject {
         var vision: Float = 0
         var hue: Float = 0
         if let i = idx {
-            selPos = SIMD2(world.x[i], world.y[i])
-            vision = 35 + 200 * world.genome[i * Brain.genes + 1]
-            hue = familyHue(world.fam[i])
+            let s = world.swimmer(i)
+            selPos = s.pos
+            vision = 35 + 200 * s.genome[1]
+            hue = familyHue(s.family)
         }
-        let fish = world.fishInstances(focusFamily: simFocus,
-                                       previous: lastFishGeneration == world.g ? lastFish : nil)
-        lastFish = fish
-        lastFishGeneration = world.g
-        let snap = RenderSnapshot(fish: fish,
-                                  lights: world.lightInstances(),
+        let payload = world.renderPayload(focusFamily: simFocus)
+        let snap = RenderSnapshot(fish: payload.fish, lights: payload.lights,
                                   worldSize: SIMD2(world.width, world.height),
                                   selectedPos: selPos, selectedVision: vision, selectedHue: hue)
-        let events = world.events
-        world.events.removeAll(keepingCapacity: true)
+        let events = world.takeEvents()
         lock.lock()
         latest = snap
         pendingEvents.append(contentsOf: events.prefix(max(0, 256 - pendingEvents.count)))
@@ -250,7 +256,7 @@ final class Simulation: ObservableObject {
         return (s, e)
     }
 
-    private func pushUI(now: Double) {
+    private func pushUI(now: Double, heat: ProcessInfo.ThermalState) {
         let window = now - statStart
         var tps: Double?, ms: Double?, cps: Double?
         if window >= 0.5 {
@@ -261,6 +267,7 @@ final class Simulation: ObservableObject {
         }
         let g = world.g, t = world.t, n = world.n
         let cfg = world.config
+        let name = world.engineName
         var hist: [GenStats]?
         if world.history.count != lastHistoryCount {
             lastHistoryCount = world.history.count
@@ -271,29 +278,50 @@ final class Simulation: ObservableObject {
             lastNotesTop = world.notes.first ?? ""
             newNotes = world.notes
         }
-        let fams = world.topFamilies(8).map { FamilyShare(family: $0.family, count: $0.count) }
-        let famCount = world.familyCount()
+        // Family tallies scan every swimmer, so big worlds refresh them less often.
+        var fams: [FamilyShare]?
+        var famCount: Int?
+        if now - lastFamilyPush > (n > 100_000 ? 1.5 : 0.2) {
+            lastFamilyPush = now
+            fams = world.topFamilies(8).map { FamilyShare(family: $0.family, count: $0.count) }
+            famCount = world.familyCount()
+        }
         var newCard: FishCard?
         if let i = selectedIndex, let uid = selected {
-            let a = Array(UnsafeBufferPointer(start: world.genome.p + i * Brain.genes, count: Brain.genes))
-            newCard = FishCard(uid: uid, parent: world.parent[i], family: world.fam[i], generation: g,
-                               catches: Int(world.k[i]), score: Float(world.k[i]) - 1.6 * a[0] * a[0],
+            let s = world.swimmer(i)
+            let a = s.genome
+            newCard = FishCard(uid: uid, parent: s.parent, family: s.family, generation: g,
+                               catches: s.catches, score: Float(s.catches) - 1.6 * a[0] * a[0],
                                speed: 0.65 + 2.1 * a[0], vision: 35 + 200 * a[1], genome: a,
-                               inputs: world.watchInputs.array)
+                               inputs: s.inputs)
         }
+        let heatText: String
+        switch heat {
+        case .nominal: heatText = "Normal"
+        case .fair: heatText = "Warm"
+        case .serious: heatText = "Hot · easing off"
+        case .critical: heatText = "Very hot · slowed"
+        @unknown default: heatText = "Unknown"
+        }
+        let warn = (heat == .serious || heat == .critical) && !hotWarned
+        if warn { hotWarned = true }
+        if heat == .nominal { hotWarned = false }
         post {
             self.generation = g
             self.tickInGeneration = t
             self.population = n
+            self.engineName = name
+            self.thermal = heatText
             if self.config != cfg { self.config = cfg }
             if let tps { self.ticksPerSecond = tps }
             if let ms { self.msPerTick = ms }
             if let cps { self.checksPerSecond = cps }
             if let hist { self.history = hist }
             if let newNotes { self.notes = newNotes }
-            if self.families != fams { self.families = fams }
-            self.familyCount = famCount
+            if let fams, self.families != fams { self.families = fams }
+            if let famCount { self.familyCount = famCount }
             if self.card != newCard { self.card = newCard }
+            if warn { self.banner = "The phone is getting hot, so Genesis is easing off the speed." }
         }
     }
 
@@ -308,9 +336,12 @@ final class Simulation: ObservableObject {
         queue.async {
             let g = self.world.g
             var guardTicks = 0
-            while self.world.g == g && guardTicks < World.ticksPerGeneration + 1 {
-                self.tickOnce(); guardTicks += 1
+            while self.world.g == g && guardTicks <= World.ticksPerGeneration {
+                let did = self.world.advance(maxTicks: World.ticksPerGeneration, deadline: .infinity)
+                if did == 0 { break }
+                guardTicks += did
             }
+            if self.world.g != self.lastGeneration { self.generationEnded() }
             self.dirty = true
             self.lastUIPush = 0
         }
@@ -351,17 +382,17 @@ final class Simulation: ObservableObject {
         card = nil
         focusFamily = nil
         queue.async {
-            self.install(World(config: cfg))
+            self.install(Engines.make(cfg))
         }
     }
 
-    private func install(_ w: World) {
+    private func install(_ w: SimEngine) {
         world = w
-        lastFish = nil
         selected = nil
         lastGeneration = w.g
         lastHistoryCount = -1
         lastNotesTop = "\u{0}"
+        lastFamilyPush = 0
         credit = 0
         dirty = true
         lastUIPush = 0
@@ -375,14 +406,8 @@ final class Simulation: ObservableObject {
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
             let data = try Data(contentsOf: url)
-            guard data.count < 200_000_000 else { throw WorldSave.Invalid(reason: "the file is too large") }
-            let save: WorldSave
-            if WebImport.looksLikeWebSave(data) {
-                save = try WebImport.convert(data)
-            } else {
-                save = try JSONDecoder().decode(WorldSave.self, from: data)
-            }
-            let w = try World(save: save)
+            guard data.count < 400_000_000 else { throw WorldSave.Invalid(reason: "the file is too large") }
+            let w = try Engines.load(try SaveFile.decode(data))
             running = false
             queue.async { self.install(w) }
             banner = "World imported · paused so you can look around"
@@ -399,10 +424,12 @@ final class Simulation: ObservableObject {
         let save = world.save()
         saveQueue.async {
             do {
-                let data = try JSONEncoder().encode(save)
+                let data = try SaveFile.encode(save)
                 try data.write(to: Simulation.saveURL, options: .atomic)
+                try? FileManager.default.removeItem(at: Simulation.legacySaveURL)
                 let time = Date().formatted(date: .omitted, time: .shortened)
-                self.post { self.saveStatus = "Saved on this iPhone at \(time)" }
+                let size = ByteCountFormatter.string(fromByteCount: Int64(data.count), countStyle: .file)
+                self.post { self.saveStatus = "Saved on this iPhone at \(time) · \(size)" }
             } catch {
                 self.post { self.saveStatus = "Couldn't save: \(error.localizedDescription)" }
             }

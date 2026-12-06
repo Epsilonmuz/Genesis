@@ -105,7 +105,7 @@ struct WorldConfig: Codable, Equatable {
     var selection: Selection = .tournament
     var seed: UInt64 = 1
 
-    static let populations = [160, 1024, 4096, 16384]
+    static let populations = [160, 1024, 4096, 16384, 65_536, 262_144, 1_048_576]
 }
 
 struct GenStats: Codable, Identifiable, Equatable {

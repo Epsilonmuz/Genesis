@@ -12,8 +12,12 @@
 		0128C068F87188564A49888A /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4258664DFDED57E51A2E1F09 /* World.swift */; };
 		466F6E93E2D1704913AE1E34 /* WebImport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40DEF9B71515B6AF9F21014D /* WebImport.swift */; };
 		DCCD270060721A284AF8E91E /* Simulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7F1E03CC7627D7DB44BCAE6 /* Simulation.swift */; };
+		05DB64302AFD1282C683A9FF /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3212C8777F5D7E488BDBFE15 /* Engine.swift */; };
+		54147CA2B7D1A829D541B087 /* SaveFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = D837BE8C99032F3128E5B3E9 /* SaveFile.swift */; };
+		553697DBA9970BA0028B217C /* GPUWorld.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B6374C47B0279CF76C249C /* GPUWorld.swift */; };
 		6BAA44D5A6DAC9B9FC34623B /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF92D92E6902B659FB1151A8 /* Renderer.swift */; };
 		002E247D3D6CE2BE3F3A2F5D /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = 621A1D31AF27AF1CEFBE7FEB /* Shaders.metal */; };
+		BEF18FF2BBE45FEB708EF539 /* Sim.metal in Sources */ = {isa = PBXBuildFile; fileRef = 5B39AE99B9E5A70FC46477D6 /* Sim.metal */; };
 		5A3844981E533394DBEEED1F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD505BF87BB06819701733CD /* Theme.swift */; };
 		17D27E6FB55F85633DF8A1A8 /* TankView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7895F6673FA5B696CE175C8 /* TankView.swift */; };
 		CC08D4D73BCC8FE682C0FE2A /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F92216919BDEF76457DB8F6 /* ContentView.swift */; };
@@ -30,8 +34,12 @@
 		4258664DFDED57E51A2E1F09 /* World.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
 		40DEF9B71515B6AF9F21014D /* WebImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebImport.swift; sourceTree = "<group>"; };
 		B7F1E03CC7627D7DB44BCAE6 /* Simulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Simulation.swift; sourceTree = "<group>"; };
+		3212C8777F5D7E488BDBFE15 /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		D837BE8C99032F3128E5B3E9 /* SaveFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveFile.swift; sourceTree = "<group>"; };
+		F0B6374C47B0279CF76C249C /* GPUWorld.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUWorld.swift; sourceTree = "<group>"; };
 		EF92D92E6902B659FB1151A8 /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
 		621A1D31AF27AF1CEFBE7FEB /* Shaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
+		5B39AE99B9E5A70FC46477D6 /* Sim.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Sim.metal; sourceTree = "<group>"; };
 		CD505BF87BB06819701733CD /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		F7895F6673FA5B696CE175C8 /* TankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TankView.swift; sourceTree = "<group>"; };
 		3F92216919BDEF76457DB8F6 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -89,6 +97,9 @@
 				4258664DFDED57E51A2E1F09 /* World.swift */,
 				40DEF9B71515B6AF9F21014D /* WebImport.swift */,
 				B7F1E03CC7627D7DB44BCAE6 /* Simulation.swift */,
+				3212C8777F5D7E488BDBFE15 /* Engine.swift */,
+				D837BE8C99032F3128E5B3E9 /* SaveFile.swift */,
+				F0B6374C47B0279CF76C249C /* GPUWorld.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -98,6 +109,7 @@
 			children = (
 				EF92D92E6902B659FB1151A8 /* Renderer.swift */,
 				621A1D31AF27AF1CEFBE7FEB /* Shaders.metal */,
+				5B39AE99B9E5A70FC46477D6 /* Sim.metal */,
 			);
 			path = Render;
 			sourceTree = "<group>";
@@ -189,8 +201,12 @@
 				0128C068F87188564A49888A /* World.swift in Sources */,
 				466F6E93E2D1704913AE1E34 /* WebImport.swift in Sources */,
 				DCCD270060721A284AF8E91E /* Simulation.swift in Sources */,
+				05DB64302AFD1282C683A9FF /* Engine.swift in Sources */,
+				54147CA2B7D1A829D541B087 /* SaveFile.swift in Sources */,
+				553697DBA9970BA0028B217C /* GPUWorld.swift in Sources */,
 				6BAA44D5A6DAC9B9FC34623B /* Renderer.swift in Sources */,
 				002E247D3D6CE2BE3F3A2F5D /* Shaders.metal in Sources */,
+				BEF18FF2BBE45FEB708EF539 /* Sim.metal in Sources */,
 				5A3844981E533394DBEEED1F /* Theme.swift in Sources */,
 				17D27E6FB55F85633DF8A1A8 /* TankView.swift in Sources */,
 				CC08D4D73BCC8FE682C0FE2A /* ContentView.swift in Sources */,

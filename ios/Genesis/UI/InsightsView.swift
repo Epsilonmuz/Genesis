@@ -69,6 +69,8 @@ struct InsightsView: View {
                 Stat(title: "Brains run / s", value: (sim.ticksPerSecond * Double(sim.population)).compact, tint: .gLav)
                 Stat(title: "Swimmers", value: sim.population.formatted(), tint: .gInk)
                 Stat(title: "CPU cores", value: "\(sim.cores)", tint: .gInk)
+                Stat(title: "Engine", value: sim.engineName, tint: .gMint)
+                Stat(title: "Temperature", value: sim.thermal, tint: sim.thermal == "Normal" ? .gInk : .gCoral)
             }
             Text("Tap MAX to let evolution run as fast as this phone allows.")
                 .font(.caption).foregroundStyle(Color.gFaint)

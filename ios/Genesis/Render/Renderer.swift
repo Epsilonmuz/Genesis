@@ -180,6 +180,14 @@ final class Renderer: NSObject, MTKViewDelegate {
         return buffer
     }
 
+    /// GPU-engine snapshots already live in a Metal buffer; CPU snapshots are copied in.
+    private func buffer<T>(for source: InstanceSource<T>, into buffers: inout [MTLBuffer?]) -> MTLBuffer? {
+        switch source {
+        case .array(let items): return upload(items, into: &buffers)
+        case .buffer(let b, let count): return count > 0 ? b : nil
+        }
+    }
+
     func draw(in view: MTKView) {
         let (fresh, events) = sim.takeSnapshot()
         let clock = CACurrentMediaTime()
@@ -233,8 +241,8 @@ final class Renderer: NSObject, MTKViewDelegate {
         inflight.wait()
         slot = (slot + 1) % 3
 
-        let fishBuffer = upload(snap.fish, into: &fishBuffers)
-        let lightBuffer = upload(snap.lights, into: &lightBuffers)
+        let fishBuffer = buffer(for: snap.fish, into: &fishBuffers)
+        let lightBuffer = buffer(for: snap.lights, into: &lightBuffers)
 
         var rings: [RingInstance] = []
         if let p = snap.selectedPos {
@@ -268,7 +276,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                 enc.setRenderPipelineState(fadePipe)
                 enc.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 1)
                 enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-                if let fishBuffer {
+                if let fishBuffer, snap.fish.count <= 300_000 {
                     var tu = u
                     tu.glide = 1
                     tu.fishHalf = 2.4

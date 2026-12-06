@@ -47,7 +47,7 @@ struct LabView: View {
                 Section {
                     Picker("Swimmers", selection: $population) {
                         ForEach(WorldConfig.populations, id: \.self) { n in
-                            Text(n == 160 ? "160 · Classic" : n.formatted()).tag(n)
+                            Text(n == 160 ? "160 · Classic" : n >= Engines.gpuThreshold ? "\(n.formatted()) · GPU" : "\(n.formatted()) · CPU").tag(n)
                         }
                     }
                     HStack {
@@ -65,7 +65,7 @@ struct LabView: View {
                 } header: {
                     Text("New world")
                 } footer: {
-                    Text("The tank grows with the population so density stays fair. The same seed and settings replay the same evolution. 160 matches the web version; 16,384 is where the multi-core engine earns its keep.")
+                    Text("The tank grows with the population so density stays fair. The same seed and settings replay the same evolution. 160 matches the web version. Up to 16,384 runs on the CPU cores; 65,536 and up runs entirely on the GPU, up to a million swimmers.")
                 }
 
                 Section {
@@ -83,7 +83,8 @@ struct LabView: View {
                 }
 
                 Section("Inside the engine") {
-                    Text("Every tick, each swimmer looks only at the lights in the nine grid cells around it instead of every light in the tank, and the swimmers are split across all \(sim.cores) CPU cores to sense, think and swim at the same time. Catches are then settled one by one in swimmer order, so a seed always gives the same result. The tank is drawn on the GPU with Metal: every swimmer, light and trail in one pass at up to 120 frames per second.")
+                    LabeledContent("Running on", value: sim.engineName)
+                    Text("GPU worlds run each tick as seven compute passes on the graphics chip (rebuild the light grid, think, settle catches, respawn lights), hundreds of ticks per batch, and the tank is drawn straight from the same GPU memory with no copying. CPU worlds: every tick, each swimmer looks only at the lights in the nine grid cells around it instead of every light in the tank, and the swimmers are split across all \(sim.cores) CPU cores to sense, think and swim at the same time. Catches are then settled one by one in swimmer order, so a seed always gives the same result. The tank is drawn on the GPU with Metal: every swimmer, light and trail in one pass at up to 120 frames per second.")
                         .font(.footnote).foregroundStyle(Color.gQuiet)
                 }
             }
@@ -97,7 +98,7 @@ struct LabView: View {
             } message: {
                 Text("Export it first if you want to keep it.")
             }
-            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data]) { result in
                 if case .success(let url) = result {
                     sim.importWorld(from: url)
                     dismiss()
