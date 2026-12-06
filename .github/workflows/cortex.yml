@@ -4,6 +4,8 @@ on:
     paths:
       - 'cortex.html'
       - 'wilds.html'
+      - 'expedition.html'
+      - 'expedition.test.cjs'
       - 'wilds.test.cjs'
       - 'cortex-body.html'
       - 'cortex-body.test.cjs'
@@ -21,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test cortex.test.cjs cortex-body.test.cjs wilds.test.cjs
+      - run: node --test cortex.test.cjs cortex-body.test.cjs wilds.test.cjs expedition.test.cjs
       - run: |
           python -m pip install Pillow
           python package_genesis.py
@@ -35,3 +37,6 @@ jobs:
           unzip -p dist/Genesis-Web.zip wilds.html | cmp - wilds.html
           unzip -p dist/Genesis-Web.zip sw.js | grep -Fq '"wilds.html"'
           unzip -p dist/Genesis-Web.zip index.html | grep -Fq 'href="./wilds.html"'
+          unzip -p dist/Genesis-Web.zip expedition.html | cmp - expedition.html
+          unzip -p dist/Genesis-Web.zip sw.js | grep -Fq '"expedition.html"'
+          unzip -p dist/Genesis-Web.zip index.html | grep -Fq 'href="./expedition.html"'

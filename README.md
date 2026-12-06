@@ -1,5 +1,9 @@
 # Genesis
 
+## [Play Storm Relay](https://epsilonmuz.github.io/Genesis/expedition.html)
+
+Teach Nomi a whole expedition: plan around weather, ration supplies, craft gear, light the relay, and make it home. [How to play and how the strategy model works](docs/STORM-RELAY.md).
+
 ## [Play Genesis Wilds](https://epsilonmuz.github.io/Genesis/wilds.html)
 
 Teach Nomi by example, send it out alone, and earn seals across three worlds. [How to play and what the creature learns](docs/WILDS.md).
