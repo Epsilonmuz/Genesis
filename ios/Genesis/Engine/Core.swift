@@ -184,3 +184,9 @@ enum Brain {
         return Activity(inputs: [L, F, D, u], hidden: hidden, output: tanhf(v))
     }
 }
+
+/// Console breadcrumbs (visible in Xcode and in the CI simulator logs).
+func trace(_ text: String) {
+    print("[Genesis] \(text)")
+    fflush(stdout)
+}

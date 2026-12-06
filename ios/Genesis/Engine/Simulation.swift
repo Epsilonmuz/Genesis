@@ -122,6 +122,7 @@ final class Simulation: ObservableObject {
 
     init() {
         let smoke = Simulation.smokePopulation
+        trace("launch, smoke test: \(smoke.map(String.init) ?? "no")")
         let loaded: (SimEngine, String?)
         if let pop = smoke {
             var c = WorldConfig(seed: 42)
@@ -131,6 +132,7 @@ final class Simulation: ObservableObject {
             loaded = Simulation.loadOrCreate()
         }
         let (w, startNote) = loaded
+        trace("engine ready: \(w.engineName), \(w.n) swimmers, generation \(w.g)")
         world = w
         lastGeneration = w.g
         config = w.config
@@ -167,6 +169,7 @@ final class Simulation: ObservableObject {
         ]
         if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: Simulation.documents.appendingPathComponent("smoke.json"), options: .atomic)
+            trace("smoke report: \(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\n", with: " "))")
         }
     }
 

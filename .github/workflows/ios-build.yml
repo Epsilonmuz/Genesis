@@ -80,7 +80,7 @@ jobs:
             -derivedDataPath ios/simbuild CODE_SIGNING_ALLOWED=NO build | tail -3
 
       - name: Run smoke tests
-        timeout-minutes: 15
+        timeout-minutes: 20
         shell: bash {0}
         run: |
           mkdir -p results
@@ -100,7 +100,13 @@ jobs:
           step "installing"
           limit 120 xcrun simctl install "$UDID" ios/simbuild/Build/Products/Release-iphonesimulator/Genesis.app || step "install returned $?"
           echo "::notice title=Simulator::$(tr '\n' ' ' < results/progress.txt)"
-          for POP in 1024 16384 262144; do
+          # Warm-up: the first launch after install is slow (caches, shader compile), so it doesn't count.
+          step "warm-up launch"
+          limit 60 xcrun simctl launch --console-pty "$UDID" com.epsilonsounds.genesis -GenesisSmokeTest 160 > results/console-warmup.txt 2>&1 &
+          sleep 45
+          xcrun simctl terminate "$UDID" com.epsilonsounds.genesis 2>/dev/null || true
+          wait || true
+          for POP in 1024 16384 262144 1048576; do
             step "launch $POP"
             # --console-pty streams the app's output (and any crash) into a log; time-limited.
             limit 45 xcrun simctl launch --console-pty --terminate-running-process "$UDID" com.epsilonsounds.genesis -GenesisSmokeTest $POP > "results/console-$POP.txt" 2>&1 &
@@ -113,9 +119,10 @@ jobs:
             else
               echo '{"error": "no report (crash or hang?)"}' > "results/smoke-$POP.json"
             fi
+            xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -i genesis > "results/running-$POP.txt" || echo "not running" > "results/running-$POP.txt"
             wait $LPID || true
             limit 60 xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "Genesis"' > "results/log-$POP.txt" 2>&1 || true
-            echo "::notice title=Smoke $POP::$(tr -d '\n' < results/smoke-$POP.json) | console: $(tail -c 600 results/console-$POP.txt | tr '\n' ' ')"
+            echo "::notice title=Smoke $POP::$(tr -d '\n' < results/smoke-$POP.json) | $(cat results/running-$POP.txt | tr '\n' ' ') | console: $(grep Genesis results/console-$POP.txt | tail -c 900 | tr '\n' ' ')"
           done
           find ~/Library/Logs/DiagnosticReports -name 'Genesis*' -mmin -30 -exec cp {} results/ \; 2>/dev/null || true
           for f in results/Genesis*; do [ -f "$f" ] && echo "::error title=Crash report $f::$(head -c 3000 "$f" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; done

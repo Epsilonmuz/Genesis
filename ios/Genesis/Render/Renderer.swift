@@ -146,7 +146,7 @@ final class Renderer: NSObject, MTKViewDelegate {
               let ring = pipeline("ringVertex", "ringFragment", format: screen, blended: true),
               let fade = pipeline("fullscreenVertex", "fadeFragment", format: Renderer.trailFormat, blended: true),
               let trailDots = pipeline("fishVertex", "trailFragment", format: Renderer.trailFormat, blended: true)
-        else { return nil }
+        else { trace("renderer: a pipeline failed to build"); return nil }
         background = bg; composite = comp; lightsPipe = lights; fishPipe = fish
         ringPipe = ring; fadePipe = fade; trailPipe = trailDots
         super.init()
@@ -188,7 +188,11 @@ final class Renderer: NSObject, MTKViewDelegate {
         }
     }
 
+    private var framesDrawn = 0
+
     func draw(in view: MTKView) {
+        framesDrawn += 1
+        if framesDrawn == 1 || framesDrawn == 600 { trace("frame \(framesDrawn), drawable \(Int(view.drawableSize.width))×\(Int(view.drawableSize.height))") }
         let (fresh, events) = sim.takeSnapshot()
         let clock = CACurrentMediaTime()
         if let fresh {

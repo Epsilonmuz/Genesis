@@ -19,6 +19,7 @@ struct TankView: UIViewRepresentable {
         view.isMultipleTouchEnabled = true
         view.backgroundColor = UIColor(red: 0.02, green: 0.05, blue: 0.08, alpha: 1)
         context.coordinator.renderer = Renderer(view: view, sim: sim, camera: camera)
+        trace(context.coordinator.renderer == nil ? "renderer unavailable" : "renderer ready on \(view.device?.name ?? "no GPU")")
         view.delegate = context.coordinator.renderer
 
         let c = context.coordinator
