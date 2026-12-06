@@ -1,0 +1,120 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=theme-color content="#07111e"><title>Genesis · Minds</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 20% 0,#142b40,transparent 55%),#070e19;color:#eef7ff;font:16px/1.55 system-ui;margin:auto;padding:22px;max-width:1120px}a,small,strong{color:#7ee9d1}small{letter-spacing:.16em;font-weight:700}h1{font-size:clamp(36px,7vw,68px);letter-spacing:-.055em;margin:10px 0}h2{font-size:20px;margin:0 0 10px}p{color:#b5c9dc;margin:8px 0 16px}section{padding:20px;background:#0c1929;border:1px solid #254058;border-radius:20px;min-width:0}main{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin:18px 0}button,select{font:inherit;color:inherit;background:#172d43;border:1px solid #416079;border-radius:12px;padding:10px 14px;margin:3px;cursor:pointer;max-width:100%}button:hover,button:focus-visible{border-color:#7ee9d1}#run{background:#83efd4;color:#062026;font-weight:700}canvas{width:100%;display:block;touch-action:manipulation}b{font-variant-numeric:tabular-nums}#metrics{display:flex;flex-wrap:wrap;gap:22px;margin:16px 0}#metrics b{display:block;font-size:26px}#symbols button{font-size:24px;min-width:48px}output{display:block;margin:12px 0;color:#ffdb95}summary{cursor:pointer}nav{display:flex;justify-content:space-between;align-items:center}@media(max-width:750px){main{grid-template-columns:1fr}body{padding:14px}section{padding:15px}}
+</style>
+<nav><small>EPSILON / GENESIS</small><a href="./index.html">Aquarium ↗</a></nav>
+<h1>Can minds invent a code?</h1>
+<p>One agent sees a hidden number. Another knows how far to shift it around a dial. They share one symbol. Watch 144 teams evolve their own conventions, then try speaking to one.</p>
+<button id=run>Pause</button><button id=step>One generation</button><button id=next>Change puzzle</button><button id=auto>Auto puzzles off</button><button id=reset>Restart</button>
+<div id=metrics><span>Generation<b id=gen></b></span><span>Best team<b id=best></b></span><span>Independent signal<b id=control></b></span><span>Archived codes<b id=count></b></span></div>
+<main><section><small>01 / POPULATION</small><h2>Watch conventions spread</h2>
+<canvas id=map width=600 height=600 aria-label="Grid of evolving teams. Select a cell to inspect its current code."></canvas>
+<p>Each cell is a team. Color identifies the sender’s code, size shows accuracy and the center shows its circuit depth. Only neighboring teams compete. Tap a cell to freeze and inspect it.</p>
+<p id=agreement></p><button id=leader>Follow best team</button><label>Inspect row-major cell <select id=cell></select></label>
+</section><section><small>02 / CONTACT</small><h2>Take the sender’s place</h2>
+<p id=task></p><p id=question></p><div id=symbols></div><output id=reply aria-live=polite>Choose a symbol to test the receiver. This pauses evolution.</output>
+<button id=again>Next trial</button><button id=audio>Sound off</button>
+<details><summary>Reveal the current code</summary><p id=dict></p></details>
+<hr><h2>Teach a convention</h2><p>Choose the symbol you want senders to use for hidden number 0. This adds selection pressure. Watch whether it spreads.</p>
+<select id=teach aria-label="Preferred symbol for zero"><option value="-1">No preference</option></select><p id=adoption></p>
+</section>
+<section><small>03 / EVIDENCE</small><h2>Does the signal help?</h2><canvas id=plot width=600 height=160></canvas><p id=stats></p><p>Mint tracks the selected team. Gold shows the same receiver with a signal drawn independently from its sender’s output distribution. A receiver without useful information can average 25%. Every score covers all 16 cases.</p></section>
+<section><small>04 / DISCOVERIES</small><h2>Archive of solutions</h2><p>Each entry preserves the first perfect team for a distinct sender code in its puzzle. Select an entry to try its language. The archive keeps the latest 128 entries.</p>
+<select id=archive aria-label="Archived solutions"></select><button id=recall>Inspect discovery</button><button id=save>Export experiment</button><p id=status></p></section></main>
+<details><summary>What is actually evolving?</summary><p>Each sender evolves four symbol choices. The receiver evolves a chain of one to four discrete logic gates. Each gate reads the previous value and the private shift, then returns one of four values. Mutations edit entries, insert identity gates or remove gates. Teams reproduce locally. No solution dictionary is supplied. The symbols and puzzle rules are supplied.</p><p>Change puzzle cycles through 24 mappings. Auto mode advances when at least 12 teams solve the current mapping. It can stall or revisit a puzzle. This bounded prototype tests coordination, local organization and structural evolution. It cannot establish consciousness, grammar, unrestricted creativity or perpetual novelty. Progress saves in this browser. Restart clears this experiment after confirmation. Export is a research snapshot.</p></details>
+<script>
+const glyph=['◈','△','ϟ','◎'],colors=['#70ebd1','#b59aff','#ffbd72','#7abaff'],range=n=>Array.from({length:n},(_,i)=>i)
+function random(w,n){w.seed=(Math.imul(1664525,w.seed)+1013904223)>>>0;return Math.floor(w.seed/4294967296*n)}
+function fresh(seed=731){const w={seed,g:0,rule:0,teach:-1,archive:[],history:[],teams:[]};w.teams=range(144).map(()=>({s:range(4).map(()=>random(w,4)),g:[range(16).map(()=>random(w,4))]}));return w}
+const rules=[[0,1,2,3],[2,0,3,1],[3,1,0,2],[1,3,2,0]]
+for(const a of range(4))for(const b of range(4))for(const c of range(4))for(const d of range(4)){
+ const v=[a,b,c,d];if(new Set(v).size===4&&!rules.some(r=>r.join()===v.join()))rules.push(v)
+}
+const target=(r,x,y)=>(rules[r][x]+y)%4
+const answer=(p,m,y)=>p.g.reduce((v,t)=>t[v*4+y],m)
+function score(p,r){let n=0;for(let x=0;x<4;x++)for(let y=0;y<4;y++)n+=answer(p,p.s[x],y)===target(r,x,y);return n}
+function shuffled(p,r){let n=0;for(let x=0;x<4;x++)for(let y=0;y<4;y++)for(const m of p.s)n+=answer(p,m,y)===target(r,x,y);return n/4}
+function mutate(w,p){
+ const q={s:p.s.slice(),g:p.g.map(t=>t.slice())}
+ const a=random(w,100)
+ if(a<14)q.s[random(w,4)]=random(w,4)
+ else if(a<19&&q.g.length<4)q.g.splice(random(w,q.g.length+1),0,range(16).map(i=>i>>2))
+ else if(a<22&&q.g.length>1)q.g.splice(random(w,q.g.length),1)
+ else q.g[random(w,q.g.length)][random(w,16)]=random(w,4)
+ return q
+}
+function evolve(w){
+ const fit=p=>score(p,w.rule)+(p.s[0]===w.teach?6:0)
+ const f=w.teams.map(fit)
+ w.teams=w.teams.map((p,i)=>{
+  const row=i-i%12,j=[row+(i+1)%12,row+(i+11)%12,(i+12)%144,(i+132)%144][random(w,4)]
+  const parent=f[j]>=f[i]&&random(w,4)===0?w.teams[j]:p
+  const child=mutate(w,parent)
+  return fit(child)>=f[i]||random(w,100)<3?child:parent
+ })
+ w.g++
+ for(const p of w.teams)if(score(p,w.rule)===16){
+  const key=w.rule+'-'+p.s.join('')
+  if(!w.archive.some(a=>a.key===key))w.archive.push({key,p,rule:w.rule,g:w.g})
+ }
+ w.archive=w.archive.slice(-128)
+}
+function top(w){const a=w.teams.map(p=>score(p,w.rule));return a.indexOf(Math.max(...a))}
+if(typeof module!=='undefined')module.exports={fresh,evolve,score,shuffled,top,answer,target}
+else start()
+function start(){
+ const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v,pct=n=>(100*n/16).toFixed(1)+'%',key='genesis.minds.1'
+ let w=fresh(),running=true,selected=-1,old=null,trial=0,audio=null,sound=false,archiveKey=''
+ try{const stored=JSON.parse(localStorage.getItem(key));if(stored?.teams?.length===144)w=stored}catch{}
+ const active=()=>old||{p:w.teams[selected<0?top(w):selected],rule:w.rule}
+ function persist(){try{localStorage.setItem(key,JSON.stringify(w))}catch{put('status','Local save unavailable. Export to keep a copy.')}}
+ function clear(){old=null;selected=-1;w.history=[];put('reply','Choose a symbol.')}
+ function render(){
+  const winner=top(w),i=selected<0?winner:selected,{p,rule:r}=active(),n=score(p,r),b=shuffled(p,r),x=trial%4,y=Math.floor(trial/4)%4
+  put('run',running?'Pause':'Resume');put('gen',w.g);put('best',pct(score(w.teams[winner],w.rule)));put('control',pct(shuffled(w.teams[winner],w.rule)));put('count',w.archive.length)
+  $('cell').value=old?'':i;$('teach').value=w.teach
+  put('auto',w.auto?'Auto puzzles on':'Auto puzzles off')
+  const codes=w.teams.map(t=>t.s.join(''))
+  let same=0,base=0
+  codes.forEach((v,j)=>{same+=Number(v===codes[j-j%12+(j+1)%12])+Number(v===codes[(j+12)%144]);base+=codes.filter(k=>k===v).length-1})
+  put('agreement','Same full code among neighbors '+(100*same/288).toFixed(1)+'% · Random pair from this population '+(100*base/(144*143)).toFixed(1)+'%')
+  put('task',(old?'Archived G'+old.g:'Cell '+(i+1))+' · Puzzle '+(r+1)+' · Replace 0, 1, 2, 3 with '+rules[r].join(', ')+', then add the shift and wrap after 3.')
+  put('question','Hidden number '+x+' · Receiver shift '+y+' · Target '+target(r,x,y))
+  put('dict',p.s.map((m,j)=>j+' → '+glyph[m]).join('    /    '))
+  put('adoption',w.teach<0?'Selection rewards puzzle accuracy.':w.teams.filter(t=>t.s[0]===w.teach).length+' of 144 senders use your symbol for zero.')
+  put('stats','Inspected team '+pct(n)+' · Independent signal '+pct(b)+' · '+p.g.length+' gates. Chart follows the selected cell or current leader over time. Archived teams show a static score.')
+  const c=$('map').getContext('2d');c.clearRect(0,0,600,600)
+  w.teams.forEach((t,j)=>{const a=j%12*50+25,d=Math.floor(j/12)*50+25,h=parseInt(t.s.join(''),4)*137.508%360,l=5+score(t,w.rule)*.87
+   c.fillStyle='hsl('+h+' 73% 68%)';c.beginPath();c.arc(a,d,l,0,7);c.fill()
+   c.fillStyle='#07111e';c.textAlign='center';c.font='bold 12px system-ui';c.fillText(t.g.length,a,d+4)
+   if(!old&&j===i){c.strokeStyle='white';c.lineWidth=2;c.strokeRect(a-22,d-22,44,44)}
+  })
+  const z=$('plot').getContext('2d');z.clearRect(0,0,600,160)
+  ;[0,1].forEach(k=>{z.strokeStyle=colors[k*2];z.lineWidth=3;z.beginPath();w.history.forEach((v,j)=>z.lineTo(j*5,154-v[k]*9));z.stroke()})
+  const ak=w.archive.map(a=>a.key).join('/')
+  if(ak!==archiveKey||!$('archive').options.length){archiveKey=ak;$('archive').replaceChildren(...w.archive.map((a,j)=>new Option('G'+a.g+' · '+a.p.s.map(m=>glyph[m]).join(' '),j)));$('recall').disabled=!w.archive.length}
+ }
+ function advance(){if(w.auto&&w.teams.filter(p=>score(p,w.rule)===16).length>=12){w.rule=(w.rule+1)%rules.length;clear()}evolve(w);const {p,rule}=active();w.history.push([score(p,rule),shuffled(p,rule)]);w.history=w.history.slice(-120);render();if(w.g%10===0)persist()}
+ $('run').onclick=()=>{if(old)clear();running=!running;render()}
+ $('step').onclick=()=>{if(old)clear();running=false;advance()}
+ $('auto').onclick=()=>{w.auto=!w.auto;render();persist()}
+ $('next').onclick=()=>{clear();w.rule=(w.rule+1)%rules.length;render();persist()}
+ $('reset').onclick=()=>{if(confirm('Clear this population and archive?')){w=fresh();trial=0;clear();render();persist()}}
+ function select(i){clear();selected=i;running=false;render()}
+ range(144).forEach(i=>$('cell').add(new Option(i+1,i)))
+ $('cell').onchange=e=>select(+e.target.value)
+ $('map').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();select(Math.min(143,Math.floor((e.clientY-r.top)*12/r.height)*12+Math.floor((e.clientX-r.left)*12/r.width)))}
+ $('leader').onclick=()=>{clear();render()}
+ $('teach').onchange=e=>{clear();w.teach=+e.target.value;render();persist()}
+ $('recall').onclick=()=>{old=w.archive[+$('archive').value];running=false;w.history=[];put('reply','Try this archived code.');render()}
+ $('again').onclick=()=>{trial=(trial+5)%16;put('reply','Choose a symbol.');render()}
+ $('audio').onclick=()=>{sound=!sound;if(sound){audio??=new AudioContext();audio.resume()}put('audio',sound?'Sound on':'Sound off')}
+ glyph.forEach((g,m)=>{const el=document.createElement('button');el.textContent=g;el.style.color=colors[m];el.setAttribute('aria-label','Transmit symbol '+(m+1));$('symbols').append(el);$('teach').add(new Option(g,m))
+  el.onclick=()=>{running=false;const {p,rule}=active(),y=Math.floor(trial/4),v=answer(p,m,y);put('reply',g+' → '+v+(v===target(rule,trial%4,y)?' · Correct':' · Try another symbol'))
+   if(sound){const o=audio.createOscillator(),a=audio.createGain(),t=audio.currentTime;o.frequency.value=216*2**([0,3,7,10][m]/12);a.gain.setValueAtTime(.001,t);a.gain.linearRampToValueAtTime(.08,t+.012);a.gain.exponentialRampToValueAtTime(.001,t+.38);o.connect(a).connect(audio.destination);o.start();o.stop(t+.4)}
+   render()}
+ })
+ $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(w)],{type:'application/json'}));a.download='Genesis-Minds-G'+w.g+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+ addEventListener('pagehide',persist);render();setInterval(()=>{if(running&&!document.hidden)advance()},150)
+}
+</script></html>
