@@ -431,7 +431,7 @@ func step(dt: float) -> void:
     if _birth_t > 5.0:
         _birth_t = 0.0
         _births()
-    faith = minf(FAITH_MAX, faith + 0.012 * float(population()) * dt)
+    faith = minf(FAITH_MAX, faith + 0.006 * float(population()) * dt)
     _prayer_t += dt
     if _prayer_t > 18.0:
         _prayer_t = 0.0

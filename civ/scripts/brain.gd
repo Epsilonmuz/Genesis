@@ -174,7 +174,7 @@ func train(r: float) -> float:
         var hj := h[j] if j < NH else 1.0
         for k in NO:
             var g := (1.0 if k == choice else 0.0) - p[k]
-            var d := 0.9 * r * hj * g
+            var d := 0.12 * r * hj * g
             pl[j * NO + k] = clampf(pl[j * NO + k] + d, -3.0, 3.0)
             taught_total += absf(d)
     _policy()
