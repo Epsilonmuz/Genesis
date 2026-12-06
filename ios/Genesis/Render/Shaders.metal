@@ -192,7 +192,7 @@ fragment float4 fishFragment(FishOut in [[stage_in]], constant Uniforms& u [[buf
     c = mix(c, float3(0.02, 0.04, 0.06), eye * body);
 
     float2 gp = p * float2(0.8, 1.6);
-    float glow = exp(-dot(gp, gp) * 2.5) * 0.45;
+    float glow = exp(-dot(gp, gp) * 2.5) * 0.45 * falloff(0.45, 0.98, length(p));
     float3 rgb = c * shape + col * glow * (1.0 - shape);
     return float4(rgb * in.dim, shape * in.dim);
 }
