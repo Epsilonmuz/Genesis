@@ -104,6 +104,7 @@ final class AquariumHost: NSObject, ObservableObject, WKScriptMessageHandler, WK
         case "hush": voice.stopSpeaking(at: .immediate)
         case "buzz": buzz(m["k"] as? String ?? "")
         case "save": save(name: m["name"] as? String ?? "Genesis.json", data: m["data"] as? String ?? "")
+        case "image": saveImage(name: m["name"] as? String ?? "Genesis.png", dataURL: m["data"] as? String ?? "")
         case "swarm": openSwarm()
         default: break
         }
@@ -147,6 +148,23 @@ final class AquariumHost: NSObject, ObservableObject, WKScriptMessageHandler, WK
         do {
             try data.write(to: url, atomically: true, encoding: .utf8)
             web?.evaluateJavaScript("try{toast(t('downloaded'))}catch(e){}", completionHandler: nil)
+            share = SharedFile(url: url)
+        } catch {
+            web?.evaluateJavaScript("try{toast(t('storeFail'))}catch(e){}", completionHandler: nil)
+        }
+    }
+}
+
+extension AquariumHost {
+    /// Share cards: the page sends a PNG as a data URL; save it next to the worlds and open the share sheet
+    /// (Save Image, Messages, Instagram and so on).
+    func saveImage(name: String, dataURL: String) {
+        guard let comma = dataURL.firstIndex(of: ","),
+              let data = Data(base64Encoded: String(dataURL[dataURL.index(after: comma)...])),
+              let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        let url = docs.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))
+        do {
+            try data.write(to: url, options: .atomic)
             share = SharedFile(url: url)
         } catch {
             web?.evaluateJavaScript("try{toast(t('storeFail'))}catch(e){}", completionHandler: nil)

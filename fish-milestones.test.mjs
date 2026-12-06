@@ -14,4 +14,8 @@ assert.equal(record(b.ledger,{...e,id:'world/1/4'}).added.length,1)
 assert.equal(record(b.ledger,{...e,t:600,kind:'offspring',count:5}).added.length,2)
 assert.equal(record([],{...e,count:0}).added.length,0)
 assert.throws(()=>record([],{...e,count:-1}))
-console.log('Fish milestone checks passed')
+// the page inlines the observer (so it opens straight from a file): it must stay identical to the module
+import {readFileSync} from 'node:fs'
+const src=f=>readFileSync(new URL('./'+f,import.meta.url),'utf8'),body=(x,start)=>{let i=x.indexOf(start),j=x.indexOf('{',i);return x.slice(j,x.indexOf('\n}',j)+2)}
+assert.equal(body(src('index.html'),'function msRecord('),body(src('fish-milestones.mjs'),'export function record('),'index.html msRecord matches fish-milestones.mjs')
+console.log('Fish milestone checks passed (module and the copy inlined in index.html)')

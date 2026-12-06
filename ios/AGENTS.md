@@ -22,7 +22,7 @@ Branch `ios-app`. Native Swift + Metal app in `ios/`. Owner: Edison (Epsilon Sou
 | `Engine/SaveFile.swift` | `.genesis` binary saves; also reads older JSON and web-page downloads (`WebImport.swift`) |
 | `Render/Renderer.swift` + `Render/Shaders.metal` | MTKView renderer: background, trails, lights, swimmers, rings; draws GPU worlds straight from sim buffers |
 | `UI/RootView.swift` | Chooses Aquarium (default) or Swarm; smoke tests always open Swarm |
-| `UI/AquariumView.swift` | WKWebView running the bundled repo `index.html`; bridge messages `say`, `hush`, `buzz`, `save`, `swarm` from `window.webkit.messageHandlers.genesis` |
+| `UI/AquariumView.swift` | WKWebView running the bundled repo `index.html`; bridge messages `say`, `hush`, `buzz`, `save`, `image` (share cards), `swarm` from `window.webkit.messageHandlers.genesis` |
 | `UI/*` | SwiftUI: top bar, controls, inspector + brain view, Lab, Insights |
 
 Struct layouts shared between Swift and Metal (`FishInstance` 40 B, `LightInstance` 16 B, `RingInstance` 32 B, `Uniforms` 48 B, `SimParams` 80 B) must change together on both sides.

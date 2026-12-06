@@ -145,6 +145,39 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 @media(max-width:520px){#zin,#zout{display:none}}
 @media(max-width:350px){h1{font-size:32px}.ibtn{min-width:40px;min-height:40px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* keeper: rank, daily, events, word book, bestiary, your fish, director, away, xp */
+.krank{display:flex;gap:14px;align-items:center}.krank b{font:600 20px Georgia,serif}.krank .meter{margin:7px 0 4px}.krank small{color:var(--quiet)}
+.kbadge{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative;background:conic-gradient(var(--gold) var(--p,0%),#21364a 0);box-shadow:0 0 22px rgba(255,206,113,.3)}
+.kbadge::before{content:'';position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3cf,#ffce71 60%,#d39a35)}
+.kbadge span{position:relative;font:800 22px ui-monospace,Menlo,monospace;color:#2a1a02}
+.kdaily{margin:14px 0 0;padding:12px 13px;border-radius:14px;background:linear-gradient(135deg,rgba(185,164,255,.16),rgba(111,227,200,.07));border:1px solid rgba(185,164,255,.32)}
+.kdaily>b{display:block}.kdaily small{color:var(--quiet);display:block;margin:3px 0 6px}.kdaily .row{margin-top:8px}
+.kev{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 4px}.kev span{font-size:12px;padding:5px 9px;border-radius:999px;background:#0d1b28;border:1px solid var(--line);color:var(--faint)}.kev span.on{color:var(--ink);border-color:rgba(255,206,113,.45)}
+#kDir.on,#kEvBtn.on{border-color:rgba(255,206,113,.55);color:#ffe2a0}
+.book{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.wd{padding:8px 10px;border-radius:10px;background:#0b1824;border:1px solid var(--line);min-height:46px}.wd b{display:block;font:700 11.5px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.03em}
+.wd.c b{color:#7ff6ff;text-shadow:0 0 10px rgba(127,246,255,.55)}.wd.m b{color:#ff7ad9;text-shadow:0 0 10px rgba(255,122,217,.55)}.wd small{color:var(--faint);font-size:10.5px}
+.wd.lock{opacity:.5;border-style:dashed}.wd.lock b{color:var(--faint);text-shadow:none}
+.beasts{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+.bst{display:flex;gap:9px;align-items:center;padding:7px 9px;border-radius:10px;background:#0b1824;border:1px solid var(--line);font-size:12.5px;opacity:.6}.bst.alive{opacity:1}
+.bst i{width:22px;height:12px;border-radius:55% 40% 40% 55%;flex:none}.bst small{display:block;color:var(--faint);font-size:10.5px}
+.fav .fhead{display:flex;gap:12px;align-items:center;margin-bottom:8px}.fav .fhead svg{width:40px;height:40px;color:var(--gold)}.fav h2{font:600 22px Georgia,serif;margin:0}.fav .fhead small{color:var(--quiet)}
+.fav .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.fav .chips span{font-size:11.5px;padding:4px 9px;border-radius:999px;background:rgba(255,206,113,.08);border:1px solid rgba(255,206,113,.25);color:#cdb98d}.fav .chips span.now{background:rgba(255,206,113,.16);color:#ffe2a0;border-color:rgba(255,206,113,.5)}
+.chip.lv b{color:#ffe2a0}
+.xpfly{position:absolute;right:14px;bottom:70px;z-index:4;font:700 13px ui-monospace,Menlo,monospace;color:var(--gold);text-shadow:0 0 12px rgba(255,206,113,.8);pointer-events:none;animation:xpf 1.8s ease-out forwards}
+@keyframes xpf{0%{opacity:0;transform:translateY(10px)}15%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-28px)}}
+.tank::before,.tank::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;z-index:3;transition:height .7s ease;pointer-events:none}.tank::before{top:0}.tank::after{bottom:0}
+.tank.cine::before,.tank.cine::after{height:10%}
+#dirBar{position:absolute;left:0;right:0;bottom:13%;z-index:4;text-align:center;opacity:0;transition:opacity .7s;pointer-events:none;padding:0 12px}.tank.cine #dirBar{opacity:1}.tank.cine .hud.bl,.tank.cine .hud.trh,.tank.cine #toast{opacity:0;pointer-events:none;transition:opacity .4s}.tank:has(.bt.show) #dirBar,.tank:has(.bt.show) #toast{opacity:0}
+.keeper .row button{font-size:13px;padding:8px 10px;flex:1}
+.bt{overflow-y:auto;overscroll-behavior:contain}@media(max-width:620px){.btin svg{width:46px;height:46px;margin:6px auto 2px}.btin h2{font-size:25px;margin:2px 0 4px}.btin p,.bt .bp{font-size:12.5px;margin-bottom:4px}.btin>small{font-size:10.5px}.recap{margin:2px auto}.recap li{font-size:12px;padding:2px 0}.bt .row{margin-top:6px!important}.bt .shareBtn{min-height:34px;padding:5px 14px}}
+#dirBar b{display:block;font:600 clamp(20px,4.4vw,34px)/1.15 Georgia,serif;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.9)}#dirBar small{color:#ffe2a0;letter-spacing:.22em;font-size:11px;text-transform:uppercase;font-weight:700}
+#away{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:rgba(2,6,12,.84);text-align:center;padding:20px}#away[hidden]{display:none}
+#away svg{width:54px;height:54px;color:var(--lav);display:block;margin:0 auto 8px}#away b{font:600 22px Georgia,serif}#away .meter{width:220px;margin:12px auto 0}
+.bt .bp{color:#d6e6ee;margin:0 0 10px;font-size:15px}.recap{text-align:left;list-style:none;padding:0;margin:6px auto 8px;max-width:440px}.recap li{padding:6px 0;border-bottom:1px solid rgba(120,180,210,.15);font-size:14.5px}
+.shareBtn{background:linear-gradient(#2b2140,#1c1630);border-color:rgba(185,164,255,.5);color:#e9e2ff}
+@media(max-width:520px){.book{grid-template-columns:1fr 1fr}.wd b{font-size:10.5px}.krank b{font-size:18px}}
 </style>
 <div class=wrap>
 <header class=top>
@@ -164,6 +197,7 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
     <div class="hud bl"><div class="seg tapseg" id=tapSeg aria-label="Tap mode"><button data-tm=feed class=on data-t=feed>Feed</button><button data-tm=call data-t=call>Call</button></div><span class=hint id=hint data-t=hint>Tap a swimmer to inspect · tap water to drop lights · pinch or scroll to zoom · drag to pan</span></div>
     <div id=toast></div>
     <div id=bt class=bt hidden role=dialog aria-live=polite></div>
+    <div id=dirBar aria-live=polite></div><div id=away hidden role=status></div>
   </div>
   <nav class=transport>
     <button id=play>Pause</button>
@@ -175,6 +209,14 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 </section>
 <main>
   <div class=col>
+    <article class="card keeper" id=keeperCard>
+      <h3><span data-t=kT>KEEPER</span><small id=kLv style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <div class=krank><div class=kbadge id=kBadge></div><div style="flex:1"><b id=kTitle></b><div class=meter><div id=kBar></div></div><small id=kNext></small></div></div>
+      <div class=kdaily id=kDaily></div>
+      <div class=kev id=kEv></div>
+      <div class=row><button id=kShare data-t=share>⤴ Share</button><button id=kDir></button><button id=kEvBtn></button></div>
+      <p class=note data-t=kNote></p>
+    </article>
     <article class=card>
       <h3><span data-t=timeT>TIME MACHINE</span><span class=tr><button id=replay data-t=replay>▶ Replay</button><button id=live data-t=toLive>Return to live</button></span></h3>
       <div class=plotwrap><canvas id=plot width=900 height=230 aria-label="History chart"></canvas><div id=tip></div></div>
@@ -190,6 +232,14 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <h3><span data-t=btT>BREAKTHROUGHS</span><small id=btCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
       <div class=badges id=badges></div>
       <h3 style="margin:16px 0 0"><span data-t=chronT>CHRONICLE</span></h3><ol id=chron></ol>
+    </article>
+    <article class=card id=bookCard>
+      <h3><span data-t=bookT>WORD BOOK</span><small id=bookCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <div class=book id=book></div><p class=note data-t=bookNote></p>
+    </article>
+    <article class=card id=beastCard>
+      <h3><span data-t=beastT>BESTIARY</span><small id=beastCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <div class=beasts id=beasts></div><p class=note data-t=beastNote></p>
     </article>
     <article class=card id=treeCard>
       <h3><span data-t=treeT>TREE OF LIFE</span><small id=treeCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
@@ -208,8 +258,11 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <div class=ins-head><div class=sw id=insSw></div><div><h2 id=insName>Family</h2><small id=insSub></small></div></div>
       <canvas id=brain width=600 height=400 aria-label="Neural brain"></canvas>
       <div class=traits id=traits></div>
-      <div class=row><button id=insFam>Spotlight family</button><button id=insClear data-t=back>Back to leader</button><button id=nameBtn data-t=nameBtn>Name</button></div>
+      <div class=row><button id=insFam>Spotlight family</button><button id=insClear data-t=back>Back to leader</button><button id=nameBtn data-t=nameBtn>Name</button><button id=adoptBtn data-t=adopt>★ Adopt</button></div>
       <form id=nameBox class=namebox hidden><input id=nameIn maxlength=18 autocomplete=off aria-label="Name"><button id=nameOk data-t=saveName>Save</button></form>
+    </article>
+    <article class="card fav" id=favCard>
+      <h3><span data-t=favT>YOUR FISH</span></h3><div id=fav></div>
     </article>
     <article class=card id=langCard>
       <h3><span data-t=langT>LANGUAGE</span></h3>
@@ -257,8 +310,8 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 // Genome: 83 numbers. Indices 0–26 are the original brain (speed, vision, four tanh units, turn bias) and work exactly as before.
 // 27–46: the four original units also read the new senses. 47–68: two new units. 69–75: voice head. 76–82: dash head.
 // A save from the original page has 27 genes: it is padded with zeros, so its swimmers behave identically until mutation finds a use for the new wiring.
-const $=id=>document.getElementById(id),T=600,GL=83,K='epsilonGenesis02',K1='epsilonGenesis01',R=Math.random,clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),wrap=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x,rand=n=>Math.floor(R()*n),r4=v=>Math.round(v*1e4)/1e4;
-let N=160,s,H=[],run=true,view=-1,pick=-1,dirty=true,onCollect=null;
+const $=id=>document.getElementById(id),T=600,GL=83,K='epsilonGenesis02',K1='epsilonGenesis01',R=()=>RNG(),clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),wrap=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x,rand=n=>Math.floor(R()*n),r4=v=>Math.round(v*1e4)/1e4;
+let RNG=Math.random,N=160,s,H=[],run=true,view=-1,pick=-1,dirty=true,onCollect=null;
 const NMAX=1000,XS=new Float64Array(NMAX),YS=new Float64Array(NMAX),OS=new Float64Array(NMAX),BOOST=new Float32Array(NMAX),IN=new Float64Array(12),HD=new Float64Array(6);
 // spatial hash: 15 × 10 buckets of 60 units. A search walks rings of buckets outward and stops once no closer item can exist.
 // Ties go to the lowest index, so results match a scan of the whole array exactly.
@@ -277,7 +330,7 @@ let useGrid=false;
 function gridLights(){let n=s.l.length;for(let j=0;j<n;j++){LX[j]=s.l[j].x;LY[j]=s.l[j].y}for(let c of LCELL)c.length=0;for(let j=0;j<n;j++){let c=cellOf(LX[j],LY[j]);LCELL[c].push(j);LIX[j]=c}}
 function gridFish(n){for(let c of FCELL)c.length=0;for(let j=0;j<n;j++)FCELL[cellOf(XS[j],YS[j])].push(j)}
 function gridMoveLight(j){let c=LIX[j],L=LCELL[c],q=L.indexOf(j);if(q>=0)L.splice(q,1);LX[j]=s.l[j].x;LY[j]=s.l[j].y;let c2=cellOf(LX[j],LY[j]);LCELL[c2].push(j);LIX[j]=c2}
-let O_T=0,O_D=0,O_S=0,TB=-1,TBEST=0,TX=0,TY=0,NB=-1,NX=0,NY=0,HAND=null,onGen=null;
+let O_T=0,O_D=0,O_S=0,TB=-1,TBEST=0,TX=0,TY=0,NB=-1,NX=0,NY=0,HAND=null,onGen=null,onTick=null;
 // your hand: a tap or call is heard like a companion signalling +1 for 120 ticks (cyan)
 const tickNo=z=>z.g*T+z.t,handOf=z=>z.hand&&tickNo(z)-z.hand.k>=0&&tickNo(z)-z.hand.k<120?z.hand:null;
 function child(p,i){let a=p?p.a.map((v,j)=>clamp(v+(R()*100<s.m?(R()+R()-1)*(j<2?.23:.7):0),j<2?0:-4,j<2?1:4)):Array.from({length:GL},(_,j)=>j<2?R():R()*3-1.5);let c={a,f:p?p.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0,o:0,e:0,h:0};if(p&&p.n){c.n=p.n;c.nv=(p.nv||1)+1}return c}
@@ -308,7 +361,7 @@ function evalBrain(a){let v=a[26];
  O_T=Math.tanh(v);let sg=a[75],ds=a[82];for(let h=0;h<6;h++){sg+=a[69+h]*HD[h];ds+=a[76+h]*HD[h]}O_S=Math.tanh(sg);O_D=Math.tanh(ds)}
 // weight from input i to hidden unit h, and from hidden unit h to each output
 const wIn=(a,h,i)=>h<4?(i<4?a[2+h*6+i]:a[27+h*5+i-4]):a[47+(h-4)*11+i],wOut=(a,h,o)=>o===0?(h<4?a[2+h*6+5]:a[47+(h-4)*11+10]):o===1?a[76+h]:a[69+h];
-function tick(){if(s.v===4)return tick4();let P=s.p,c=s.c;load(s);HAND=handOf(s);if(N>200){gridFish(N);gridLights();useGrid=true}
+function tick(){if(s.v===4){tick4();if(onTick)onTick();return}let P=s.p,c=s.c;load(s);HAND=handOf(s);if(N>200){gridFish(N);gridLights();useGrid=true}
  for(let i=0;i<N;i++){let p=P[i],a=p.a;sense(p,i,s);evalBrain(a);
   p.u=O_T;p.d+=.23*p.u;p.o=O_S;p.vs=(p.vs||0)+Math.abs(O_S);if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
   let boost=O_D;BOOST[i]=boost;if(boost>0)p.e+=boost;
@@ -440,7 +493,7 @@ function speciate(kids,parents){let live=s.sp.filter(x=>x.g1===s.g-1&&x.rep),dt=
  if(s.sp.length>360){let keep=new Set(s.sp.filter(x=>x.g1>=s.g-1).map(x=>x.id));for(const x of s.sp)if(keep.has(x.id)&&x.par>=0)keep.add(x.par);s.sp=s.sp.filter(x=>keep.has(x.id)||x.pk>=8).slice(-360)}}
 function baby(par,i,g){let c={g,L:g.c.map(()=>0),f:par?par.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0,o:0,e:0,h:0,vs:0};if(par&&par.n){c.n=par.n;c.nv=(par.nv||1)+1}return c}
 function fresh4(n=160){N=n;s={v:4,g:1,t:0,m:12,n:Math.round(90*Math.sqrt(n/160)),w:'Scattered',p:[],notes:[],c:[0,0,0,0],bt:{},fed:0,hand:null,mi:[0,0,0,0,0,0],mis:{},sp:[],spn:0,inn:36,nid:15,ix:{},dt:3,me:{}};
- s.p=Array.from({length:n},(_,i)=>baby(null,i,genome0()));let pm=new Map();
+ s.p=Array.from({length:n},(_,i)=>baby(null,i,genome0()));s.p.forEach((p,i)=>p.id='1.'+i);let pm=new Map();
  // start with about 8 species: the smallest threshold that groups the first swimmers into 8 or fewer
  for(let d=.3;d<4;d+=.05){let reps=[];for(const p of s.p)if(!reps.some(r=>compat(p.g,r)<d))reps.push(p.g);if(reps.length<=8){s.dt=d;break}}
  s.g=0;speciate(s.p,pm);s.g=1;for(const sp of s.sp){sp.g0=sp.g1=1;sp.par=-1}
@@ -460,10 +513,10 @@ function next4(){let P=s.p,n=P.length,f=fams(s),snap=slim(s);meUpdate(P);snap.lm
  for(let r=0;left>0;r=(r+1)%ok.length,left--)alloc[r]++;
  let kids=[],par=new Map(),tour=pool=>{let b=pool[rand(pool.length)];for(let t=0;t<2;t++){let c=pool[rand(pool.length)];if(fit[c]>fit[b])b=c}return b};
  ok.forEach((x,r)=>{let pool=x.ix.slice(0,Math.max(1,Math.ceil(x.ix.length/2)));for(let q=0;q<alloc[r];q++){let child;
-  if(q===0&&x.ix.length>=5){let c=P[x.ix[0]];child=baby(c,0,JSON.parse(JSON.stringify(c.g)))}
-  else{let a=tour(pool),A=P[a],g;if(R()<.75){let b=R()<.02?rand(n):tour(pool),B=P[b];g=mutate4(fit[a]>=fit[b]?cross(A,B):cross(B,A))}else g=mutate4(JSON.parse(JSON.stringify(A.g)));child=baby(A,0,g)}
+  if(q===0&&x.ix.length>=5){let c=P[x.ix[0]];child=baby(c,0,JSON.parse(JSON.stringify(c.g)));child.pid=c.id}
+  else{let a=tour(pool),A=P[a],g;if(R()<.75){let b=R()<.02?rand(n):tour(pool),B=P[b];g=mutate4(fit[a]>=fit[b]?cross(A,B):cross(B,A))}else g=mutate4(JSON.parse(JSON.stringify(A.g)));child=baby(A,0,g);child.pid=A.id}
   par.set(child,x.sp.id);kids.push(child)}});
- s.g++;s.t=0;s.c=[0,0,0,0];s.mi=[0,0,0,0,0,0];s.mis={};s.ix={};s.hand=null;BOOST.fill(0);s.p=kids;speciate(kids,par);scatter();
+ s.g++;s.t=0;s.c=[0,0,0,0];s.mi=[0,0,0,0,0,0];s.mis={};s.ix={};s.hand=null;BOOST.fill(0);s.p=kids;kids.forEach((k,i)=>k.id=s.g+'.'+i);speciate(kids,par);scatter();
  if(fams(s)<f)note('fams',fams(s));if(m0<.25&&m1>=.25)note('lang',Math.round(m1*100));rsDecay();nature(snap);dirty=true;pick=-1;if(onGen)onGen(snap)}
 function tick4(){let P=s.p,n=P.length,c=s.c;HAND=handOf(s);if(s.t%2===0)fluidStep(P);
  for(const l of s.l){l.x=(l.x+fs(FU,l.x,l.y)*.5+900)%900;l.y=(l.y+fs(FV,l.x,l.y)*.5+600)%600}
@@ -680,11 +733,11 @@ const near=(x,y,r)=>s.p.reduce((n,p)=>n+(Math.hypot(wrap(p.x-x,900),wrap(p.y-y,6
 function checkAnswer(){if(!ans)return;if(ans.g!==s.g||view>=0){ans=null;return}if(tickNo(s)-ans.k<100)return;let n1=near(ans.x,ans.y,110),d=n1-ans.n0;
  if(d>=8&&n1>=2*Math.max(1,ans.n0)){unlock('answer',s.g);toast(t('answered',n1));say(t('answered',n1),{urgent:true})}else toast(t('notAnswered',Math.max(0,d)));ans=null}
 function sting(){[57,64,69,73,76,81].forEach((m,i)=>tone(hz(m),{at:i*.07,dur:1.8,vol:.045,type:'triangle'}));tone(hz(93),{at:.5,dur:1.4,vol:.03,fm:3})}
-function showBt(){if(btOn||!btQ.length)return;let e=btQ.shift(),el=$('bt');btOn=true;app({t:'buzz',k:e.k==='bt'?(TIER[e.id]==='l'?'leg':'bt'):e.k});
+function showBt(){if(btOn||!btQ.length||catching)return;let e=btQ.shift(),el=$('bt');btOn=true;app({t:'buzz',k:e.k==='bt'?(TIER[e.id]==='l'?'leg':'bt'):e.k==='card'?(e.buzz||'bt'):e.k});
  let leg=e.k==='bt'&&TIER[e.id]==='l';el.className='bt'+(leg?' leg':'');
- el.innerHTML=(leg?'<div class=aura></div>':'')+(e.k==='bt'?`<div class=btin><small>${t(leg?'btLeg':'btK')}${e.isNew?`<span class=new>${t('btNew')}</span>`:''}</small>${icon(BT.find(b=>b[0]===e.id)[1])}<h2>${t('bt_'+e.id)}</h2><p>${t('btd_'+e.id)}</p><small style="color:var(--quiet)">${t('btGen',e.g)}</small></div>`
-  :`<div class=btin><small>${t('msDoneK')}</small>${icon('star')}<h2>${t('ms_'+e.id)}</h2><p style="font-size:30px;color:var(--gold);letter-spacing:.2em">${'★'.repeat(e.st)}${'☆'.repeat(3-e.st)}</p><small style="color:var(--quiet)">${t('btGen',e.g)}</small></div>`);
- el.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList?.add('show')));if(V.on)say(e.k==='bt'?t(leg?'btLeg':'btK')+'. '+t('bt_'+e.id)+'. '+t('btd_'+e.id):t('msDoneK')+'. '+t('ms_'+e.id),{urgent:true,rate:.95});if(A.on){sting();if(leg)[0,4,7,11].forEach((m,i)=>tone(hz(81+m),{at:.9+i*.12,dur:2,vol:.04,type:'sine',fm:1.5}))}clearTimeout(showBt.h);showBt.h=setTimeout(hideBt,leg?7000:4800)}
+ el.innerHTML=(leg?'<div class=aura></div>':'')+(e.k==='card'?e.html:e.k==='bt'?`<div class=btin><small>${t(leg?'btLeg':'btK')}${e.isNew?`<span class=new>${t('btNew')}</span>`:''}</small>${icon(BT.find(b=>b[0]===e.id)[1])}<h2>${t('bt_'+e.id)}</h2><p>${t('btd_'+e.id)}</p><small style="color:var(--quiet)">${t('btGen',e.g)}</small><div class=row style="justify-content:center;margin-top:12px"><button class=shareBtn data-share=1>${t('share')}</button></div></div>`
+  :`<div class=btin><small>${t('msDoneK')}</small>${icon('star')}<h2>${t('ms_'+e.id)}</h2><p style="font-size:30px;color:var(--gold);letter-spacing:.2em">${'★'.repeat(e.st)}${'☆'.repeat(3-e.st)}</p><small style="color:var(--quiet)">${t('btGen',e.g)}</small><div class=row style="justify-content:center;margin-top:12px"><button class=shareBtn data-share=1>${t('share')}</button></div></div>`);kBind(el,e);
+ el.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList?.add('show')));if(V.on)say(e.k==='card'?e.say||'':e.k==='bt'?t(leg?'btLeg':'btK')+'. '+t('bt_'+e.id)+'. '+t('btd_'+e.id):t('msDoneK')+'. '+t('ms_'+e.id),{urgent:true,rate:.95});if(A.on){sting();if(leg)[0,4,7,11].forEach((m,i)=>tone(hz(81+m),{at:.9+i*.12,dur:2,vol:.04,type:'sine',fm:1.5}))}clearTimeout(showBt.h);showBt.h=setTimeout(hideBt,e.long?16000:e.k==='card'||leg?9000:6000)}
 function hideBt(){let el=$('bt');clearTimeout(showBt.h);el.classList?.remove('show');el.className='bt';setTimeout(()=>{el.hidden=true;btOn=false},450)}
 function playUI(){
  let bk=LANG+JSON.stringify(s.bt)+found.size;if(bk!==btKey){btKey=bk;let n=0;
@@ -695,7 +748,7 @@ function playUI(){
  if(ms){let M=MS.find(m=>m.id===ms.id),left=Math.max(0,M.lim-(s.g-ms.g0)),stt=ms.done?`<span class=st>${stars(ms.done)}</span>`:ms.fail?t('msFailed'):t('gensLeft',left);
   $('msActive').innerHTML=`<div class=active><div class=mrow><b>${t('ms_'+M.id)}</b><span>${stt}</span></div><div class=meter><div style="width:${Math.round((ms.done?1:ms.p||0)*100)}%"></div></div><small>${t('msd_'+M.id)}</small>${hh?`<div class=row><button id=homeBtn>${t('home')}</button></div>`:''}</div>`}
  else $('msActive').innerHTML=hh?`<div class=row style="margin:0 0 10px"><button id=homeBtn>${t('home')}</button></div>`:'';
- $('msList').innerHTML=MS.map(M=>`<div class=ms><div><b>${t('ms_'+M.id)}</b> <span class=st>${best[M.id]?stars(best[M.id]):''}</span><small>${t('msd_'+M.id)} · ${t('msLim',M.lim)}</small></div><button data-ms=${M.id} class="${msArm===M.id?'warn':''}">${msArm===M.id?t('startArm'):t('start')}</button></div>`).join('');
+ $('msList').innerHTML=MS.filter(M=>M.id!=='daily').map(M=>`<div class=ms><div><b>${t('ms_'+M.id)}</b> <span class=st>${best[M.id]?stars(best[M.id]):''}</span><small>${t('msd_'+M.id)} · ${t('msLim',M.lim)}</small></div><button data-ms=${M.id} class="${msArm===M.id?'warn':''}">${msArm===M.id?t('startArm'):t('start')}</button></div>`).join('');
  for(let b of qa('#msList button'))b.onclick=()=>{let id=b.dataset.ms;if(msArm!==id){msArm=id;msKey='';toast(t('msWarn'));clearTimeout(playUI.h);playUI.h=setTimeout(()=>{msArm=null;msKey=''},3500);return}startMission(id)};
  let hb=$('homeBtn');if(hb&&hb.onclick!==undefined)hb.onclick=goHome}
 
@@ -798,7 +851,7 @@ function tap(x,y){let z=current(),d=22/Math.sqrt(cam.z)+4;pick=-1;z.p.forEach((p
  if(pick>=0){toast(t('picked',z.p[pick].f+1));if(A.on)chirp(z.p[pick].o||0,.07);return}
  if(z!==s)return;s.hand={x,y,k:tickNo(s),v:1};
  if(tapMode==='call'){ans={x,y,k:tickNo(s),g:s.g,n0:near(x,y,110)};fx.push({k:'call',x,y,t:time});if(A.on)chirp(1,.08,(x-cam.x)/450);return}
- {for(let j=0;j<15;j++)s.l[j]={x:(x+R()*60+870)%900,y:(y+R()*60+570)%600,u:1};fx.push({k:'ripple',x,y,t:time});note('drop',Math.round(x),Math.round(y));if(A.on)[0,3,7].forEach((m,i)=>tone(hz(81+m),{at:i*.05,dur:.5,vol:.04}))}}
+ {for(let j=0;j<15;j++)s.l[j]={x:(x+R()*60+870)%900,y:(y+R()*60+570)%600,u:1};fx.push({k:'ripple',x,y,t:time});note('drop',Math.round(x),Math.round(y));kFeed();if(A.on)[0,3,7].forEach((m,i)=>tone(hz(81+m),{at:i*.05,dur:.5,vol:.04}))}}
 {let c=$('sea');
  c.onpointerdown=e=>{try{c.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});let w=toWorld(e);gest={moved:0,x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,w,d:0,z:cam.z};if(ptr.size===2){let[a,b]=[...ptr.values()];gest.d=Math.hypot(a.x-b.x,a.y-b.y);gest.z=cam.z;gest.moved=99}};
  c.onpointermove=e=>{if(!ptr.has(e.pointerId)||!gest)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});let r=c.getBoundingClientRect(),k=900/r.width;
@@ -827,7 +880,7 @@ function fitCanvas(c,w,h){let r=c.getBoundingClientRect?.(),cw=Math.round(((r&&r
 onCollect=(p,l)=>{let sp=+$('speed').value;if(fx.length<(sp<=1?40:sp<=5?24:8)&&sp<=20)fx.push({k:'burst',x:l.x,y:l.y,t:time,f:p.f});if(A.on&&sp<=20&&A.c.currentTime-A.last>(sp<=5?.07:.15)){A.last=A.c.currentTime;plink(p,l)}};
 function focusSwimmer(){let z=current();return z.p[pick]||z.p.reduce((a,b)=>score(a)>score(b)?a:b)}
 let Q={};// the focused swimmer's senses and brain this frame (shared by the tank and the brain view)
-function draw(){
+function draw(){dirFrame();
  let z=current(),c=$('sea'),cw=fitCanvas(c,900,600),ctx=c.getContext('2d'),k=cw/900,q=focusSwimmer(),live=z===s,qi=z.p.indexOf(q);
  load(z);HAND=live?handOf(s):null;sense(q,qi,z);Q={tb:TB,tx:TX,ty:TY,nb:NB,nx:NX,ny:NY};if(q.a){evalBrain(q.a);Object.assign(Q,{inp:[...IN],hid:[...HD],out:[O_T,O_D,O_S]})}
  if(cam.follow){cam.x+=(wrap(q.x-cam.x,900))*.12;cam.y+=(wrap(q.y-cam.y,600))*.12;camClamp()}
@@ -895,6 +948,7 @@ function draw(){
    ctx.fillStyle=a.b===2?'#064b57':'#5a0a4a';ctx.textAlign='center';ctx.fillText('“'+a.w+'”',p.x,by+bh*.68);ctx.textAlign='left';ctx.globalAlpha=1}}
  // selection reticle
  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(time*.8);ctx.strokeStyle=pick>=0?'#fff':'rgba(255,255,255,.75)';ctx.lineWidth=2/cam.z;for(let a=0;a<4;a++){ctx.beginPath();ctx.arc(0,0,16,a*Math.PI/2+.2,a*Math.PI/2+1.25);ctx.stroke()}ctx.restore();
+ kDraw(ctx,live);
  // effects
  ctx.globalCompositeOperation='lighter';
  fx=fx.filter(e=>time-e.t<(e.k==='burst'?.45:1.4));
@@ -964,7 +1018,7 @@ function ui(z,q){
  $('stamp').textContent=t(s.v===4?'g4':'classic')+' · '+t('stamp',t(view<0?'stampLive':'stampSnap'),z.g,t('w_'+z.w),z.n);
  for(let b of qa('#popSeg button'))b.classList.toggle('on',+b.dataset.n===popN());for(let b of qa('#natSeg button'))b.classList.toggle('on',+b.dataset.v===(s.nat&&s.nat.on?1:0));for(let b of qa('#colSeg button'))b.classList.toggle('on',b.dataset.c===colorBy);
  let tk=LANG+s.g+spFocus+(s.sp||[]).length+s.v+(s.p.length);if(tk!==treeKey){treeKey=tk;treeDraw();if(s.v===4)$('treeCount').textContent=t('treeCount',new Set(s.p.map(p=>p.sp)).size,s.sp.length);else $('treeCount').textContent=''}hofUI();
- playUI();checkAnswer();showBt();
+ playUI();checkAnswer();showBt();kUI(z);
  if(s.g!==shownG){if(shownG&&s.g===shownG+1&&H.length){toast(t('genDone',s.g-1,avg(H[H.length-1].p,p=>p.k).toFixed(2)));flash=time;if(A.on)chime()}shownG=s.g;dirty=true}}
 // history chart: mean haul (gold), families (mint), shared meaning (pink), interventions (lavender); click to time-travel
 let plotPts=[];
@@ -989,12 +1043,276 @@ function graph(){let c=$('plot'),cw=fitCanvas(c,900,230),x=c.getContext('2d'),k=
  c.onpointerleave=()=>{hover=-1;dirty=true;$('tip').style.opacity=0};
  c.onclick=e=>{let{b}=idx(e);if(b<0)return;clearInterval(timer);pause(true);view=b;pick=-1;toast(t('snapT',plotPts[b].g))};}
 
+Object.assign(D.en,{kT:'KEEPER',lvShort:'Level',k1:'Novice Keeper',k2:'Tide Watcher',k3:'Reef Tender',k4:'Current Reader',k5:'Shoal Shepherd',k6:'Lineage Keeper',k7:'Language Scholar',k8:'Ocean Architect',k9:'Evolution Sage',k10:'Creator',
+ xpNext:'{0} / {1} XP to level {2}',xpTotal:'{0} XP',lvUpK:'LEVEL UP',lvUp:'Level {0}',lvNext:'Next level in {0} XP',share:'⤴ Share',shareAq:'⤴ Share my aquarium',shared:'Image saved',
+ kNote:'Everything you do earns XP: generations, new words and species, breakthroughs, missions, surprises you weather, your fish and the daily world.',
+ dirOn:'🎬 Director',dirOff:'🎬 Director off',evOn:'✨ Surprises',evOff:'✨ Surprises off',evOnlyG4:'Surprises need a Genesis 4 world',evNoMs:'No surprises during missions',
+ dailyT:'Daily world',dailyGo:'▶ Play today’s world',dailyDone:'Done today. A new world arrives tomorrow.',dailyStreak:'🔥 {0}-day streak · best {1}',dailyNo:'Finish today to start a streak',dailyIn:'You are playing today’s world. Your own world waits at home.',ms_daily:'Daily world',msd_daily:'',
+ dg_haul:'Reach 9 lights per swimmer',dg_word:'Evolve a shared food call (30% meaning)',dg_species:'Have 12 species alive at once',dg_islands:'Reach 6 lights per swimmer',dg_oasis:'Reach 6 lights per swimmer',dg_lean:'Reach 3.5 lights per swimmer with only {0} lights',
+ ev_bloom:'Plankton bloom',ev_drought:'Drought',ev_whirl:'Whirlpool',ev_shadow:'The Shadow',evi_bloom:'🌸',evi_drought:'🏜',evi_whirl:'🌀',evi_shadow:'🦈',
+ evd_bloom:'A cloud of food bursts into the water. Who gets there first?',evd_drought:'Two thirds of the food vanishes. Only efficient swimmers eat.',evd_whirl:'A giant whirlpool spins up. Strong swimmers ride it; weak ones get flung.',evd_shadow:'A predator hunts the biggest school. Every bite steals a light.',
+ evEnd:'Weathered: {0} (+80 XP)',evEndShadow:'The Shadow left after {0} bites (+80 XP)',n_ev:'surprise: {0}',n_evend:'weathered: {0}',
+ bookT:'WORD BOOK',bookCount:'{0} / 20',bookNote:'Every word any species has evolved, across all your worlds: 10 meanings, said glowing cyan or magenta. Each new word earns 40 XP and a director moment.',bookBy:'first said by {0} · G{1}',bookLocked:'not heard yet',sigPosS:'cyan',sigNegS:'magenta',
+ beastT:'BESTIARY',beastCount:'{0} species discovered',beastNote:'Every species that reached 5 swimmers, across all your worlds. Peak is its biggest population; gen, how long it lasted. Living species come first.',beastPk:'peak {0} · {1} gen',beastEmpty:'Species appear here once one reaches 5 swimmers.',
+ favT:'YOUR FISH',favNone:'Adopt a swimmer to follow its life, its achievements and every descendant. Tap a fish, then ★ Adopt in its card, or adopt the leader now.',adopt:'★ Adopt',adoptLeader:'★ Adopt the leader',adopted:'You adopted {0}. Its line is yours to follow.',favG4:'Adopting needs a Genesis 4 world',
+ favFollow:'◎ Follow',favLet:'Let go',favLetArm:'Tap again to let go',favGone:'You let your fish go',favLife:'This life: {0} lights',favNextMs:'{0} / {1} → {2}',favAllMs:'every life milestone',favDyn:'Line generation {0} · adopted at G{1}',favLine:'{0} alive in the line',favBestS:'record {0}',
+ favBest:'Best life: {0} lights · most children: {1} · biggest line: {2}',favMs:'{0}: {1}!',favNext:'{0} carries the line on · {1} children · {2} in the line',favNoMs:'No milestones yet: first light comes at 1 catch',
+ favEndT:'THE LINE ENDED',favEnd:'The line of {0}',favEndP:'{1} generations, a line of up to {2} swimmers. Adopt another and start a new story.',favEnded:'The line ended at G{0}.',favAgain:'★ Adopt another',
+ fm1:'First light',fm2:'Forager',fm3:'Gold collector',fm4:'First descendant',fm5:'Family founder',
+ awayT:'WHILE YOU WERE AWAY',awayH:'{0} generations later',awayRun:'While you were away… G{0} → G{1}',awayGens:'{0} generations passed in {1} minutes',awaySp:'{0} new species: {1}',awayEx:'{0} species went extinct',awayWords:'New words: {0}',awayBt:'Breakthroughs: {0}',awayFav:'{0}: {1} alive in the line',awayFavEnd:'The line of {0} ended',awayXp:'+{0} XP earned',
+ dirWord:'a new word, first said by {0}',dirSpecies:'a new species is born',
+ xpBt:'breakthrough',xpWord:'new word',xpSp:'new species',xpEv:'weathered',xpMs:'mission',xpDaily:'daily world',xpFav:'your fish',
+ shareTitle:'My Genesis aquarium',shareSub:'Generation {0} · {1} species · {2} words',shareRank:'Keeper level {0} · {1}',shareFoot:'Evolved live with Genesis · Epsilon Sounds'});
+Object.assign(D.es,{kT:'GUARDIÁN',lvShort:'Nivel',k1:'Guardián novato',k2:'Vigía de mareas',k3:'Cuidador del arrecife',k4:'Lector de corrientes',k5:'Pastor de cardúmenes',k6:'Guardián de linajes',k7:'Erudito del lenguaje',k8:'Arquitecto del océano',k9:'Sabio de la evolución',k10:'Creador',
+ xpNext:'{0} / {1} XP para el nivel {2}',xpTotal:'{0} XP',lvUpK:'SUBES DE NIVEL',lvUp:'Nivel {0}',lvNext:'Siguiente nivel en {0} XP',share:'⤴ Compartir',shareAq:'⤴ Compartir mi acuario',shared:'Imagen guardada',
+ kNote:'Todo lo que haces da XP: generaciones, palabras y especies nuevas, hitos, misiones, sorpresas superadas, tu pez y el mundo del día.',
+ dirOn:'🎬 Director',dirOff:'🎬 Sin director',evOn:'✨ Sorpresas',evOff:'✨ Sin sorpresas',evOnlyG4:'Las sorpresas necesitan un mundo Genesis 4',evNoMs:'Sin sorpresas durante las misiones',
+ dailyT:'Mundo del día',dailyGo:'▶ Jugar el mundo de hoy',dailyDone:'Hecho por hoy. Mañana llega otro mundo.',dailyStreak:'🔥 Racha de {0} días · récord {1}',dailyNo:'Termina hoy para empezar una racha',dailyIn:'Estás jugando el mundo de hoy. Tu mundo te espera en casa.',ms_daily:'Mundo del día',msd_daily:'',
+ dg_haul:'Llega a 9 luces por nadador',dg_word:'Evoluciona una llamada de comida compartida (30 % de significado)',dg_species:'Ten 12 especies vivas a la vez',dg_islands:'Llega a 6 luces por nadador',dg_oasis:'Llega a 6 luces por nadador',dg_lean:'Llega a 3,5 luces por nadador con solo {0} luces',
+ ev_bloom:'Floración de plancton',ev_drought:'Sequía',ev_whirl:'Remolino',ev_shadow:'La Sombra',evi_bloom:'🌸',evi_drought:'🏜',evi_whirl:'🌀',evi_shadow:'🦈',
+ evd_bloom:'Una nube de comida estalla en el agua. ¿Quién llega primero?',evd_drought:'Desaparecen dos tercios de la comida. Solo comen los eficientes.',evd_whirl:'Se forma un remolino gigante. Los fuertes lo aprovechan; los débiles salen volando.',evd_shadow:'Un depredador caza el banco más grande. Cada mordisco roba una luz.',
+ evEnd:'Superada: {0} (+80 XP)',evEndShadow:'La Sombra se fue tras {0} mordiscos (+80 XP)',n_ev:'sorpresa: {0}',n_evend:'superada: {0}',
+ bookT:'LIBRO DE PALABRAS',bookCount:'{0} / 20',bookNote:'Cada palabra que alguna especie ha evolucionado, en todos tus mundos: 10 significados, dichos brillando en cian o magenta. Cada palabra nueva da 40 XP y un momento de director.',bookBy:'la dijo primero {0} · G{1}',bookLocked:'aún no se ha oído',sigPosS:'cian',sigNegS:'magenta',
+ beastT:'BESTIARIO',beastCount:'{0} especies descubiertas',beastNote:'Cada especie que llegó a 5 nadadores, en todos tus mundos. Pico es su mayor población; gen, cuánto duró. Las vivas van primero.',beastPk:'pico {0} · {1} gen',beastEmpty:'Las especies aparecen aquí al llegar a 5 nadadores.',
+ favT:'TU PEZ',favNone:'Adopta un nadador para seguir su vida, sus logros y a todos sus descendientes. Toca un pez y luego ★ Adoptar en su tarjeta, o adopta al líder ahora.',adopt:'★ Adoptar',adoptLeader:'★ Adoptar al líder',adopted:'Adoptaste a {0}. Su linaje es tuyo.',favG4:'Adoptar necesita un mundo Genesis 4',
+ favFollow:'◎ Seguir',favLet:'Soltar',favLetArm:'Toca otra vez para soltar',favGone:'Soltaste a tu pez',favLife:'Esta vida: {0} luces',favNextMs:'{0} / {1} → {2}',favAllMs:'todos los logros de vida',favDyn:'Generación {0} del linaje · adoptado en G{1}',favLine:'{0} vivos en el linaje',favBestS:'récord {0}',
+ favBest:'Mejor vida: {0} luces · más hijos: {1} · mayor linaje: {2}',favMs:'{0}: ¡{1}!',favNext:'{0} continúa el linaje · {1} hijos · {2} en el linaje',favNoMs:'Aún sin logros: la primera luz llega con 1 captura',
+ favEndT:'EL LINAJE TERMINÓ',favEnd:'El linaje de {0}',favEndP:'{1} generaciones, un linaje de hasta {2} nadadores. Adopta otro y empieza una nueva historia.',favEnded:'El linaje terminó en G{0}.',favAgain:'★ Adoptar otro',
+ fm1:'Primera luz',fm2:'Recolector',fm3:'Coleccionista de oro',fm4:'Primer descendiente',fm5:'Fundador de familia',
+ awayT:'MIENTRAS NO ESTABAS',awayH:'{0} generaciones después',awayRun:'Mientras no estabas… G{0} → G{1}',awayGens:'Pasaron {0} generaciones en {1} minutos',awaySp:'{0} especies nuevas: {1}',awayEx:'Se extinguieron {0} especies',awayWords:'Palabras nuevas: {0}',awayBt:'Hitos: {0}',awayFav:'{0}: {1} vivos en el linaje',awayFavEnd:'El linaje de {0} terminó',awayXp:'+{0} XP ganados',
+ dirWord:'una palabra nueva, dicha primero por {0}',dirSpecies:'nace una especie nueva',
+ xpBt:'hito',xpWord:'palabra nueva',xpSp:'especie nueva',xpEv:'superada',xpMs:'misión',xpDaily:'mundo del día',xpFav:'tu pez',
+ shareTitle:'Mi acuario Genesis',shareSub:'Generación {0} · {1} especies · {2} palabras',shareRank:'Guardián nivel {0} · {1}',shareFoot:'Evolucionado en vivo con Genesis · Epsilon Sounds'});
+// =============================================================== KEEPER: your rank, collections, surprise events, director, your fish, while you were away, daily world, share cards
+// This layer watches the world. It changes it only through surprise events (Genesis 4 worlds with Surprises on, never in missions):
+// extra or less food, a whirlpool in the water, and the Shadow, whose bites take lights. It never rewards fitness for badges.
+const KK='genesisKeeper',TITLES=[[1,'k1'],[3,'k2'],[5,'k3'],[8,'k4'],[11,'k5'],[15,'k6'],[20,'k7'],[26,'k8'],[33,'k9'],[40,'k10']];
+let KP=lsGet(KK,null);if(!KP||typeof KP!=='object'||Array.isArray(KP))KP={};
+KP.xp=Number.isFinite(+KP.xp)?+KP.xp:0;for(const k of['words','beasts','ev','stats'])if(!KP[k]||typeof KP[k]!=='object')KP[k]={};
+if(!KP.daily||typeof KP.daily!=='object')KP.daily={streak:0,best:0,last:'',hist:{}};KP.daily.hist??={};KP.dir??=1;
+const kSave=()=>lsSet(KK,KP),need=L=>Math.round(150*L**1.35);
+function lvOf(x){let L=1;while(x>=need(L)&&L<999){x-=need(L);L++}return{L,into:x,need:need(L)}}
+const titleOf=L=>{let k='k1';for(const[l,id]of TITLES)if(L>=l)k=id;return t(k)+(L>=45?' '+roman(Math.floor((L-40)/5)+1):'')};
+const today=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let catching=false,DIR=null,dirLast=-99,kfx=[],kKey='',bookKey='',beastKey='',favKey='',wordsAt=0,favArm=0,dailyArm=0;
+
+// the fish-milestones observer (docs/FISH.md), inlined so the page still opens straight from a file; kept identical to fish-milestones.mjs
+function msRecord(ledger,event){
+ const {id,g,t,kind,count}=event
+ if(typeof id!=='string'||!id.trim()||![g,t,count].every(Number.isSafeInteger)||g<1||t<0||t>600||count<0)throw Error('Invalid milestone evidence')
+ const rules=kind==='catch'?[[1,'First light'],[5,'Forager'],[15,'Gold collector']]:kind==='offspring'?[[1,'First descendant'],[5,'Family founder']]:null
+ if(!rules)throw Error('Unknown event')
+ const added=rules.filter(([threshold,title])=>count>=threshold&&!ledger.some(x=>x.id===id&&x.title===title)).map(([threshold,title])=>({id,g,t,kind,count,threshold,title}))
+ return {ledger:ledger.concat(added),added}
+}
+const FM={'First light':'fm1','Forager':'fm2','Gold collector':'fm3','First descendant':'fm4','Family founder':'fm5'};
+
+Object.assign(IC,{
+ book:'<path d="M10 14c8-4 15-4 22 2 7-6 14-6 22-2v36c-8-4-15-4-22 2-7-6-14-6-22-2z" fill=none stroke=currentColor stroke-width=4 stroke-linejoin=round /><path d="M32 16v36" stroke=currentColor stroke-width=3 />',
+ fish:'<path d="M8 32c10-14 30-16 42 0-12 16-32 14-42 0z" fill=currentColor /><path d="M48 32l10-9v18z" fill=currentColor /><circle cx=22 cy=29 r=3 fill="#0b1a27" />',
+ storm:'<path d="M18 30a12 12 0 0 1 23-6 9 9 0 1 1 3 18H20a8 8 0 0 1-2-12z" fill=currentColor /><path d="M30 44l-5 10h7l-4 8" stroke=currentColor stroke-width=3.5 fill=none stroke-linecap=round stroke-linejoin=round />',
+ clock:'<circle cx=32 cy=32 r=22 fill=none stroke=currentColor stroke-width=4.5 /><path d="M32 18v15l10 6" stroke=currentColor stroke-width=4.5 fill=none stroke-linecap=round />'});
+
+// ---- XP and levels
+function kFly(txt){if(catching||!document.createElement)return;let e=document.createElement('div'),tk=$('tank');if(!e||!tk||!tk.appendChild)return;e.className='xpfly';e.textContent=txt;tk.appendChild(e);setTimeout(()=>e.remove?.(),1900)}
+function xp(n,why){if(!(n>0))return;let a=lvOf(KP.xp);KP.xp+=n;let b=lvOf(KP.xp);kSave();kKey='';kFly('+'+n+' XP'+(why?' · '+why:''));
+ if(b.L>a.L){btQ.push({k:'card',buzz:'leg',html:cardHTML('star',t('lvUpK'),t('lvUp',b.L),esc(titleOf(b.L)),t('lvNext',need(b.L)),true),say:t('lvUpK')+'. '+t('lvUp',b.L)+'. '+titleOf(b.L),share:{title:t('lvUp',b.L),sub:titleOf(b.L)}})}}
+const cardHTML=(ic,k,h,p,sm,sh)=>`<div class=btin><small>${esc(k)}</small>${icon(ic)}<h2>${esc(h)}</h2>${p?`<div class=bp>${p}</div>`:''}${sm?`<small style="color:var(--quiet);letter-spacing:.08em">${esc(sm)}</small>`:''}${sh?`<div class=row style="justify-content:center;margin-top:14px"><button class=shareBtn data-share=1>${t('share')}</button></div>`:''}</div>`;
+function kBind(el,e){let L=[];try{L=Array.from(el.querySelectorAll('[data-share]'))}catch{}for(const b of L)b.onclick=ev=>{ev.stopPropagation?.();shareCard(e.share||(e.k==='bt'?{title:t('bt_'+e.id),sub:t(TIER[e.id]==='l'?'btLeg':'btK')}:e.k==='ms'?{title:t('ms_'+e.id),sub:'★'.repeat(e.st)}:{}))}}
+
+// ---- swimmer identity (Genesis 4): world-local IDs "generation.slot", parent link pid
+function ensureIds(){if(!s||s.v!==4)return;s.p.forEach((p,i)=>{if(!p.id)p.id='x'+s.g+'.'+i})}
+
+// ---- Word Book and Bestiary (kept across all your worlds)
+function kWords(){let news=[];for(const[key,r]of Object.entries(s.rs||{}))for(const b of[2,0]){let d=decode(r,b);if(!d||d.lift<1.4)continue;let id=(b===2?'c':'m')+d.j;if(KP.words[id])continue;
+  let sid=+key.slice(1),nm=key[0]==='s'?(spOf(sid)?.name||''):t('fam',sid+1);KP.words[id]={d:today(),g:s.g,by:nm,lift:r4(d.lift)};news.push({id,j:d.j,b,key,nm})}
+ if(news.length){kSave();bookKey='';for(const w of news)xp(40,t('xpWord'));let w=news[0],word=tr('words')[w.j],i=s.p.findIndex(p=>(s.v===4?'s'+p.sp:'f'+p.f)===w.key);
+  if(!catching){dirStart({i:i>=0?i:null,label:word,sub:t('dirWord',w.nm),word:1});say(word,{pitch:w.b===2?1.9:.55,urgent:true})}}}
+function kBeasts(){if(s.v!==4)return;let news=[],cnt=famCountsBy(s.p,p=>p.sp);for(const[id,n]of cnt){let z=spOf(id);if(!z)continue;let B=KP.beasts[z.name];
+  if(!B){if(n<5)continue;B=KP.beasts[z.name]={hue:Math.round(z.hue??spHue(z.id)),d:today(),g:s.g,pk:n,life:1};news.push([z,id])}
+  B.pk=Math.max(B.pk,n);B.life=Math.max(B.life,s.g-z.g0+1);let r=(s.rs||{})['s'+id],dc=decode(r,2),dm=decode(r,0);if(dc)B.wc=dc.j;if(dm)B.wm=dm.j}
+ if(news.length){beastKey='';for(const _ of news.slice(0,5))xp(15,t('xpSp'));let[z,id]=news[0],i=s.p.findIndex(p=>p.sp===id);if(s.g>2&&!catching)dirStart({i,label:z.name,sub:t('dirSpecies')})}
+ let names=Object.keys(KP.beasts);if(names.length>600){names.sort((a,b)=>KP.beasts[a].pk-KP.beasts[b].pk);for(const n of names.slice(0,names.length-600))delete KP.beasts[n]}kSave()}
+
+// ---- surprise events
+const EVK=['bloom','drought','whirl','shadow'],evR=k=>{let h=Math.imul((k|0)^0x9e3779b9,2654435761)>>>0;h^=h>>>15;h=Math.imul(h,2246822519)>>>0;h^=h>>>13;h=Math.imul(h,3266489917)>>>0;h^=h>>>16;return(h>>>0)/4294967296};
+function evEnsure(){if(s&&s.v===4&&!s.ms&&(!s.ev||typeof s.ev!=='object'))s.ev={on:1,seed:Math.floor(Math.random()*1e6),cur:null}}
+function evPlan(){let E=s.ev;if(!E||!E.on||s.ms||s.v!==4||E.cur||s.g<3)return;let sd=E.seed*7919+s.g*104729;if(evR(sd)>.36)return;
+ E.cur={k:EVK[Math.floor(evR(sd+1)*4)],t0:90+Math.floor(evR(sd+2)*200),dur:280,on:0,x:r4(80+evR(sd+3)*740),y:r4(60+evR(sd+4)*480)}}
+function evStart(c){c.on=1;let sd=s.ev.seed+s.g*31;
+ if(c.k==='bloom'){for(let i=0;i<60;i++){let a=evR(sd+i*2)*6.283,r=evR(sd+i*2+1)*90;s.l.push({x:r4((c.x+Math.cos(a)*r+900)%900),y:r4((c.y+Math.sin(a)*r+600)%600)})}}
+ else if(c.k==='drought'){let keep=Math.max(8,Math.ceil(s.n/3));if(s.l.length>keep)s.l.length=keep}
+ else if(c.k==='shadow'){c.vx=0;c.vy=0;c.bites=0;c.tg=-1}
+ note('ev',c.k);if(catching)return;if(!dirStart({ev:1,label:t('ev_'+c.k),sub:t('evd_'+c.k),force:1}))toast(t('evi_'+c.k)+' '+t('ev_'+c.k)+' · '+t('evd_'+c.k));
+ if(A.on){tone(hz(c.k==='shadow'?38:45),{dur:2.2,vol:.09,type:'sawtooth',to:hz(c.k==='shadow'?33:57)});tone(hz(c.k==='bloom'?84:64),{at:.3,dur:1.2,vol:.04,type:'triangle'})}
+ app({t:'buzz',k:'bt'});if(V.on)say(t('ev_'+c.k),{urgent:true})}
+function evEnd(c){if(!c)return;let E=s.ev;if(c.on){if(c.k==='bloom'&&s.l.length>s.n)s.l.length=s.n;if(c.k==='drought')while(s.l.length<s.n)s.l.push(light());
+  KP.ev[c.k]=(KP.ev[c.k]||0)+1;kSave();xp(80,t('xpEv'));note('evend',c.k);if(!catching)toast(c.k==='shadow'?t('evEndShadow',c.bites||0):t('evEnd',t('ev_'+c.k)))}
+ if(E)E.cur=null;kKey=''}
+function shadowStep(c){let P=s.p,n=P.length;
+ if(c.tg<0||s.t%60===0){let best=-1,bi=0;for(let i=0;i<n;i+=4){let p=P[i],m=0;for(let j=0;j<n;j+=3){let q=P[j];if(Math.abs(wrap(q.x-p.x,900))<60&&Math.abs(wrap(q.y-p.y,600))<60)m++}if(m>best){best=m;bi=i}}c.tg=bi}
+ let p=P[c.tg]||P[0],dx=wrap(p.x-c.x,900),dy=wrap(p.y-c.y,600),d=Math.hypot(dx,dy)||1;c.vx=c.vx*.94+dx/d*.12;c.vy=c.vy*.94+dy/d*.12;let sp=Math.hypot(c.vx,c.vy);if(sp>1.9){c.vx*=1.9/sp;c.vy*=1.9/sp}
+ c.x=(c.x+c.vx+900)%900;c.y=(c.y+c.vy+600)%600;let now=tickNo(s);
+ for(const q of P){let x=wrap(q.x-c.x,900),y=wrap(q.y-c.y,600);if(x*x+y*y<676&&q.k>0&&now-(q.bk??-99)>40){q.k--;q.bk=now;c.bites++;if(!catching&&kfx.length<40)kfx.push({x:q.x,y:q.y,t:time})}}}
+onTick=()=>{let E=s.ev,c=E&&E.cur;if(!c||s.v!==4)return;if(!c.on&&s.t>=c.t0)evStart(c);if(!c.on)return;
+ if(c.k==='whirl'){let i=Math.floor(c.x/FS),j=Math.floor(c.y/FS);for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){let r2=a*a+b*b;if(!r2||r2>25)continue;let k=fi(i+a,j+b),w=.028/Math.sqrt(r2);FU[k]+=-b*w;FV[k]+=a*w}}
+ else if(c.k==='shadow')shadowStep(c);
+ if(s.t-c.t0>=c.dur||s.t>=T-1)evEnd(c)};
+
+// ---- the director: the camera swoops to the moment, slows time, letterbox and a caption
+const setSpeed=v=>{let b=qa('#speedSeg button').find(x=>x.dataset.v===String(v));if(b&&b.onclick)b.onclick();else $('speed').value=v};
+function dirStart(o){if(!KP.dir||catching||view>=0||!run)return false;if(time-dirLast<22&&!o.force)return false;dirLast=time;
+ if(!DIR)DIR={z:cam.z,x:cam.x,y:cam.y,f:cam.follow,sp:$('speed').value};DIR.until=time+(o.dur||5.5);DIR.o=o;cam.follow=false;if(+DIR.sp>1)setSpeed('1');
+ let b=$('dirBar');b.innerHTML=`<b>${esc(o.label||'')}</b>${o.sub?`<small>${esc(o.sub)}</small>`:''}`;$('tank').classList?.add('cine');
+ if(A.on&&!o.ev){tone(hz(57),{dur:1.6,vol:.05,type:'triangle',to:hz(69)});tone(hz(76),{at:.25,dur:1.4,vol:.035,type:'sine'})}return true}
+function dirStop(){if(!DIR)return;cam.z=DIR.z;cam.x=DIR.x;cam.y=DIR.y;cam.follow=DIR.f;if($('speed').value==='1'&&DIR.sp!=='1')setSpeed(DIR.sp);DIR=null;$('tank').classList?.remove('cine');camClamp()}
+function dirFrame(){if(!DIR)return;if(time>DIR.until||view>=0){dirStop();return}let o=DIR.o,X=o.x,Y=o.y;
+ if(o.i!=null&&s.p[o.i]){X=s.p[o.i].x;Y=s.p[o.i].y}else if(o.ev&&s.ev&&s.ev.cur){X=s.ev.cur.x;Y=s.ev.cur.y}if(X==null)return;
+ cam.z+=(2.6-cam.z)*.05;cam.x+=wrap(X-cam.x,900)*.08;cam.y+=wrap(Y-cam.y,600)*.08;camClamp()}
+
+// ---- your fish: adopt one swimmer, follow its life, milestones and its line of descendants
+const PET=['Luna','Nova','Coral','Pip','Kai','Mira','Orion','Sol','Zuri','Iris','Atlas','Lumen','Rio','Bea','Tico','Sirena','Perla','Brisa'];
+function adopt(q){if(s.v!==4){toast(t('favG4'));return}if(view>=0){toast(t('nameLive'));return}ensureIds();
+ if(!q.n){q.n=PET[Math.floor(Math.random()*PET.length)];q.nv=1;note('named',q.n,q.f+1)}
+ s.fav={id:q.id,name:q.n,g0:s.g,gens:1,line:[q.id],k:q.k,best:q.k,kids:0,lineMax:1,led:[],track:1};pick=s.p.indexOf(q);cam.follow=true;if(cam.z<2)cam.z=2.2;
+ favKey='';dirty=true;toast(t('adopted',dispName(q)));xp(20,t('xpFav'));if(A.on)chime()}
+const favNow=()=>s.fav&&!s.fav.end?s.p.findIndex(p=>p.id===s.fav.id):-1;
+function kCatch(p){let F=s.fav;if(!F||F.end||p.id!==F.id)return;F.k=p.k;F.best=Math.max(F.best||0,p.k);
+ let r=msRecord(F.led,{id:p.id,g:Math.max(1,Math.round(s.g)),t:s.t+1,kind:'catch',count:p.k});F.led=r.ledger.slice(-80);
+ for(const a of r.added){if(!catching)toast(t('favMs',dispName(p)||F.name,t(FM[a.title])));xp(30,t('xpFav'))}favKey=''}
+function favGen(snap){let F=s.fav;if(!F||F.end||s.v!==4)return;let line=new Set(F.line),kids=s.p.filter(p=>p.pid===F.id),next=s.p.filter(p=>line.has(p.pid));
+ let r=msRecord(F.led,{id:F.id,g:Math.max(1,Math.round(snap.g)),t:600,kind:'offspring',count:kids.length});F.led=r.ledger.slice(-80);
+ for(const a of r.added){xp(30,t('xpFav'));if(a.title==='Family founder'&&!catching){let i=s.p.indexOf(kids[0]);setTimeout(()=>dirStart({i,label:t('fm5'),sub:F.name,force:1}),400)}}
+ F.kids=Math.max(F.kids||0,kids.length);F.lineMax=Math.max(F.lineMax||1,next.length);
+ if(next.length){let heir=kids[0]||next[0];F.id=heir.id;F.k=0;F.gens++;F.line=next.map(p=>p.id);if(F.track){pick=s.p.indexOf(heir)}
+  if(!catching)toast(t('favNext',dispName(heir)||F.name,kids.length,next.length));xp(10,t('xpFav'))}
+ else{F.end=snap.g;F.track=0;btQ.push({k:'card',html:cardHTML('fish',t('favEndT'),t('favEnd',F.name),esc(t('favEndP',F.name,F.gens,F.lineMax)),'',true),say:t('favEnd',F.name),share:{title:t('favEnd',F.name),sub:t('favEndP',F.name,F.gens,F.lineMax)}})}
+ favKey=''}
+
+// ---- daily world: the same starting tank for everyone today, one goal, a streak
+const DG=[{id:'haul',goal:z=>mh(z)/9},{id:'word',goal:z=>meaningOf(z)/.3},{id:'species',goal:z=>new Set(z.p.map(p=>p.sp)).size/12},{id:'islands',w:'Two islands',goal:z=>mh(z)/6},{id:'oasis',w:'Moving oasis',goal:z=>mh(z)/6},{id:'lean',n:30,goal:z=>mh(z)/3.5}];
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let x=Math.imul(a^a>>>15,1|a);x=x+Math.imul(x^x>>>7,61|x)^x;return((x^x>>>14)>>>0)/4294967296};
+function dailyDef(d=today()){let h=2166136261;for(const c of d)h=Math.imul(h^c.charCodeAt(0),16777619)>>>0;let D0=DG[h%DG.length];
+ return{id:'daily',date:d,seed:h,gid:D0.id,goal:D0.goal,w:D0.w||WORLDS[(h>>>4)%3],n:D0.n||60+(h>>>8)%50,m:8+(h>>>12)%10,lim:25}}
+function dailyM(d){let M=dailyDef(d),i=MS.findIndex(x=>x.id==='daily');if(i<0)MS.push(M);else MS[i]=M;for(const L of['en','es'])D[L].msd_daily=String((D[L]['dg_'+M.gid]??D.en['dg_'+M.gid])).replace('{0}',M.n);return M}
+function startDaily(){let M=dailyM(today());if(!s.ms){home=JSON.stringify({v:2,s,H:H.slice(-12)});lsSet('epsilonGenesisHome',home)}
+ RNG=mulberry(M.seed);try{fresh4(160);s.w=M.w;s.n=M.n;s.m=M.m;scatter()}finally{RNG=Math.random}
+ s.ms={id:'daily',g0:1,date:M.date};note('ms','daily');sync();pause(false);trails=[];ans=null;cam.z=1;cam.follow=false;camClamp();checkpoint();msKey='';kKey='';toast(t('msGo',t('ms_daily')))}
+function dailyCheck(){let ms=s.ms;if(!ms||ms.id!=='daily'||!ms.done||ms.kx)return;ms.kx=1;let Dd=KP.daily,d=ms.date||today();
+ if(!Dd.hist[d]){let y=new Date(d+'T12:00:00');y.setDate(y.getDate()-1);Dd.streak=Dd.last===today(y)?(Dd.streak||0)+1:1;Dd.best=Math.max(Dd.best||0,Dd.streak);Dd.last=d;Dd.hist[d]=ms.done;
+  let ks=Object.keys(Dd.hist).sort();for(const k of ks.slice(0,Math.max(0,ks.length-120)))delete Dd.hist[k];kSave();xp(200+20*Math.min(10,Dd.streak),t('xpDaily'))}kKey=''}
+
+// ---- while you were away: on return, the world catches up (up to 12 generations) and you get a recap
+function kSeen(){if(!s)return;KP.seen={ts:Date.now(),g:s.g};kSave()}
+function catchUp(ms){if(catching||!s||view>=0||(s.ms&&!s.ms.done&&!s.ms.fail))return;let gens=clamp(Math.floor(ms/60000*1.5),1,12),g0=s.g,target=g0+gens,wasRun=run;
+ let b={sp:new Set(s.p.map(p=>p.sp)),spN:(s.sp||[]).length,words:new Set(Object.keys(KP.words)),bt:new Set(Object.keys(s.bt)),xp:KP.xp,fav:s.fav&&!s.fav.end?s.fav.name:null};
+ catching=true;run=false;dirStop();let el=$('away');el.hidden=false;let mins=Math.round(ms/60000);
+ const step=()=>{let end=(G.performance?performance.now():Date.now())+40;try{while(s.g<target&&(G.performance?performance.now():Date.now())<end)tick()}catch(e){catching=false;el.hidden=true;run=wasRun;throw e}
+  el.innerHTML=`<div>${icon('clock')}<b>${esc(t('awayRun',g0,s.g))}</b><div class=meter><div style="width:${Math.round((s.g-g0)/gens*100)}%"></div></div></div>`;
+  if(s.g<target){setTimeout(step,0);return}
+  catching=false;run=wasRun;el.hidden=true;trails=[];dirty=true;
+  let li=[t('awayGens',s.g-g0,mins)],ns=s.v===4?(s.sp||[]).filter(z=>z.g0>g0&&z.pk>=3):[],ex=s.v===4?[...b.sp].filter(id=>!s.p.some(p=>p.sp===id)):[];
+  if(ns.length)li.push(t('awaySp',ns.length,ns.slice(0,4).map(z=>z.name).join(', ')));if(ex.length)li.push(t('awayEx',ex.length));
+  let nw=Object.keys(KP.words).filter(k=>!b.words.has(k)).map(k=>tr('words')[+k.slice(1)]);if(nw.length)li.push(t('awayWords',nw.join(', ')));
+  let nb=Object.keys(s.bt).filter(k=>!b.bt.has(k)).map(k=>t('bt_'+k));if(nb.length)li.push(t('awayBt',nb.join(', ')));
+  if(b.fav){let F=s.fav;li.push(F&&!F.end?t('awayFav',F.name,F.line.length):t('awayFavEnd',b.fav))}
+  if(KP.xp>b.xp)li.push(t('awayXp',KP.xp-b.xp));
+  btQ.unshift({k:'card',long:1,html:cardHTML('clock',t('awayT'),t('awayH',s.g-g0),'<ul class=recap>'+li.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>','',true),say:t('awayT')+'. '+li.slice(0,3).join('. '),share:{title:t('awayH',s.g-g0),sub:li.slice(1,3).join(' · ')}});
+  checkpoint();kSeen()};
+ setTimeout(step,0)}
+function kBoot(){evEnsure();ensureIds();if(s.v===4&&s.ms&&s.ms.id==='daily')dailyM(s.ms.date);else dailyM();let sn=KP.seen;kSeen();if(sn&&Number.isFinite(sn.ts)){let ms=Date.now()-sn.ts;if(ms>180000)setTimeout(()=>catchUp(ms),1200)}}
+document.addEventListener?.('visibilitychange',()=>{if(!s)return;if(document.hidden){kSeen();return}let sn=KP.seen;if(sn&&Date.now()-sn.ts>180000)catchUp(Date.now()-sn.ts);kSeen()});
+addEventListener('pagehide',kSeen);setInterval(()=>{if(!catching&&!document.hidden)kSeen()},30000);
+
+// ---- share cards: a 1080 × 1350 picture of your tank and the moment, ready for Messages or Instagram
+function wrapText(x,txt,X,Y,maxW,lh,maxL=3){let words=String(txt).split(/\s+/),line='',n=0;for(const w of words){let tt=line?line+' '+w:w;if(x.measureText(tt).width>maxW&&line){x.fillText(line,X,Y);Y+=lh;line=w;if(++n>=maxL-1){line=words.slice(words.indexOf(w)).join(' ');break}}else line=tt}x.fillText(line,X,Y);return Y+lh}
+async function shareCard(o={}){try{let W=1080,Hh=1350,c=mk(W,Hh),x=c.getContext('2d'),lv=lvOf(KP.xp);
+ let g=x.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#0b1d2e');g.addColorStop(1,'#03080f');x.fillStyle=g;x.fillRect(0,0,W,Hh);
+ let rg=x.createRadialGradient(W*.8,120,0,W*.8,120,700);rg.addColorStop(0,'rgba(185,164,255,.28)');rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(0,0,W,Hh);
+ x.fillStyle='#ffce71';x.font='700 30px system-ui,-apple-system,sans-serif';x.fillText('GENESIS',70,110);x.fillStyle='#9fb3c2';x.font='600 24px system-ui,-apple-system,sans-serif';x.fillText('EPSILON SOUNDS',W-70-x.measureText('EPSILON SOUNDS').width,110);
+ let sea=$('sea'),sx=70,sy=160,sw=W-140,sh=sw*2/3;x.save();x.beginPath();x.roundRect?x.roundRect(sx,sy,sw,sh,36):x.rect(sx,sy,sw,sh);x.clip();try{x.drawImage(sea,sx,sy,sw,sh)}catch{}x.restore();
+ x.strokeStyle='rgba(120,180,210,.35)';x.lineWidth=2;x.beginPath();x.roundRect?x.roundRect(sx,sy,sw,sh,36):x.rect(sx,sy,sw,sh);x.stroke();
+ let y=sy+sh+90,tg=x.createLinearGradient(70,0,W-70,0);tg.addColorStop(0,'#ffffff');tg.addColorStop(1,'#ffe2a0');x.fillStyle=tg;x.font='600 68px Georgia,serif';y=wrapText(x,o.title||t('shareTitle'),70,y,W-140,78,2);
+ x.fillStyle='#d6e6ee';x.font='500 34px system-ui,-apple-system,sans-serif';if(o.sub)y=wrapText(x,o.sub,70,y+4,W-140,44,3);
+ let sp=s.v===4?new Set(s.p.map(p=>p.sp)).size:fams(s),nw=Object.keys(KP.words).length;x.fillStyle='#7ff6ff';x.font='600 30px ui-monospace,Menlo,monospace';x.fillText(t('shareSub',s.g,sp,nw),70,Math.max(y+20,Hh-170));
+ x.fillStyle='#ffce71';x.fillText(t('shareRank',lv.L,titleOf(lv.L)),70,Hh-120);x.fillStyle='#62798b';x.font='500 24px system-ui,-apple-system,sans-serif';x.fillText(t('shareFoot'),70,Hh-70);
+ let name='Genesis-G'+s.g+'-'+Date.now().toString(36)+'.png';
+ if(APP){app({t:'image',name,data:c.toDataURL('image/png')});return}
+ let blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('png');let f=G.File?new File([blob],name,{type:'image/png'}):null;
+ if(f&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Genesis'});return}catch(e){if(e&&e.name==='AbortError')return}}
+ if(DL){try{await DL.save({filename:name,data:blob});toast(t('downloaded'));return}catch(e){if(e&&e.code==='declined')return}}
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(t('shared'))}catch{toast(t('storeFail'))}}
+
+// ---- drawing: the Shadow, the whirlpool, the bloom, bites, and a star over your fish (world space)
+function kDraw(ctx,live){let c=live&&s.ev&&s.ev.cur&&s.ev.cur.on?s.ev.cur:null;
+ if(c&&c.k==='whirl'){ctx.save();ctx.translate(c.x,c.y);for(let i=0;i<5;i++){ctx.strokeStyle=`rgba(150,220,255,${.22-i*.035})`;ctx.lineWidth=3-i*.4;ctx.beginPath();for(let a=0;a<12;a+=.25){let r=6+a*7+i*5,an=a+time*(2.2-i*.25)+i;a?ctx.lineTo(Math.cos(an)*r,Math.sin(an)*r):ctx.moveTo(Math.cos(an)*r,Math.sin(an)*r)}ctx.stroke()}ctx.restore()}
+ if(c&&c.k==='bloom'){let u=clamp((s.t-c.t0)/c.dur,0,1),gg=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,140);gg.addColorStop(0,`rgba(255,170,220,${.22*(1-u)})`);gg.addColorStop(1,'rgba(255,170,220,0)');ctx.fillStyle=gg;ctx.beginPath();ctx.arc(c.x,c.y,140,0,7);ctx.fill()}
+ if(c&&c.k==='drought'){ctx.fillStyle='rgba(255,170,80,.07)';ctx.fillRect(0,0,900,600)}
+ if(c&&c.k==='shadow'){let an=Math.atan2(c.vy||0,c.vx||1),fl=Math.sin(time*4)*.25;ctx.save();ctx.translate(c.x,c.y);
+  let sg=ctx.createRadialGradient(0,0,0,0,0,70);sg.addColorStop(0,'rgba(0,0,0,.55)');sg.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=sg;ctx.beginPath();ctx.arc(0,0,70,0,7);ctx.fill();ctx.rotate(an);
+  ctx.fillStyle='rgba(8,4,14,.92)';ctx.beginPath();ctx.moveTo(26,0);ctx.quadraticCurveTo(4,-30-fl*20,-18,-34-fl*16);ctx.quadraticCurveTo(-8,-8,-22,0);ctx.quadraticCurveTo(-8,8,-18,34+fl*16);ctx.quadraticCurveTo(4,30+fl*20,26,0);ctx.fill();
+  ctx.strokeStyle='rgba(8,4,14,.9)';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-20,0);ctx.quadraticCurveTo(-40,Math.sin(time*3)*8,-58,0);ctx.stroke();
+  ctx.fillStyle='rgba(255,60,80,.95)';ctx.shadowColor='#ff3c50';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(14,-6,2.4,0,7);ctx.arc(14,6,2.4,0,7);ctx.fill();ctx.restore()}
+ kfx=kfx.filter(e=>time-e.t<.8);for(const e of kfx){let u=(time-e.t)/.8;ctx.strokeStyle=`rgba(255,80,100,${.8*(1-u)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,4+14*u,0,7);ctx.stroke()}
+ let fi2=live?favNow():-1;if(fi2>=0){let p=s.p[fi2],r=13+Math.sin(time*3)*2;ctx.strokeStyle='rgba(255,206,113,.9)';ctx.lineWidth=1.6/Math.sqrt(cam.z);ctx.setLineDash?.([4,4]);ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.stroke();ctx.setLineDash?.([]);
+  ctx.fillStyle='#ffce71';ctx.font=`700 ${Math.max(7,12/Math.sqrt(cam.z))}px system-ui`;ctx.textAlign='center';ctx.fillText('★',p.x,p.y-r-3);ctx.textAlign='left'}}
+
+// ---- panels
+function kUI(z){
+ if(z===s&&!catching&&time-wordsAt>1.5){wordsAt=time;kWords()}
+ let lv=lvOf(KP.xp);$('stats').insertAdjacentHTML?.('beforeend',`<div class="chip lv"><span>${t('lvShort')}</span><b>${lv.L}</b></div>`);
+ let E=s.ev,ek=LANG+lv.L+Math.floor(lv.into)+JSON.stringify(KP.ev)+KP.dir+(E?E.on:'-')+JSON.stringify(KP.daily)+JSON.stringify(s.ms||0)+dailyArm+today();
+ if(ek!==kKey){kKey=ek;$('kBadge').innerHTML=`<span>${lv.L}</span>`;$('kBadge').style?.setProperty?.('--p',Math.round(lv.into/lv.need*100)+'%');$('kTitle').textContent=titleOf(lv.L);
+  let kb=$('kBar');if(kb.style)kb.style.width=Math.round(lv.into/lv.need*100)+'%';$('kNext').textContent=t('xpNext',Math.floor(lv.into),lv.need,lv.L+1);$('kLv').textContent=t('xpTotal',KP.xp);
+  let Dd=KP.daily,M=dailyDef(),done=Dd.hist[M.date],inD=s.ms&&s.ms.id==='daily';dailyM(inD?s.ms.date:M.date);
+  $('kDaily').innerHTML=`<b>📅 ${t('dailyT')} · ${esc(M.date)}</b><small>${esc(String((D[LANG]['dg_'+M.gid]??D.en['dg_'+M.gid])).replace('{0}',M.n))} · ${t('w_'+M.w)} · ${t('msLim',25)}</small>`
+   +`<div class=mrow><span>${Dd.streak&&Dd.last?t('dailyStreak',Dd.streak,Dd.best||Dd.streak):t('dailyNo')}</span><b>${done?'★'.repeat(done):''}</b></div>`
+   +(done?`<small>${t('dailyDone')}</small>`:inD?`<small>${t('dailyIn')}</small>`:`<div class=row><button id=dailyBtn class="${dailyArm?'warn':''}">${dailyArm?t('startArm'):t('dailyGo')}</button></div>`);
+  let db=$('dailyBtn');if(db&&db.onclick!==undefined)db.onclick=()=>{if(!dailyArm&&!s.ms){dailyArm=1;kKey='';toast(t('msWarn'));setTimeout(()=>{dailyArm=0;kKey=''},3500);return}dailyArm=0;startDaily()};
+  $('kEv').innerHTML=EVK.map(k=>`<span class="${KP.ev[k]?'on':''}">${t('evi_'+k)} ${t('ev_'+k)} · ${KP.ev[k]||0}</span>`).join('');
+  $('kDir').textContent=t(KP.dir?'dirOn':'dirOff');$('kEvBtn').textContent=t(s.v===4&&E&&E.on?'evOn':'evOff');$('kEvBtn').classList?.toggle('on',!!(E&&E.on));$('kDir').classList?.toggle('on',!!KP.dir)}
+ let wk=LANG+Object.keys(KP.words).length;if(wk!==bookKey){bookKey=wk;let WD=tr('words'),n=0,cells=[];
+  for(const b of['c','m'])for(let j=0;j<10;j++){let w=KP.words[b+j];if(w)n++;cells.push(w?`<div class="wd ${b}"><b>${esc(WD[j])}</b><small>${esc(t('bookBy',w.by,w.g))}</small></div>`:`<div class="wd lock ${b}"><b>? ? ?</b><small>${t(b==='c'?'sigPosS':'sigNegS')} · ${t('bookLocked')}</small></div>`)}
+  $('book').innerHTML=cells.join('');$('bookCount').textContent=t('bookCount',n)}
+ let names=Object.keys(KP.beasts),bk2=LANG+names.length+(s.g%5===0?s.g:'');if(bk2!==beastKey){beastKey=bk2;let alive=new Set(s.v===4?s.p.map(p=>spOf(p.sp)?.name):[]),WD=tr('words');
+  let list=names.map(n=>[n,KP.beasts[n]]).sort((a,b)=>(alive.has(b[0])-alive.has(a[0]))||b[1].pk-a[1].pk).slice(0,24);
+  $('beasts').innerHTML=list.length?list.map(([n,B])=>`<div class="bst${alive.has(n)?' alive':''}"><i style="background:hsl(${B.hue},78%,62%);box-shadow:0 0 10px hsl(${B.hue},78%,55%)"></i><div><b>${esc(n)}</b><small>${t('beastPk',B.pk,B.life)}${B.wc!=null?' · <span style="color:#7ff6ff">'+esc(WD[B.wc])+'</span>':''}</small></div></div>`).join(''):`<p class=note>${t('beastEmpty')}</p>`;
+  $('beastCount').textContent=t('beastCount',names.length)}
+ let F=s.fav,fi2=favNow(),fk=LANG+JSON.stringify(F||0)+fi2+(fi2>=0?s.p[fi2].k:'')+favArm+s.v;if(fk!==favKey){favKey=fk;let h='';
+  if(!F)h=`<p class=note style="margin-top:0">${t('favNone')}</p><div class=row><button id=favAdopt>${t('adoptLeader')}</button></div>`;
+  else if(F.end)h=`<div class=fhead>${icon('fish')}<div><h2>${esc(F.name)}</h2><small>${t('favEnded',F.end)}</small></div></div><p>${esc(t('favBest',F.best||0,F.kids||0,F.lineMax||1))}</p><div class=row><button id=favAdopt>${t('favAgain')}</button><button id=favShare>${t('share')}</button></div>`;
+  else{let p=s.p[fi2]||{k:F.k},got=new Set(F.led.filter(x=>x.id===F.id).map(x=>x.title)),all=[...new Set(F.led.map(x=>x.title))],nx=[[1,'fm1'],[5,'fm2'],[15,'fm3']].find(([n])=>p.k<n);
+   h=`<div class=fhead><div class=sw style="background:${colP(p.g?p:{f:0},70)};width:40px;height:40px;border-radius:12px"></div><div><h2>${esc(dispName(p)||F.name)}</h2><small>${t('favDyn',F.gens,F.g0)}</small></div></div>`
+    +`<div class=mrow><span>${t('favLife',p.k)}</span><b>${nx?t('favNextMs',p.k,nx[0],t(nx[1])):t('favAllMs')}</b></div><div class=meter><div style="width:${nx?Math.round(p.k/nx[0]*100):100}%"></div></div>`
+    +`<div class=mrow><span>${t('favLine',F.line.length)}</span><b>${t('favBestS',F.lineMax||1)}</b></div>`
+    +`<div class=chips>${all.map(x=>`<span class="${got.has(x)?'now':''}">★ ${t(FM[x])}</span>`).join('')||`<span style="opacity:.6">${t('favNoMs')}</span>`}</div>`
+    +`<div class=row><button id=favFollow>${t('favFollow')}</button><button id=favShare>${t('share')}</button><button id=favLet class="${favArm?'warn':''}">${t(favArm?'favLetArm':'favLet')}</button></div>`}
+  $('fav').innerHTML=h;
+  let b1=$('favAdopt');if(b1&&b1.onclick!==undefined)b1.onclick=()=>adopt(pick>=0&&s.p[pick]?s.p[pick]:focusSwimmer());
+  let b2=$('favFollow');if(b2&&b2.onclick!==undefined)b2.onclick=()=>{let i=favNow();if(i<0)return;pick=i;s.fav.track=1;cam.follow=true;if(cam.z<2)cam.z=2.2;toast(t('following',s.fav.name))};
+  let b3=$('favShare');if(b3&&b3.onclick!==undefined)b3.onclick=()=>shareCard({title:s.fav.end?t('favEnd',s.fav.name):(dispName(s.p[favNow()]||{})||s.fav.name),sub:t('favDyn',s.fav.gens,s.fav.g0)+' · '+t('favLine',s.fav.end?0:s.fav.line.length)});
+  let b4=$('favLet');if(b4&&b4.onclick!==undefined)b4.onclick=()=>{if(!favArm){favArm=1;favKey='';setTimeout(()=>{favArm=0;favKey=''},3500);return}favArm=0;s.fav=null;favKey='';toast(t('favGone'))}}}
+
+// ---- hooks into the page
+{const u0=unlock;unlock=(id,g)=>{let had=s.bt[id]!=null,isNew=!found.has(id);u0(id,g);if(!had)xp((TIER[id]==='l'?400:TIER[id]==='r'?150:60)+(isNew?100:0),t('xpBt'));if(!had&&TIER[id]==='l')app({t:'buzz',k:'leg'})}}
+{const g0=onGen;onGen=snap=>{g0(snap);ensureIds();KP.stats.gens=(KP.stats.gens||0)+1;xp(5);
+ if(s.ev&&s.ev.cur){if(s.ev.cur.on)evEnd(s.ev.cur);else s.ev.cur=null}evEnsure();evPlan();
+ favGen(snap);kBeasts();dailyCheck();let ms=s.ms;if(ms&&ms.done&&!ms.xs){ms.xs=1;if(ms.id!=='daily')xp(50*ms.done,t('xpMs'))}kKey=''}}
+{const c0=onCollect;onCollect=(p,l)=>{if(!catching)c0(p,l);kCatch(p)}}
+function kFeed(){if(KP.feedG!==s.g){KP.feedG=s.g;KP.feedN=0}if(KP.feedN++<6)xp(2)}
+$('adoptBtn').onclick=()=>adopt(focusSwimmer());
+$('kShare').onclick=()=>shareCard({title:t('shareTitle'),sub:t('shareRank',lvOf(KP.xp).L,titleOf(lvOf(KP.xp).L))});
+$('kDir').onclick=()=>{KP.dir=KP.dir?0:1;kSave();kKey='';if(!KP.dir)dirStop();toast(t(KP.dir?'dirOn':'dirOff'))};
+$('kEvBtn').onclick=()=>{if(s.v!==4){toast(t('evOnlyG4'));return}if(s.ms){toast(t('evNoMs'));return}evEnsure();s.ev.on=s.ev.on?0:1;if(!s.ev.on&&s.ev.cur)evEnd(s.ev.cur);kKey='';toast(t(s.ev.on?'evOn':'evOff'))};
+$('sea').addEventListener?.('pointerdown',dirStop);
+
 // =============================================================== STARTUP + LOOP (watchdog keeps a visible error panel; saves are never erased)
 // Load order: this page's save, else an original-format save (upgraded in memory; the original stays untouched under its old key), else a new world.
 let upgradedAtBoot=false;
 try{restore(localStorage.getItem(K))}catch{try{upgradedAtBoot=restore(localStorage.getItem(K1))}catch{fresh4(popN())}}
 applyLang();pause(false);try{makeCaustics()}catch{}
 if(upgradedAtBoot)setTimeout(()=>toast(t('upgraded')),900);
+kBoot();
 setInterval(checkpoint,30000);addEventListener('pagehide',checkpoint);
 let last=G.performance?performance.now():0,credit=0,tps=0,tcount=0,tmark=last;
 function frame(ts){let dt=clamp(ts-last,0,100);credit+=dt*.03*+$('speed').value;time+=dt/1000;last=ts;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--;tcount++}if(ts-tmark>1000){tps=tcount*1000/(ts-tmark);tcount=0;tmark=ts}credit=run?Math.min(credit,100):0;draw();frames++;requestAnimationFrame(frame)}

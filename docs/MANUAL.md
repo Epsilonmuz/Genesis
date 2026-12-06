@@ -15,6 +15,98 @@ On an iPhone, open the web page in Safari, tap **Share**, then **Add to Home Scr
 
 ---
 
+## ★ Keeper: your rank, collections, surprises and your fish
+
+Everything you do in Genesis now counts. You grow as a keeper while your fish evolve.
+
+![The Keeper card: your level, today's daily world and the surprises you've weathered](manual/k-keeper.png)
+
+### Keeper rank
+
+Every moment earns **XP**, and the gold ring fills toward your next level. Your level also shows in the tank, beside Generation.
+
+| You earn | XP |
+| --- | --- |
+| Each generation | 5 |
+| Feeding (a few times a generation) | 2 |
+| Adopting a fish | 20 |
+| A milestone for your fish | 30 |
+| Your fish's line continues | 10 |
+| A new species in the Bestiary | 15 |
+| A new word in the Word Book | 40 |
+| Weathering a surprise | 80 |
+| A breakthrough (common · rare · legendary) | 60 · 150 · 400, plus 100 the first time ever |
+| A mission star | 50 each |
+| The daily world | 200, plus 20 per day of streak |
+
+The titles climb from **Novice Keeper** to Tide Watcher, Reef Tender, Current Reader, Shoal Shepherd, Lineage Keeper, Language Scholar, Ocean Architect, Evolution Sage and finally **Creator** at level 40. Every level up gets its own announcement, with a Share button.
+
+### Word Book: collect all 20 words
+
+![The Word Book: words your species have evolved, and the ones still to find](manual/k-wordbook.png)
+
+There are 10 meanings (food close, food ahead, food on my left, food on my right, crowded, keeper, hungry, rush, strong current, nothing here), and each can be said glowing **cyan** or **magenta**: 20 words to collect. The book keeps every word any species has ever evolved, in any of your worlds, and who said it first. A new word earns 40 XP, and the director flies the camera to the fish that said it while the voice speaks it.
+
+### Bestiary: every species you've discovered
+
+![The Bestiary: species cards with their peak population, how long they lasted and their word](manual/k-bestiary.png)
+
+Any species that reaches 5 swimmers gets a card: its colour, its biggest population, how many generations it lasted, and its word if it had one. Living species come first, extinct ones fade.
+
+### Surprises: a world that keeps changing
+
+Every few generations (about one in three) something happens in the tank. Each surprise you weather earns 80 XP and counts on the Keeper card.
+
+| Surprise | What happens |
+| --- | --- |
+| 🌸 **Plankton bloom** | A cloud of 60 lights bursts into one spot. A race. |
+| 🏜 **Drought** | Two thirds of the food disappears for a while. Efficient swimmers survive. |
+| 🌀 **Whirlpool** | A giant vortex spins up in the water. Strong swimmers ride it, weak ones get flung. |
+| 🦈 **The Shadow** | A predator hunts the biggest school. Every bite steals a light, so scattering and dashing pay off. |
+
+![The Shadow hunting the biggest school](manual/k-shadow.png)
+
+![A whirlpool spinning up in the water](manual/k-whirlpool.png)
+
+Surprises change evolution for real: species that cope do better. Turn them off with **✨ Surprises** on the Keeper card. They never happen during missions or the daily world.
+
+### The director
+
+When something big happens (a new word, a new species, a surprise, your fish founding a family), the camera **swoops in**: time slows to 1×, letterbox bars slide in and a caption tells you what you're watching. Then everything goes back to how it was. Touch the tank to skip. Turn it off with **🎬 Director**.
+
+![The director showing a new species being born, with a star over your adopted fish](manual/k-yourfish-tank.png)
+
+### Your fish
+
+Tap any fish, then **★ Adopt** in its card, or tap **★ Adopt the leader**. If it has no name it gets one (Luna, Nova, Coral…), and a gold ★ ring follows it in the tank.
+
+![Your Fish: this life, the next milestone, the line and its badges](manual/k-yourfish.png)
+
+- **Life milestones:** First light (1 catch), Forager (5), Gold collector (15). The bar shows how close the next one is.
+- **Family milestones:** First descendant (1 child), Family founder (5 children).
+- **The line:** every fish lives one generation. When it ends, Genesis finds its children and keeps following the line (Luna II, Luna III…). **◎ Follow** keeps the camera on whoever carries the line.
+- **When a line ends**, you get its story: how many generations it lasted and how big it grew. Share it, then adopt another.
+
+### While you were away
+
+Leave for more than 3 minutes (close the page, lock the phone, switch apps) and the world **keeps evolving when you come back**: it catches up to 12 generations, then shows what happened (new species, extinctions, new words, breakthroughs, your fish's line and the XP you earned).
+
+![Catching up after time away](manual/k-catchup.png)
+
+![The recap: what happened while you were away](manual/k-recap.png)
+
+### Daily world
+
+Each day the Keeper card offers **today's world**. Everyone gets the same starting tank, the same goal and 25 generations. Like a mission, your own world waits safely at home (tap **Return home** afterwards). Finish it to earn XP and grow your **🔥 streak**; miss a day and the streak starts again.
+
+### Share cards
+
+**⤴ Share** turns the moment into a 1080 × 1350 picture: your tank, the title, your generation, species and words, and your keeper rank. It's on every breakthrough, level up, mission, recap and line story, plus the Keeper card and Your Fish. On the iPhone it opens the share sheet (Messages, Instagram, Save Image).
+
+![A share card](manual/k-sharecard.png)
+
+---
+
 ## 1. Quick start (2 minutes)
 
 1. Open the page. The world is already **EVOLVING** at 5×.
@@ -22,8 +114,9 @@ On an iPhone, open the web page in Safari, tap **Share**, then **Add to Home Scr
 3. Tap a fish. The **Selected swimmer** card shows its live brain.
 4. Tap **◎ Follow** and pinch to zoom in. Watch for speech bubbles and the lavender "imagines" ghost.
 5. Tap open water to feed them. Each feed is noted on the chart.
+6. Tap **★ Adopt** to make that fish yours, and play **today's world** on the Keeper card.
 
-Your first breakthrough (*First Light*) usually arrives within a generation or two.
+Your first breakthrough (*First Light*) usually arrives within a generation or two, and every one of them grows your keeper rank.
 
 ---
 
@@ -197,6 +290,13 @@ The chart plots mean lights (gold), founding families (mint), shared meaning (pi
 - **Story mode.** Name founders after people you know and let the Chronicle write their history.
 - **Challenge a friend.** Race through the missions for three stars each.
 
+**Collector tricks**
+
+- Words need evidence, and big tanks gather it faster: try 400 or 1,000 swimmers.
+- Magenta words are rarer: worlds where food is scarce (Drought, low lights) push species to warn each other.
+- Long lines come from strong species: adopt a fish from the biggest species in the Tree of Life.
+- Close Genesis for 10 minutes, then come back: the recap shows what evolved without you.
+
 **Quick tricks**
 
 - Space pauses, N next generation, 1–4 speed, F follow, M sound, V voice, C feed/call, H history, L live, ← → snapshots, + − zoom, Esc clears the selection.
@@ -212,6 +312,8 @@ The app opens in the **Aquarium**: the full Genesis from this guide, the repo's 
 - **Voice** uses the iPhone's own speech voices, and **sound and voice play even with the silent switch on**, mixed with your music.
 - **Breakthroughs buzz**: a light tap for missions, a firm one for breakthroughs, a double for legendary ones.
 - **Download world** saves to the Files app (On My iPhone › Genesis) and opens the share sheet. **Resume from file** opens the Files picker.
+- **Share cards** open the iPhone share sheet: Save Image, Messages, Instagram.
+- **While you were away** works when you come back to the app after 3 minutes or more.
 - **⚡ Swarm** (top right of the tank) switches to the native Swift and Metal engine: every CPU core and the GPU, 160 up to 1,048,576 classic swimmers, 120 Hz trails, an inspector with a live brain, lineage following, a Lab and Insights. The lavender **fish** button beside the speeds brings you back. Only one runs at a time.
 
 Install: open `ios/Genesis.xcodeproj` in Xcode, choose your Apple ID under Signing & Capabilities, plug in the phone and press Run.
@@ -228,3 +330,6 @@ Install: open `ios/Genesis.xcodeproj` in Xcode, choose your Apple ID under Signi
 | A red "Genesis stopped" panel | Tap Retry. Your saved world is safe |
 | The world reset | Browser saves can be cleared by Safari. Use Download world to keep important worlds |
 | Missions look stuck | Check the generations left; Return home brings your world back |
+| The camera moved by itself | That's the director showing a big moment. Touch the tank to skip, or turn off 🎬 Director |
+| Food vanished or a dark shape appeared | A surprise: Drought or the Shadow. It passes. Turn off ✨ Surprises if you prefer a calm tank |
+| My keeper level is gone | Rank, Word Book and Bestiary are stored in this browser. Safari can clear site data; the iPhone app keeps its own |

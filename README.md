@@ -2,6 +2,8 @@
 
 An interactive aquarium where swimmers grow brains, learn, split into species and invent a language you can hear.
 
+**New: Keeper.** A rank from Novice Keeper to Creator, a Word Book of 20 words and a Bestiary to collect, surprises (plankton bloom, drought, whirlpool, the Shadow), director moments, a fish to adopt and follow through its descendants, a recap of what evolved while you were away, a daily world with streaks, and share cards for every big moment.
+
 **[Read the illustrated player manual: docs/MANUAL.md](docs/MANUAL.md)**: every screen, control, breakthrough and mission, with screenshots, creative tips and experiments. The older classic-version guide is [Guide.md](Guide.md); the engineering blueprint is [CLAUDE.md](CLAUDE.md).
 
 **iPhone app:** [ios/](ios/README.md) ships this same page as its Aquarium mode (with iPhone voices, haptics and saving to Files), plus a native Metal Swarm mode for up to 1,048,576 swimmers.

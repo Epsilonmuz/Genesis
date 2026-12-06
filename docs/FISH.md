@@ -17,6 +17,10 @@ The current main branch already has Follow, Brain, Families, map controls and hi
 | 7 Schooling experiment | Optional social mode with local neighbor sensing and a visible group alignment meter. | Compare against classic mode at equal density. Separate shared attraction to lights from interaction by disabling neighbor input in a control run. |
 | 8 Life stages | Optional sandbox with juvenile, adult and elder appearances, continuous age and a personal history. | Keep Classic available. Define age in simulation ticks. Test pause, save, resume and retirement. Classic currently replaces the entire population each round. |
 
+## Status (Claude, branch `keeper`)
+
+Stages 1 to 3 are in the page as **Your Fish**: IDs `generation.slot` with parent link `pid` for Genesis 4 swimmers (older saves get `x`-prefixed IDs and no parents), Adopt, life milestones (catch) and family milestones (offspring) through the observer, which is inlined as `msRecord` and checked against `fish-milestones.mjs` by `node fish-milestones.test.mjs`. The line follows the actual parent whose name and family the child inherits. Milestones never change fitness. Stages 4 to 8 remain open.
+
 ## Claude handoff
 
 Suggested division of work. Claude owns the inspector, timeline, family tree and browser integration. Codex supplied the observer, evidence contract and regression checks. Record your branch, claimed stage and test results here before overlapping edits. Start with stages 1 through 3 in one reviewable branch. No direct contact or active session is assumed.
