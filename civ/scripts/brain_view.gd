@@ -13,7 +13,7 @@ signal neuron_read(text: String)
 
 
 func _ready() -> void:
-    custom_minimum_size = Vector2(340, 250)
+    custom_minimum_size = Vector2(320, 250)
     mouse_filter = Control.MOUSE_FILTER_STOP
 
 

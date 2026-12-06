@@ -57,7 +57,23 @@ var tool_btns := {}
 var speed_btns := {}
 
 
+func _fit_ui() -> void:
+    # keep the interface a readable size on any screen: a phone gets about 390 points across
+    var root := get_tree().root
+    var px := Vector2(root.size)
+    if px.x < 2.0 or px.y < 2.0:
+        return
+    var sc := clampf(DisplayServer.screen_get_scale(), 1.0, 4.0)
+    sc = minf(sc, minf(px.x, px.y) / 370.0)
+    sc = maxf(sc, 1.0)
+    root.content_scale_size = Vector2i(int(px.x / sc), int(px.y / sc))
+    if inspector != null:
+        inspector.offset_left = -minf(400.0, px.x / sc - 20.0)
+
+
 func _ready() -> void:
+    get_tree().root.size_changed.connect(_fit_ui)
+    _fit_ui()
     sim = Sim.new()
     sim.generate(int(Time.get_unix_time_from_system()) % 100000)
     _build_env()
@@ -72,6 +88,7 @@ func _ready() -> void:
     add_child(cam)
     target = Vector3(Sim.W / 2.0, 0, Sim.W / 2.0)
     _build_ui()
+    _fit_ui()
     _update_camera(1.0)
 
 
@@ -739,7 +756,7 @@ func _build_ui() -> void:
     hb.add_theme_constant_override("separation", 12)
     topv.add_child(hb)
     lbl_day = Label.new()
-    lbl_day.add_theme_font_size_override("font_size", 20)
+    lbl_day.add_theme_font_size_override("font_size", 16)
     hb.add_child(lbl_day)
     var flow := HFlowContainer.new()
     flow.add_theme_constant_override("h_separation", 22)
@@ -753,10 +770,10 @@ func _build_ui() -> void:
     var sp := Control.new()
     sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     hb.add_child(sp)
-    for s in [["Pause", 0.0], ["1x", 1.0], ["3x", 3.0], ["10x", 10.0]]:
+    for s in [["II", 0.0], ["1x", 1.0], ["3x", 3.0], ["10x", 10.0]]:
         var v: float = s[1]
         var b := _button(s[0], func(): _set_speed(v), true)
-        b.custom_minimum_size = Vector2(56, 40)
+        b.custom_minimum_size = Vector2(44, 40)
         hb.add_child(b)
         speed_btns[v] = b
     _set_speed(1.0)
@@ -794,12 +811,13 @@ func _build_ui() -> void:
     tools.offset_bottom = -10
     root.add_child(tools)
     var tb := HBoxContainer.new()
-    tb.add_theme_constant_override("separation", 8)
+    tb.add_theme_constant_override("separation", 4)
     tools.add_child(tb)
     for tl in [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Lightning", "lightning"]]:
         var id: String = tl[1]
         var b := _button(tl[0], func(): _set_tool(id), true)
-        b.custom_minimum_size = Vector2(92, 52)
+        b.custom_minimum_size = Vector2(56, 52)
+        b.add_theme_font_size_override("font_size", 14)
         tb.add_child(b)
         tool_btns[id] = b
     _set_tool("select")
@@ -914,7 +932,7 @@ func _show_banner(text: String) -> void:
 func _update_ui() -> void:
     var ph := fmod(sim.time / Sim.DAY, 1.0)
     var hr := int(ph * 24.0)
-    lbl_day.text = "Day %d  %02d:00  ·  %d people" % [sim.day(), hr, sim.population()]
+    lbl_day.text = "Day %d  %02d:00 · %d people" % [sim.day(), hr, sim.population()]
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         tribe_lbls[k].text = "%s %d  ·  food %d  wood %d  stone %d%s" % [sim.short_name(k), sim.alive_in(k).size(), int(t.stock[0]), int(t.stock[1]), int(t.stock[2]), ("  ·  " + str(t.tech.size()) + " ideas") if t.tech.size() > 0 else ""]
