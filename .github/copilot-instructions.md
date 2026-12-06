@@ -1,0 +1,1 @@
+This repository has two parts: the browser simulation (`index.html`, see `CLAUDE.md`) and the native iPhone app on the `ios-app` branch (`ios/`, see `ios/AGENTS.md`). Read the matching file before suggesting changes, keep the engine equations unchanged, and record your claim in the shared work board in `ios/AGENTS.md`.
