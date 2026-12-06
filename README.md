@@ -1,5 +1,7 @@
 # Genesis
 
+[Field Station guide and research](docs/FIELD-STATION.md) · Zoom into inherited traits, compare generations, test two signals against silence and turn aquarium history into a MIDI melody.
+
 An interactive aquarium where swimmers grow brains, learn, split into species and invent a language you can hear.
 
 **[Read the illustrated player manual: docs/MANUAL.md](docs/MANUAL.md)**: every screen, control, breakthrough and mission, with screenshots, creative tips and experiments. The older classic-version guide is [Guide.md](Guide.md); the engineering blueprint is [CLAUDE.md](CLAUDE.md).
