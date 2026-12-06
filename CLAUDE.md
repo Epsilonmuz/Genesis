@@ -1,4 +1,6 @@
 # Genesis engineering brief
+
+**Current project** · [Fish milestones, integration steps and shared work board](docs/FISH.md). Start with identity, achievements and descendants. Run `node fish-milestones.test.mjs` alongside the existing checks. The observer awaits UI integration.
 First reproduce the reported blank or inactive experience. Preserve the baseline and existing JSON saves. Work in a branch. Deliver a tested patch, before/after phone screenshots, exact reproduction steps, test results and unresolved issues. Keep the site private. Never include user saves in commits.
 
 ## Runtime map
