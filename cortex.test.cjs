@@ -41,3 +41,13 @@ test('predeclared seeds 1–12: matched controls, held-out gaps, reproducible sc
  assert(trained/total>.9);
  assert(trained/total-random/total>.3);
 });
+test('evolved Genesis-style recall relies on persistent neural state',()=>{
+ let hits=0,reset=0,total=0,min=96;
+ for(let seed=1;seed<=12;seed++){
+  const e=n.evolve(seed);for(let i=0;i<60;i++)n.generation(e);
+  const a=n.recallTest(e),b=n.recallTest(e,true);
+  total+=a.total;hits+=a.right;reset+=b.right;min=Math.min(min,a.right);
+ }
+ console.log(JSON.stringify({evolvedRecall:hits,reset,total,weakestSeed:min}));
+ assert(hits/total>.9);assert.equal(reset,total/2);assert(min>=66);
+});
