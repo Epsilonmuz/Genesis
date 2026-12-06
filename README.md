@@ -2,7 +2,9 @@
 
 An interactive aquarium where swimmers grow brains, learn, split into species and invent a language you can hear.
 
-**New: Play.** Lead a species through six biomes with evolution cards and powers, or raise a pet fish that keeps everything it learns across generations. On phones the tank stays on top with a thumb dock and a Lab sheet.
+**New: Graphics.** Fish shaped by their genes (tails, patterns, eyes, fins, lures, glowing light organs), a seabed with kelp that sways in the simulated current, depth layers, and a WebGL2 cinematic pass (bloom, light shafts, refraction).
+
+**Play.** Lead a species through six biomes with evolution cards and powers, or raise a pet fish that keeps everything it learns across generations. On phones the tank stays on top with a thumb dock and a Lab sheet.
 
 **Keeper.** A rank from Novice Keeper to Creator, a Word Book of 20 words and a Bestiary to collect, surprises (plankton bloom, drought, whirlpool, the Shadow), director moments, a fish to adopt and follow through its descendants, a recap of what evolved while you were away, a daily world with streaks, and share cards for every big moment.
 

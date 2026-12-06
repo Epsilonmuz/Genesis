@@ -221,6 +221,8 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 .ph #sheet.open{transform:none}.shandle{position:sticky;top:0;z-index:2;display:grid;place-items:center;height:30px;background:var(--bg);cursor:pointer}.shandle i{width:44px;height:5px;border-radius:3px;background:#2c4458}
 .ph #sheetBody header.top{padding:4px 2px 10px}.ph #sheetBody header.top h1{font-size:30px}.ph #sheetBody nav.transport{margin:0 0 12px}
 .ph.sheetopen #dock{z-index:55}
+
+#seaFx{position:absolute;left:0;top:0;width:100%;height:100%;display:block;pointer-events:none}.fxon #sea{opacity:0}
 </style>
 <div class=wrap>
 <header class=top>
@@ -341,6 +343,7 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <p class=note data-t=worldNote></p>
       <div class=lbl><span data-t=popL>Swimmers in your next new world</span></div><div class="seg full" id=popSeg><button data-n=160>160</button><button data-n=400>400</button><button data-n=1000>1000</button></div>
       <div class=lbl><span data-t=natL>Nature adapts</span></div><div class="seg full" id=natSeg><button data-v=0 data-t=natOff>Off</button><button data-v=1 data-t=natOn>On</button></div><p class=note data-t=natNote></p>
+      <div class=lbl><span data-t=gfxL>Graphics</span></div><div class="seg full" id=gfxSeg><button data-g=cine data-t=gfxCine>Cinematic</button><button data-g=std data-t=gfxStd>Standard</button></div><p class=note data-t=gfxNote></p>
       <div class=lbl><span data-t=colorL>Colour swimmers by</span></div><div class="seg full" id=colSeg><button data-c=sp data-t=cSp>Species</button><button data-c=f data-t=cFam>Founding family</button></div>
     </article>
     <article class=card><h3><span data-t=notesT>FIELD NOTES</span></h3><ul id=notes></ul></article>
@@ -947,10 +950,12 @@ function draw(){dirFrame();
  for(let j of jel){let jx=((j.x+time*5*j.s-(cam.x-450)*.12*j.s)%1000+1000)%1000-50,jy=j.y+Math.sin(time*.35+j.ph)*24-(cam.y-300)*.12*j.s,pu=1+.1*Math.sin(time*1.5+j.ph),r=30*j.s*pu,al=.05+.05*j.s;
   ctx.fillStyle=`rgba(185,164,255,${al})`;ctx.beginPath();ctx.ellipse(jx,jy,r,r*.72/pu,0,Math.PI,0);ctx.quadraticCurveTo(jx+r*.5,jy+r*.22,jx,jy+r*.12);ctx.quadraticCurveTo(jx-r*.5,jy+r*.22,jx-r,jy);ctx.fill();
   ctx.strokeStyle=`rgba(185,164,255,${al*.9})`;ctx.lineWidth=1.3*j.s;for(let n=0;n<5;n++){let tx=jx-r*.6+n*r*.3;ctx.beginPath();ctx.moveTo(tx,jy+r*.1);for(let u=1;u<=6;u++)ctx.lineTo(tx+Math.sin(time*1.4+n+u*.7+j.ph)*4*j.s,jy+r*.1+u*9*j.s);ctx.stroke()}}
+ farScene(ctx);
  for(let p of plank){let x=((p.x-(cam.x-450)*p.z*cam.z*.4+Math.sin(time*.3+p.ph)*6)%900+900)%900,y=((p.y-(cam.y-300)*p.z*cam.z*.4-time*4*p.z)%600+600)%600;ctx.fillStyle=`rgba(150,215,235,${.08+.18*p.z})`;ctx.beginPath();ctx.arc(x,y,p.r*(.6+p.z),0,7);ctx.fill()}
  // world space
  ctx.setTransform(k*cam.z,0,0,k*cam.z,cw/2-cam.x*k*cam.z,cw/3-cam.y*k*cam.z);
  if(caus){causPat??=ctx.createPattern(caus,'repeat');ctx.fillStyle=causPat;for(let[sc,vx,vy,al]of[[1.6,9,5,.09/Math.sqrt(cam.z)],[2.6,-6,7,.07/Math.sqrt(cam.z)]]){let ox=(time*vx)%(256*sc),oy=(time*vy+Math.sin(time*.5)*10)%(256*sc);ctx.save();ctx.globalAlpha=al;ctx.translate(ox,oy);ctx.scale(sc,sc);ctx.fillRect(-256,-256,(900+600)/sc,(600+600)/sc);ctx.restore()}}
+ seabed(ctx);
  if(s.v===4&&live)flow(ctx);
  ctx.globalCompositeOperation='source-over';
  // vision field, target line and hearing link of the focused swimmer
@@ -981,12 +986,14 @@ function draw(){dirFrame();
  for(let i=0;i<z.p.length;i++){let p=z.p[i],o=p.o||0,dim=dimOf(p)?.22:1,wag=Math.sin(time*(8+6*gS(p))+p.f+i)*3.5+5*p.u,b=live?BOOST[i]:0,big=N<=400;
   ctx.globalAlpha=dim;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.d);
   if(b>.3){ctx.strokeStyle=`rgba(220,245,255,${.35*b})`;ctx.lineWidth=1;for(let y of[-2.5,2.5]){ctx.beginPath();ctx.moveTo(-19,y);ctx.lineTo(-19-16*b,y);ctx.stroke()}}
+  if(big)drawFish(ctx,p,i,o,wag,dim);else{
   ctx.fillStyle=colP(p,58,.85);ctx.beginPath();ctx.moveTo(-6,0);ctx.quadraticCurveTo(-11,wag*.4,-17,-5+wag);ctx.lineTo(-15,wag*.5);ctx.lineTo(-17,5+wag);ctx.quadraticCurveTo(-11,wag*.4,-6,0);ctx.fill();
   if(big){let bgr=ctx.createLinearGradient(0,-5,0,5);bgr.addColorStop(0,colP(p,84));bgr.addColorStop(.55,colP(p,58));bgr.addColorStop(1,colP(p,40));ctx.fillStyle=bgr}else ctx.fillStyle=colP(p,64);ctx.beginPath();ctx.ellipse(0,0,9,4.3,0,0,7);ctx.fill();
   if(big){ctx.strokeStyle=colP(p,30,.5);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(-2,0,-3,3.6);ctx.stroke()}
   ctx.fillStyle=colP(p,75,.7);ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(0,-8+Math.sin(time*6+i)*.8,3,-3.8);ctx.fill();ctx.beginPath();ctx.moveTo(0,3.6);ctx.quadraticCurveTo(2,6.5,3.5,3.6);ctx.fill();
   ctx.fillStyle='#03121e';ctx.beginPath();ctx.arc(4.6,-1,1.5,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(5,-1.4,.5,0,7);ctx.fill();
   if(Math.abs(o)>.1){ctx.strokeStyle=colP(p,70,.6);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(6,-3);ctx.quadraticCurveTo(10,-7,12,-4);ctx.stroke();ctx.fillStyle=sigCol(o,.35+.65*Math.abs(o));ctx.beginPath();ctx.arc(12,-4,1+1.4*Math.abs(o),0,7);ctx.fill()}
+  }
   ctx.restore()}
  ctx.globalAlpha=1;
  // names you gave: a gold dot, and the name when zoomed in or selected
@@ -1015,10 +1022,12 @@ function draw(){dirFrame();
  ctx.setTransform(k,0,0,k,0,0);
  for(let b of bub){let y=600-((time*b.sp*28+b.ph*97)%680)+40,x=b.x+Math.sin(time*2+b.ph)*5;ctx.strokeStyle='rgba(200,240,255,.22)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,b.r,0,7);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(x-b.r*.35,y-b.r*.35,b.r*.3,0,7);ctx.fill()}
  ctx.globalCompositeOperation='source-over';
+ bokeh(ctx);
  let vg2=ctx.createRadialGradient(450,300,200,450,300,560);vg2.addColorStop(0,'rgba(0,0,0,0)');vg2.addColorStop(1,'rgba(0,4,10,.55)');ctx.fillStyle=vg2;ctx.fillRect(0,0,900,600);
  if(time-flash<.7){ctx.fillStyle=`rgba(200,250,240,${.16*(1-(time-flash)/.7)})`;ctx.fillRect(0,0,900,600)}
  if(!live){ctx.fillStyle='rgba(120,90,220,.08)';ctx.fillRect(0,0,900,600);ctx.fillStyle='rgba(225,215,255,.9)';ctx.font='600 16px system-ui';ctx.textAlign='right';ctx.fillText(t('snapOver',z.g),885,585);ctx.textAlign='left'}
  if(cam.z>1.01){ctx.fillStyle='rgba(200,230,240,.75)';ctx.font='600 13px system-ui';ctx.fillText(cam.z.toFixed(1)+'×',16,585)}
+ fxFrame();
  brain(q);if(q.g){try{brainMarks($('brain').getContext('2d'),q)}catch{}}
  if(A.on&&live&&run){let n=A.c.currentTime;if(n-A.chirp>.24&&Math.abs(q.o||0)>.3){A.chirp=n;chirp(q.o,.045,(q.x-cam.x)/450)}
   if(n-A.amb>.6&&sp<=20){A.amb=n;let p=z.p[Math.floor(vr_()*z.p.length)];if(Math.abs(p.o||0)>.5)chirp(p.o,.018,(p.x-cam.x)/450)}A.pf.frequency.setTargetAtTime(380+1500*meaningOf(s),n,2)}
@@ -1282,7 +1291,7 @@ function catchUp(ms){if(catching||!s||view>=0||s.camp||(s.ms&&!s.ms.done&&!s.ms.
   btQ.unshift({k:'card',long:1,html:cardHTML('clock',t('awayT'),t('awayH',s.g-g0),'<ul class=recap>'+li.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>','',true),say:t('awayT')+'. '+li.slice(0,3).join('. '),share:{title:t('awayH',s.g-g0),sub:li.slice(1,3).join(' · ')}});
   checkpoint();kSeen()};
  setTimeout(step,0)}
-function kBoot(){phLayout();try{if(PH&&!sessionStorage.getItem('gHub')){sessionStorage.setItem('gHub','1');setTimeout(()=>{if($('modal').hidden&&!catching)hub()},900)}}catch{}kAfterLoad();evEnsure();ensureIds();try{let hw=(String(location.hash||'').match(/#w=([0-9A-Za-z-]+)/)||[])[1];if(hw&&parseCode(hw)&&hw.toUpperCase()!==worldCode()){setTimeout(()=>openCode(hw),600);history.replaceState?.(null,'',location.pathname+location.search)}}catch{}if(s.v===4&&s.ms&&s.ms.id==='daily')dailyM(s.ms.date);else dailyM();let sn=KP.seen;kSeen();if(sn&&Number.isFinite(sn.ts)){let ms=Date.now()-sn.ts;if(ms>180000)setTimeout(()=>catchUp(ms),1200)}}
+function kBoot(){phLayout();fxInit();try{if(PH&&!sessionStorage.getItem('gHub')){sessionStorage.setItem('gHub','1');setTimeout(()=>{if($('modal').hidden&&!catching)hub()},900)}}catch{}kAfterLoad();evEnsure();ensureIds();try{let hw=(String(location.hash||'').match(/#w=([0-9A-Za-z-]+)/)||[])[1];if(hw&&parseCode(hw)&&hw.toUpperCase()!==worldCode()){setTimeout(()=>openCode(hw),600);history.replaceState?.(null,'',location.pathname+location.search)}}catch{}if(s.v===4&&s.ms&&s.ms.id==='daily')dailyM(s.ms.date);else dailyM();let sn=KP.seen;kSeen();if(sn&&Number.isFinite(sn.ts)){let ms=Date.now()-sn.ts;if(ms>180000)setTimeout(()=>catchUp(ms),1200)}}
 document.addEventListener?.('visibilitychange',()=>{if(!s)return;if(document.hidden){kSeen();return}let sn=KP.seen;if(sn&&Date.now()-sn.ts>180000)catchUp(Date.now()-sn.ts);kSeen()});
 addEventListener('pagehide',kSeen);setInterval(()=>{if(!catching&&!document.hidden)kSeen()},30000);
 
@@ -1292,7 +1301,7 @@ async function shareCard(o={}){try{let W=1080,Hh=1350,c=mk(W,Hh),x=c.getContext(
  let g=x.createLinearGradient(0,0,0,Hh);g.addColorStop(0,'#0b1d2e');g.addColorStop(1,'#03080f');x.fillStyle=g;x.fillRect(0,0,W,Hh);
  let rg=x.createRadialGradient(W*.8,120,0,W*.8,120,700);rg.addColorStop(0,'rgba(185,164,255,.28)');rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(0,0,W,Hh);
  x.fillStyle='#ffce71';x.font='700 30px system-ui,-apple-system,sans-serif';x.fillText('GENESIS',70,110);x.fillStyle='#9fb3c2';x.font='600 24px system-ui,-apple-system,sans-serif';x.fillText('EPSILON SOUNDS',W-70-x.measureText('EPSILON SOUNDS').width,110);
- let sea=$('sea'),sx=70,sy=160,sw=W-140,sh=sw*2/3;x.save();x.beginPath();x.roundRect?x.roundRect(sx,sy,sw,sh,36):x.rect(sx,sy,sw,sh);x.clip();try{x.drawImage(sea,sx,sy,sw,sh)}catch{}x.restore();
+ let sea=FXG.on&&FXG.cv?FXG.cv:$('sea'),sx=70,sy=160,sw=W-140,sh=sw*2/3;x.save();x.beginPath();x.roundRect?x.roundRect(sx,sy,sw,sh,36):x.rect(sx,sy,sw,sh);x.clip();try{x.drawImage(sea,sx,sy,sw,sh)}catch{}x.restore();
  x.strokeStyle='rgba(120,180,210,.35)';x.lineWidth=2;x.beginPath();x.roundRect?x.roundRect(sx,sy,sw,sh,36):x.rect(sx,sy,sw,sh);x.stroke();
  let y=sy+sh+90,tg=x.createLinearGradient(70,0,W-70,0);tg.addColorStop(0,'#ffffff');tg.addColorStop(1,'#ffe2a0');x.fillStyle=tg;x.font='600 68px Georgia,serif';y=wrapText(x,o.title||t('shareTitle'),70,y,W-140,78,2);
  x.fillStyle='#d6e6ee';x.font='500 34px system-ui,-apple-system,sans-serif';if(o.sub)y=wrapText(x,o.sub,70,y+4,W-140,44,3);
@@ -1476,7 +1485,7 @@ $('codeForm').onsubmit=e=>{e.preventDefault?.();if(openCode($('codeIn').value))$
 
 // =============================================================== PLAY: lead a species (campaign), raise a fish (pet), phone-first layout, hub
 // The evolution engine keeps running underneath. Cards change your species' genes for real; powers act in the world; the pet keeps its learned brain across generations.
-Object.assign(D.en,{
+Object.assign(D.en,{gfxL:'Graphics',gfxCine:'Cinematic',gfxStd:'Standard',gfxNote:'Cinematic adds a GPU pass: glow on everything that shines, light shafts through the water, a gentle refraction wobble, colour fringing at the edges and film grain. It switches itself to Standard if your device slows down.',gfxSlow:'Switched to Standard graphics to keep things smooth',gfxOnT:'Cinematic graphics on',gfxOffT:'Standard graphics',
  hubT:'GENESIS',hubSub:'An aquarium where life evolves. What will you do today?',hubHome:'▶ Your aquarium',hubHomeD:'Back to your own evolving world',hubCamp:'👑 Lead a species',hubCampD:'Command one species against its rivals across 6 biomes',hubPet:'🐟 Raise a fish',hubPetD:'Train one fish with a learning brain that remembers you',hubPetHave:'🐟 Visit {0}',hubDaily:'📅 Daily world',hubDailyD:'Today’s shared tank and goal',hubMs:'🎯 Missions',hubMsD:'Eight timed challenges',hubLab:'🔬 Open the lab',hubLabD:'Brains, language, tree of life, Hall of Fame',close:'Close',play:'Play',lab:'Lab',
  mapT:'BIOME MAP',mapSub:'Win a biome to unlock the next. Stars for speed.',mapGoal:'Hold {0}% of the tank for 3 generations · {1} max',locked:'🔒 Win the previous biome',
  bm_shallows:'The Shallows',bm_reefs:'Twin Reefs',bm_drift:'The Drift',bm_deep:'The Deep',bm_storm:'Storm Season',bm_abyss:'The Abyss',
@@ -1493,7 +1502,7 @@ Object.assign(D.en,{
  petCall:'📣 Call',petTreat:'🍤 Treat',petHide:'🎯 Hide food',petFollow:'◎ Follow',petNew:'Raise this fish',petNone:'Pick any fish (tap it), then Raise this fish. It stays with you across generations, keeps everything it learns, and never dies while you are away.',
  petCame:'{0} came! {1} {2}%',petSpoke:'{0} answered your call! {1} {2}%',petFetched:'{0} found the hidden food! {1} {2}%',petHappy:'{0} loves that',petHidden:'Food hidden far away. Will {0} find it?',petCloser:'{0} swam closer. Keep calling!',petCalled:'You called {0}…',petG4:'Pets need a Genesis 4 world',petAway:'Pets live in your own aquarium. Go home first.',petMade:'{0} is your pet now. Tap 📣 Call to start training.',
  xpTrain:'training',xpWin:'biome',xpCard:'evolution'});
-Object.assign(D.es,{
+Object.assign(D.es,{gfxL:'Gráficos',gfxCine:'Cinemático',gfxStd:'Estándar',gfxNote:'Cinemático añade una pasada en la GPU: brillo en todo lo que luce, rayos de luz en el agua, una leve ondulación de refracción, aberración de color en los bordes y grano. Pasa solo a Estándar si tu dispositivo se ralentiza.',gfxSlow:'Pasé a gráficos estándar para que todo vaya fluido',gfxOnT:'Gráficos cinemáticos',gfxOffT:'Gráficos estándar',
  hubT:'GENESIS',hubSub:'Un acuario donde la vida evoluciona. ¿Qué harás hoy?',hubHome:'▶ Tu acuario',hubHomeD:'Vuelve a tu propio mundo',hubCamp:'👑 Lidera una especie',hubCampD:'Dirige una especie contra sus rivales en 6 biomas',hubPet:'🐟 Cría un pez',hubPetD:'Entrena un pez con un cerebro que aprende y te recuerda',hubPetHave:'🐟 Visita a {0}',hubDaily:'📅 Mundo del día',hubDailyD:'El acuario y la meta de hoy',hubMs:'🎯 Misiones',hubMsD:'Ocho retos con tiempo',hubLab:'🔬 Abrir el laboratorio',hubLabD:'Cerebros, lenguaje, árbol de la vida, Salón de la Fama',close:'Cerrar',play:'Jugar',lab:'Lab',
  mapT:'MAPA DE BIOMAS',mapSub:'Gana un bioma para desbloquear el siguiente. Estrellas por rapidez.',mapGoal:'Ten el {0} % del acuario 3 generaciones · máx. {1}',locked:'🔒 Gana el bioma anterior',
  bm_shallows:'Los Bajíos',bm_reefs:'Arrecifes Gemelos',bm_drift:'La Deriva',bm_deep:'Lo Profundo',bm_storm:'Temporada de Tormentas',bm_abyss:'El Abismo',
@@ -1628,6 +1637,104 @@ function phLayout(){let want=!!(APP||G.matchMedia&&G.matchMedia('(max-width:760p
  if(PH){for(const n of [hd,nav,mainEl,...dets,ft])if(n)body.appendChild(n)}else{for(const n of [hd])if(n)wrap.insertBefore(n,wrap.firstChild);if(nav)sec.appendChild(nav);let st=$('stage');for(const n of [mainEl,...dets,ft])if(n)wrap.appendChild(n);if(st)sec.after?.(st);sheet(false)}
  dirty=true;lastUI=0}
 
+// =============================================================== GRAPHICS: fish shaped by their genes, a living seabed, depth layers, and a WebGL2 finishing pass
+// Every species gets its own body plan (tail, pattern, fins, lights) from a hash of its id; every individual's proportions come from its own genes:
+// speed → slender body and a bigger tail, vision → bigger eyes, learning → taller dorsal fin, curiosity → an angler's lure, imagination → richer pattern, neurons → whiskers.
+const LOOK=new Map();
+function lookOf(p){let key=s.v===4&&p.sp!=null?'s'+p.sp:'f'+p.f;let L=LOOK.get(key);if(L)return L;let id=s.v===4&&p.sp!=null?p.sp+7:p.f+101,h=Math.imul(id^0x5bd1e995,2654435761)>>>0,r=k=>((h=Math.imul(h^(h>>>13),1103515245)>>>0)%k);
+ L={tail:r(4),pat:r(6),hs:r(70)-35,fin:r(3),dots:r(2),stripe:2+r(3)};LOOK.set(key,L);if(LOOK.size>800)LOOK.clear();return L}
+const gLearn=p=>p.g?p.g.t[2]||0:p.t?p.t[2]||0:0;
+function drawFish(x,p,i,o,wag,dim){let lk=lookOf(p),sp=gS(p),vi=gV(p),le=gLearn(p),cu=gCur(p),im=gImg(p),hn=p.g?hidden(p.g):p.hn||0,h0=hueP(p),h2=(h0+lk.hs+360)%360;
+ let Lb=8+3.2*sp,Hb=5.2-1.6*sp,tl=5+5*sp,ph=time*(8+6*sp)+p.f+i,sw=Math.sin(ph);
+ const hsl=(h,s1,l,a=1)=>`hsla(${h},${s1}%,${l}%,${a})`;
+ // tail
+ x.fillStyle=hsl(h2,70,58,.85);x.beginPath();let tx=-Lb*.78,ty=wag*.18;
+ if(lk.tail===0){x.moveTo(tx+1,ty);x.quadraticCurveTo(tx-tl*.5,ty-1,tx-tl,ty-tl*.75+wag*.6);x.quadraticCurveTo(tx-tl*.55,ty,tx-tl,ty+tl*.75+wag*.6);x.quadraticCurveTo(tx-tl*.5,ty+1,tx+1,ty)}// forked
+ else if(lk.tail===1){x.moveTo(tx+1,ty);x.quadraticCurveTo(tx-tl*.9,ty-tl*.95+wag*.5,tx-tl*1.05,ty+wag*.6);x.quadraticCurveTo(tx-tl*.9,ty+tl*.95+wag*.5,tx+1,ty)}// fan
+ else if(lk.tail===2){x.moveTo(tx+1,ty-.6);x.bezierCurveTo(tx-tl*.4,ty-tl*.3,tx-tl*1.1,ty-tl*.2,tx-tl*1.4,ty-tl*.9+wag*.7);x.bezierCurveTo(tx-tl*.8,ty-tl*.05,tx-tl*.8,ty+tl*.05,tx-tl*1.4,ty+tl*.9+wag*.7);x.bezierCurveTo(tx-tl*1.1,ty+tl*.2,tx-tl*.4,ty+tl*.3,tx+1,ty+.6)}// lyre
+ else{x.moveTo(tx+1,ty);x.lineTo(tx-tl*.7,ty-tl*.55+wag*.5);x.quadraticCurveTo(tx-tl*.95,ty+wag*.55,tx-tl*.7,ty+tl*.55+wag*.5);x.closePath()}// spade
+ x.fill();x.strokeStyle=hsl(h2,60,78,.35);x.lineWidth=.35;for(let k of[-.5,0,.5]){x.beginPath();x.moveTo(tx,ty);x.lineTo(tx-tl*.85,ty+k*tl*.9+wag*.55);x.stroke()}
+ // dorsal fin (taller for learners)
+ let dh=2+5*le;x.fillStyle=hsl(h2,72,64,.7);x.beginPath();x.moveTo(-Lb*.35,-Hb*.85);
+ if(lk.fin===0)x.quadraticCurveTo(-Lb*.05,-Hb-dh*1.1+Math.sin(ph*.5)*.6,Lb*.25,-Hb*.8);else if(lk.fin===1){x.lineTo(-Lb*.1,-Hb-dh+Math.sin(ph*.5)*.5);x.lineTo(Lb*.2,-Hb*.85)}else{for(let k=0;k<=4;k++){let u=k/4,xx=-Lb*.35+u*Lb*.6;x.lineTo(xx,-Hb*.9-dh*(.5+.5*Math.sin(u*3.14))*(k%2?.6:1))}}
+ x.closePath();x.fill();
+ // pectoral fin, flapping
+ x.fillStyle=hsl(h2,70,70,.6);x.beginPath();x.moveTo(Lb*.15,Hb*.35);x.quadraticCurveTo(-Lb*.1,Hb*1.2+sw*1.2,-Lb*.3,Hb*.7+sw);x.quadraticCurveTo(-Lb*.05,Hb*.5,Lb*.15,Hb*.35);x.fill();
+ // body with countershading
+ x.beginPath();x.moveTo(Lb,0);x.bezierCurveTo(Lb*.65,-Hb*1.15,-Lb*.35,-Hb*1.05,-Lb*.8,-Hb*.22+wag*.12);x.lineTo(-Lb*.8,Hb*.22+wag*.12);x.bezierCurveTo(-Lb*.35,Hb*1.05,Lb*.65,Hb*1.15,Lb,0);x.closePath();
+ let bg=x.createLinearGradient(0,-Hb,0,Hb);bg.addColorStop(0,hsl(h0,72,lk.pat===5?40:46));bg.addColorStop(.45,hsl(h0,80,64));bg.addColorStop(1,hsl(h0,55,84));x.fillStyle=bg;x.fill();
+ // pattern, clipped to the body
+ x.save();x.clip();let pa=lk.pat,amt=.35+.5*im;
+ if(pa===0){x.fillStyle=hsl(h2,70,28,.45*amt+.1);for(let k=0;k<lk.stripe;k++){let xx=Lb*.45-k*(Lb*1.1/lk.stripe);x.fillRect(xx-1.1,-Hb*1.2,2.2,Hb*2.4)}}// bars
+ else if(pa===1){x.fillStyle=hsl(h2,90,82,.55*amt+.15);for(let k=0;k<7;k++){let u=((k*37)%11)/11,v=((k*53)%7)/7;x.beginPath();x.arc(-Lb*.6+u*Lb*1.3,-Hb*.7+v*Hb*1.2,.7+.5*((k*3)%3),0,7);x.fill()}}// spots
+ else if(pa===2){x.strokeStyle=hsl(h2,95,80,.5+.4*amt);x.lineWidth=.9;x.beginPath();x.moveTo(-Lb*.8,0);x.quadraticCurveTo(0,-Hb*.25,Lb*.7,-.4);x.stroke()}// lateral line
+ else if(pa===3){let g2=x.createLinearGradient(0,-Hb,0,0);g2.addColorStop(0,hsl(h2,80,45,.8*amt));g2.addColorStop(1,hsl(h2,80,45,0));x.fillStyle=g2;x.fillRect(-Lb,-Hb*1.2,Lb*2,Hb*1.2)}// two-tone back
+ else if(pa===4){x.strokeStyle=hsl(h2,70,30,.35*amt+.1);x.lineWidth=1.3;for(let k=-3;k<=3;k++){x.beginPath();x.moveTo(k*3.2-3,-Hb*1.2);x.lineTo(k*3.2+3,Hb*1.2);x.stroke()}}// diagonal bands
+ // scale shimmer
+ x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.ellipse(Lb*.15,-Hb*.42,Lb*.55,Hb*.16,-.08,0,7);x.fill();x.restore();
+ // gill line
+ x.strokeStyle=hsl(h0,40,25,.45);x.lineWidth=.5;x.beginPath();x.moveTo(Lb*.42,-Hb*.72);x.quadraticCurveTo(Lb*.32,0,Lb*.42,Hb*.72);x.stroke();
+ // photophores along the belly: they light up in the signal colour when the fish talks
+ let ao=Math.abs(o),lit=ao>.15;x.fillStyle=lit?sigCol(o,.45+.55*ao):hsl(h2,90,78,.35+.25*lk.dots);for(let k=0;k<5;k++){let u=k/4,xx=-Lb*.5+u*Lb*1.05;x.beginPath();x.arc(xx,Hb*.62-Math.sin(u*3.14)*.4,lit?.75+.5*ao:.45,0,7);x.fill()}
+ // eye: bigger for long-sighted fish
+ let er=1.1+1.5*vi,ex=Lb*.6,ey=-Hb*.22;x.fillStyle='#e9f6fb';x.beginPath();x.arc(ex,ey,er,0,7);x.fill();x.fillStyle='#03121e';x.beginPath();x.arc(ex+er*.18,ey,er*.68,0,7);x.fill();x.fillStyle='rgba(255,255,255,.9)';x.beginPath();x.arc(ex+er*.35,ey-er*.35,er*.25,0,7);x.fill();
+ // whiskers for big brains
+ if(hn>=3){x.strokeStyle=hsl(h0,50,80,.55);x.lineWidth=.35;for(let k of[-1,1]){x.beginPath();x.moveTo(Lb*.95,Hb*.15);x.quadraticCurveTo(Lb*1.25,Hb*(.4+.3*k)+sw*.6,Lb*1.55,Hb*(.8+.4*k)+sw)}x.stroke()}
+ // an angler's lure for curious fish: it glows in the signal colour while talking
+ if(cu>.55){let lx=Lb*1.45,ly=-Hb*1.55+Math.sin(ph*.4)*.8;x.strokeStyle=hsl(h0,50,70,.7);x.lineWidth=.5;x.beginPath();x.moveTo(Lb*.55,-Hb*.85);x.quadraticCurveTo(Lb*.9,-Hb*2.1,lx,ly);x.stroke();
+  x.fillStyle=lit?sigCol(o,.95):'rgba(255,236,170,.95)';x.beginPath();x.arc(lx,ly,1.2+.6*Math.sin(time*5+i),0,7);x.fill()}}
+
+// ---- depth: distant rock spires and kelp silhouettes (screen space, slow parallax), and a seabed with kelp that sways in the real current (world space)
+const FAR=Array.from({length:9},(_,i)=>({x:i*118+((i*53)%40),h:120+((i*97)%170),w:40+((i*31)%50),k:i%3}));
+const KELP=Array.from({length:16},(_,i)=>({x:24+i*56+((i*37)%30),h:70+((i*61)%110),seg:7,hue:120+((i*29)%60)}));
+const ROCKS=Array.from({length:12},(_,i)=>({x:((i*131)%900),w:30+((i*47)%60),h:12+((i*29)%26)}));
+const CORAL=Array.from({length:7},(_,i)=>({x:60+i*128+((i*41)%50),r:10+((i*13)%12),hue:[320,20,280,190,340,45,200][i]}));
+function farScene(x){for(let L=0;L<2;L++){let par=L?.22:.12,al=L?.5:.32;x.fillStyle=L?'rgba(6,26,40,.9)':'rgba(10,38,56,.7)';
+  for(const f of FAR){let fx=((f.x-(cam.x-450)*par*cam.z+L*55)%1000+1000)%1000-50,base=600+(cam.y-300)*par*.4,hh=f.h*(L?1:.7);x.globalAlpha=al;
+   x.beginPath();x.moveTo(fx-f.w,base);x.quadraticCurveTo(fx-f.w*.6,base-hh*.6,fx-f.w*.15,base-hh);x.quadraticCurveTo(fx+f.w*.1,base-hh*1.05,fx+f.w*.3,base-hh*.8);x.quadraticCurveTo(fx+f.w*.7,base-hh*.4,fx+f.w,base);x.fill();
+   if(f.k===1){x.strokeStyle=x.fillStyle;x.lineWidth=3;for(let s2=0;s2<3;s2++){let kx=fx+(s2-1)*14;x.beginPath();x.moveTo(kx,base-hh*.3);for(let u=1;u<=6;u++)x.lineTo(kx+Math.sin(time*.6+u*.8+s2)*5,base-hh*.3-u*18);x.stroke()}}}}x.globalAlpha=1}
+function seabed(x){let top=556;let g=x.createLinearGradient(0,top-30,0,600);g.addColorStop(0,'rgba(20,50,62,0)');g.addColorStop(.35,'rgba(38,70,74,.55)');g.addColorStop(1,'rgba(70,92,82,.85)');x.fillStyle=g;x.fillRect(-20,top-30,940,80);
+ x.strokeStyle='rgba(160,200,190,.12)';x.lineWidth=1;for(let k=0;k<6;k++){let yy=top+6+k*7;x.beginPath();for(let xx=-10;xx<=910;xx+=15)x.lineTo(xx,yy+Math.sin(xx*.05+k*1.7)*1.6);x.stroke()}
+ for(const r of ROCKS){x.fillStyle='rgba(18,38,46,.95)';x.beginPath();x.ellipse(r.x,600-r.h*.35,r.w*.5,r.h,0,Math.PI,0);x.fill();x.fillStyle='rgba(120,170,170,.12)';x.beginPath();x.ellipse(r.x-r.w*.12,600-r.h*.9,r.w*.25,r.h*.25,0,0,7);x.fill()}
+ // kelp sways with the simulated water: the fluid field bends it
+ x.lineCap='round';for(const k of KELP){let px=k.x,py=600,ux=fs(FU,px,560)*40;x.strokeStyle=`hsla(${k.hue},38%,24%,.62)`;x.lineWidth=2.6;x.beginPath();x.moveTo(px,py);let cx=px,cy=py;
+  for(let u=1;u<=k.seg;u++){let f=u/k.seg,bend=ux*f*f+Math.sin(time*.9+k.x*.03+u*.6)*3*f;cx=px+bend;cy=py-k.h*f;x.lineTo(cx,cy)}x.stroke();
+  x.fillStyle=`hsla(${k.hue},42%,30%,.5)`;for(let u=2;u<=k.seg;u+=2){let f=u/k.seg,bx=px+ux*f*f+Math.sin(time*.9+k.x*.03+u*.6)*3*f,by=py-k.h*f;x.beginPath();x.ellipse(bx+4,by,6,2.2,.5+Math.sin(time+u)*.2,0,7);x.fill()}}
+ // coral fans with glowing tips
+ for(const c of CORAL){x.strokeStyle=`hsla(${c.hue},60%,45%,.8)`;x.lineWidth=1.4;for(let a=-3;a<=3;a++){let an=-Math.PI/2+a*.32+Math.sin(time*.7+c.x)*.04;x.beginPath();x.moveTo(c.x,596);x.quadraticCurveTo(c.x+Math.cos(an)*c.r*.6,596+Math.sin(an)*c.r*.6,c.x+Math.cos(an)*c.r*1.6,596+Math.sin(an)*c.r*1.6);x.stroke()}
+  x.globalCompositeOperation='lighter';x.fillStyle=`hsla(${c.hue},90%,70%,${.35+.25*Math.sin(time*2+c.x)})`;for(let a=-3;a<=3;a++){let an=-Math.PI/2+a*.32;x.beginPath();x.arc(c.x+Math.cos(an)*c.r*1.6,596+Math.sin(an)*c.r*1.6,1.3,0,7);x.fill()}x.globalCompositeOperation='source-over'}}
+const BOKEH=Array.from({length:7},(_,i)=>({x:(i*173)%900,y:(i*251)%600,r:18+((i*7)%5)*6,sp:.3+((i*3)%5)*.12,hue:[190,200,280,180,320,195,45][i]}));
+function bokeh(x){x.globalCompositeOperation='lighter';for(const b of BOKEH){let bx=((b.x+time*6*b.sp-(cam.x-450)*.6)%1000+1000)%1000-50,by=((b.y-time*3*b.sp-(cam.y-300)*.6)%700+700)%700-50,g=x.createRadialGradient(bx,by,0,bx,by,b.r);g.addColorStop(0,`hsla(${b.hue},80%,75%,.05)`);g.addColorStop(.7,`hsla(${b.hue},80%,75%,.035)`);g.addColorStop(1,`hsla(${b.hue},80%,75%,0)`);x.fillStyle=g;x.beginPath();x.arc(bx,by,b.r,0,7);x.fill()}x.globalCompositeOperation='source-over'}
+
+// ---- WebGL2 finishing pass: bloom, light shafts through the water, refraction wobble, chromatic edges, depth vignette, grain
+const FXG={on:false,want:lsGet('genesisGfx','cine')!=='std',gl:null,cv:null,slow:0,ft:[]};
+function fxInit(){if(!FXG.want||FXG.gl||typeof document.createElement!=='function')return;try{let sea=$('sea'),cv=document.createElement('canvas');if(!cv||!cv.getContext)return;cv.id='seaFx';cv.setAttribute('aria-hidden','true');
+ let gl=cv.getContext('webgl2',{alpha:false,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:true});if(!gl)return;
+ const VS='#version 300 es\nout vec2 v;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);v=p;gl_Position=vec4(p*2.-1.,0,1);}';
+ const prog=fs2=>{let mk=(t2,src)=>{let sh=gl.createShader(t2);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh},pr=gl.createProgram();gl.attachShader(pr,mk(gl.VERTEX_SHADER,VS));gl.attachShader(pr,mk(gl.FRAGMENT_SHADER,'#version 300 es\nprecision highp float;in vec2 v;out vec4 o;'+fs2));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));return pr};
+ FXG.bright=prog('uniform sampler2D s;void main(){vec3 c=texture(s,v).rgb;float l=max(c.r,max(c.g,c.b));o=vec4(c*smoothstep(.42,.95,l),1);}');
+ FXG.blur=prog('uniform sampler2D s;uniform vec2 d;void main(){vec3 c=texture(s,v).rgb*.227;c+=(texture(s,v+d*1.385).rgb+texture(s,v-d*1.385).rgb)*.316;c+=(texture(s,v+d*3.231).rgb+texture(s,v-d*3.231).rgb)*.070;o=vec4(c,1);}');
+ FXG.comp=prog(`uniform sampler2D s,b;uniform float t,on;uniform vec2 r;void main(){vec2 uv=v;float n=sin(uv.y*38.+t*1.1)*cos(uv.x*27.-t*.8)+sin((uv.x+uv.y)*55.+t*1.7)*.5;uv+=vec2(n*.0009,n*.0006)*on;
+  vec2 d=uv-.5;float r2=dot(d,d);vec3 c=vec3(texture(s,uv+d*r2*.014*on).r,texture(s,uv).g,texture(s,uv-d*r2*.014*on).b);vec3 bl=texture(b,uv).rgb;c+=bl*1.15*on;
+  vec2 lp=vec2(.5+.22*sin(t*.05),1.18),st=(lp-uv)/28.;vec2 q=uv;float acc=0.;for(int i=0;i<28;i++){q+=st;acc+=dot(texture(b,q).rgb,vec3(.3,.4,.3))*(1.-float(i)/28.);}c+=vec3(.45,.8,1.)*acc*.028*on;
+  c*=mix(1.,.62,smoothstep(.18,.62,r2*1.9)*on);c=mix(c,c*vec3(.86,1.,1.06),.35*on);float g=fract(sin(dot(uv*r+t*61.,vec2(12.9898,78.233)))*43758.5453);c+=(g-.5)*.022*on;c=c/(1.+c*.12*on);o=vec4(c,1);}`);
+ const tex=()=>{let tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return tx};
+ FXG.src=tex();FXG.t=[tex(),tex()];FXG.fb=[gl.createFramebuffer(),gl.createFramebuffer()];FXG.vao=gl.createVertexArray();FXG.gl=gl;FXG.cv=cv;FXG.w=0;
+ sea.parentNode.insertBefore(cv,sea.nextSibling);FXG.on=true;$('tank').classList?.add('fxon')}catch(e){FXG.on=false;FXG.gl=null;try{FXG.cv&&FXG.cv.remove()}catch{}}}
+function fxOff(){FXG.on=false;$('tank').classList?.remove('fxon');try{FXG.cv&&FXG.cv.remove()}catch{}FXG.gl=null;FXG.cv=null}
+function fxFrame(){if(!FXG.on)return;let gl=FXG.gl,sea=$('sea'),W=sea.width,H2=sea.height;if(!W||!H2)return;let cv=FXG.cv;if(cv.width!==W||cv.height!==H2){cv.width=W;cv.height=H2}
+ let bw=Math.max(1,W>>2),bh=Math.max(1,H2>>2);if(FXG.w!==bw||FXG.h!==bh){FXG.w=bw;FXG.h=bh;for(let k=0;k<2;k++){gl.bindTexture(gl.TEXTURE_2D,FXG.t[k]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,bw,bh,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,FXG.fb[k]);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,FXG.t[k],0)}}
+ gl.bindVertexArray(FXG.vao);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FXG.src);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sea);
+ const pass=(pr,fb,w,h,setup)=>{gl.useProgram(pr);gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.viewport(0,0,w,h);setup&&setup(pr);gl.drawArrays(gl.TRIANGLES,0,3)},U=(pr,n)=>gl.getUniformLocation(pr,n);
+ pass(FXG.bright,FXG.fb[0],bw,bh,pr=>gl.uniform1i(U(pr,'s'),0));
+ for(let it=0;it<2;it++){gl.bindTexture(gl.TEXTURE_2D,FXG.t[0]);pass(FXG.blur,FXG.fb[1],bw,bh,pr=>{gl.uniform1i(U(pr,'s'),0);gl.uniform2f(U(pr,'d'),1/bw,0)});gl.bindTexture(gl.TEXTURE_2D,FXG.t[1]);pass(FXG.blur,FXG.fb[0],bw,bh,pr=>{gl.uniform1i(U(pr,'s'),0);gl.uniform2f(U(pr,'d'),0,1/bh)})}
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,FXG.t[0]);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FXG.src);
+ pass(FXG.comp,null,W,H2,pr=>{gl.uniform1i(U(pr,'s'),0);gl.uniform1i(U(pr,'b'),1);gl.uniform1f(U(pr,'t'),time);gl.uniform1f(U(pr,'on'),1);gl.uniform2f(U(pr,'r'),W,H2)})}
+// keep it smooth: if frames get slow, fall back to the standard look and say so
+function fxWatch(dt){if(!FXG.on)return;FXG.ft.push(dt);if(FXG.ft.length>90){let avg2=FXG.ft.reduce((a,b)=>a+b,0)/FXG.ft.length;FXG.ft=[];if(avg2>34){if(++FXG.slow>=3){fxOff();toast(t('gfxSlow'))}}else FXG.slow=0}}
+function setGfx(g){FXG.want=g==='cine';lsSet('genesisGfx',g);if(FXG.want)fxInit();else fxOff();for(const b of qa('#gfxSeg button'))b.classList.toggle('on',b.dataset.g===g);toast(t(FXG.on?'gfxOnT':'gfxOffT'))}
+
+for(const b of qa('#gfxSeg button')){b.onclick=()=>setGfx(b.dataset.g);b.classList.toggle('on',(b.dataset.g==='cine')===FXG.want)}
 // =============================================================== STARTUP + LOOP (watchdog keeps a visible error panel; saves are never erased)
 // Load order: this page's save, else an original-format save (upgraded in memory; the original stays untouched under its old key), else a new world.
 let upgradedAtBoot=false;
@@ -1637,7 +1744,7 @@ if(upgradedAtBoot)setTimeout(()=>toast(t('upgraded')),900);
 kBoot();
 setInterval(checkpoint,30000);addEventListener('pagehide',checkpoint);
 let last=G.performance?performance.now():0,credit=0,tps=0,tcount=0,tmark=last;
-function frame(ts){let dt=clamp(ts-last,0,100);credit+=dt*.03*+$('speed').value;time+=dt/1000;last=ts;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--;tcount++}if(ts-tmark>1000){tps=tcount*1000/(ts-tmark);tcount=0;tmark=ts}credit=run?Math.min(credit,100):0;draw();frames++;requestAnimationFrame(frame)}
+function frame(ts){let dt=clamp(ts-last,0,100);credit+=dt*.03*+$('speed').value;time+=dt/1000;last=ts;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--;tcount++}if(ts-tmark>1000){tps=tcount*1000/(ts-tmark);tcount=0;tmark=ts}credit=run?Math.min(credit,100):0;{let d0=G.performance?performance.now():0;draw();fxWatch((G.performance?performance.now():0)-d0)}frames++;requestAnimationFrame(frame)}
 draw();requestAnimationFrame(frame);
 setTimeout(()=>{if(frames<3&&!G.__genesisError){let b=$('boot');b.hidden=false;b.innerHTML='<b>The aquarium has not started · El acuario no ha arrancado.</b><pre>Frames: '+frames+' · canvas '+$('sea').width+'×'+$('sea').height+' · tick '+s.t+'</pre><button onclick="location.reload()">Retry · Reintentar</button>'}},3000);
 </script></html>

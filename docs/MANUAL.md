@@ -15,6 +15,35 @@ On an iPhone, open the web page in Safari, tap **Share**, then **Add to Home Scr
 
 ---
 
+## ✨ Graphics: fish shaped by their genes
+
+![Before: every fish the same shape](manual/g-before-zoom.png)
+
+![After: fish shaped by their genes, glow, kelp in the current](manual/g-after-zoom.png)
+
+**Every species has its own body plan**: a forked, fan, lyre or spade tail; bars, spots, a glowing lateral line, a two-tone back or diagonal bands; and its own fin style and second colour. Within a species, **each fish's genes shape its body**:
+
+| Gene | What you see |
+| --- | --- |
+| Speed | a longer, slimmer body and a bigger tail |
+| Vision | bigger eyes |
+| Learning | a taller dorsal fin |
+| Curiosity | an angler's lure on its head |
+| Imagination | a bolder pattern |
+| Grown neurons (3 or more) | whiskers |
+
+A row of **light organs** along the belly glows cyan or magenta when a fish talks, and so does its lure. When a new species appears, you can see it.
+
+**The world has depth:** distant rock spires and kelp forests drift behind, sand ripples, rocks and glowing coral fans on the seabed, and **kelp that sways with the simulated currents**, so whirlpools bend it. Soft out-of-focus particles float in front.
+
+![The seabed, kelp and glow](manual/g-after-seabed.png)
+
+**Cinematic graphics** (World controls › Graphics) add a GPU pass: glow on everything that shines, light shafts through the water, a gentle refraction wobble, colour fringing at the edges and film grain. If your device ever slows down it switches itself to **Standard** and tells you.
+
+![The whole tank, cinematic](manual/g-after-wide.png)
+
+---
+
 ## 🎮 Play: lead a species, raise a fish
 
 Genesis is now a game you play, not only an aquarium you watch. Tap **🎮 Play** (the gold button in the dock on a phone, or beside EN/ES on a computer) to open the hub.
