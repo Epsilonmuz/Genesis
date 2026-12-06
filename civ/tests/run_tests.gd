@@ -74,6 +74,23 @@ func _initialize() -> void:
         ev.append(e.text)
     print("STAT recent events: ", " | ".join(PackedStringArray(ev)))
 
+    # survival across several seeds (balance)
+    var alive_seeds := 0
+    for sd in [1, 2, 3, 4]:
+        var w = Sim.new()
+        w.generate(sd)
+        var acts := [0, 0, 0, 0, 0, 0, 0]
+        while w.time < 60.0 * 20.0:
+            w.step(0.1)
+            if int(w.time * 10) % 50 == 0:
+                for q in w.people:
+                    if q.alive:
+                        acts[q.intent] += 1
+        print("STAT seed %d after 20 days: population %d, births %d, deaths %d, intents %s" % [sd, w.population(), w.births, w.deaths, str(acts)])
+        if w.population() >= 10:
+            alive_seeds += 1
+    check(alive_seeds >= 3, "tribes survive and grow on most islands (%d of 4)" % alive_seeds)
+
     # determinism: same seed, same world
     var a = Sim.new()
     var b = Sim.new()

@@ -411,7 +411,7 @@ func senses(pp: Person) -> PackedFloat32Array:
 func _live(pp: Person, dt: float, nt: float) -> void:
     var t: Dictionary = tribes[pp.tribe]
     pp.age += dt / DAY
-    pp.hunger = minf(1.0, pp.hunger + 0.011 * dt)
+    pp.hunger = minf(1.0, pp.hunger + 0.0085 * dt)
     pp.fear = maxf(0.0, pp.fear - 0.1 * dt)
     if pp.hunger >= 1.0:
         pp.starving += dt
@@ -423,6 +423,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         return
     pp.think_t -= dt
     if pp.think_t <= 0.0:
+        # a task ends when it is done or takes too long; then the person learns from how it went and decides again
         pp.think_t = 1.0
         # learn from what happened since the last decision, then decide again
         pp.brain.learn(pp.reward)
@@ -432,6 +433,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         pp.brain.think(inp)
         pp.intent = pp.brain.choose(rng)
         pp.target = -1
+        pp.think_t = [14.0, 14.0, 14.0, 14.0, 10.0, 12.0, 4.0][pp.intent]
         if pp.hunger > 0.7:
             pp.reward -= 0.3 * pp.hunger
         if pp.energy < 0.15 and pp.intent != 5:
@@ -470,6 +472,10 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                     t.gathered[nd.t] += got
                     pp.skills[sk] = minf(1.0, pp.skills[sk] + 0.004 * dt * (1.0 - pp.skills[sk]))
                     pp.energy = maxf(0.0, pp.energy - 0.004 * dt)
+                    if pp.carry_a >= _cap(t) - 0.01 or nd.amt < 0.5:
+                        pp.think_t = 0.0
+                else:
+                    pp.think_t = 0.0
         3:
             if at_home:
                 if pp.carry_a > 0.0:
@@ -480,6 +486,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                     pp.reward += 0.3 + 0.7 * need
                     pp.carry_a = 0.0
                     pp.carry_t = -1
+                pp.think_t = 0.0
             else:
                 moving = _walk(pp, home.x, home.y, dt)
         4:
@@ -489,18 +496,25 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                 pp.carry_a -= 1.0
                 if pp.carry_a <= 0.0:
                     pp.carry_t = -1
+                if pp.hunger < 0.15:
+                    pp.think_t = 0.0
             elif at_home and t.stock[FOOD] >= 1.0:
                 _eat(pp, value)
                 t.stock[FOOD] -= 1.0
+                if pp.hunger < 0.15:
+                    pp.think_t = 0.0
             elif not at_home:
                 moving = _walk(pp, home.x, home.y, dt)
-            pp.think_t = minf(pp.think_t, 0.3)
+            else:
+                pp.think_t = 0.0
         5:
             if at_home or Vector2(pp.x, pp.z).distance_to(home) < 4.0:
                 var before := pp.energy
                 pp.energy = minf(1.0, pp.energy + (0.06 + 0.06 * nt) * dt * (1.2 if t.tech.has("fire") else 1.0))
                 pp.reward += (pp.energy - before) * (2.0 if before < 0.4 else 0.4)
                 _teach(pp, dt)
+                if pp.energy > 0.97 and nt < 0.5:
+                    pp.think_t = 0.0
             else:
                 moving = _walk(pp, home.x, home.y, dt)
         6:
