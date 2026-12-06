@@ -1,5 +1,9 @@
 # Genesis
 
+## [Launch Genesis Cortex](https://epsilonmuz.github.io/Genesis/cortex.html)
+
+Inspect spiking neurons, test delayed reward and remove a feedback connection to see what memory it supports. [Experiments, controls, and research roadmap](docs/CORTEX.md).
+
 ## [Launch Genesis Minds](https://epsilonmuz.github.io/Genesis/minds.html)
 
 Watch abstract agents evolve a shared code, test their coordination and teach a symbol. [Experiment guide and research](docs/MINDS.md)
