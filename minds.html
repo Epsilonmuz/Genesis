@@ -59,18 +59,18 @@ function evolve(w){
  }
  w.archive=w.archive.slice(-128)
 }
-function top(w){const a=w.teams.map(p=>score(p,w.rule));return a.indexOf(Math.max(...a))}
-if(typeof module!=='undefined')module.exports={fresh,evolve,score,shuffled,top,answer,target}
+function bestIndex(w){const a=w.teams.map(p=>score(p,w.rule));return a.indexOf(Math.max(...a))}
+if(typeof module!=='undefined')module.exports={fresh,evolve,score,shuffled,top:bestIndex,answer,target}
 else start()
 function start(){
  const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v,pct=n=>(100*n/16).toFixed(1)+'%',key='genesis.minds.1'
  let w=fresh(),running=true,selected=-1,old=null,trial=0,audio=null,sound=false,archiveKey=''
  try{const stored=JSON.parse(localStorage.getItem(key));if(stored?.teams?.length===144)w=stored}catch{}
- const active=()=>old||{p:w.teams[selected<0?top(w):selected],rule:w.rule}
+ const active=()=>old||{p:w.teams[selected<0?bestIndex(w):selected],rule:w.rule}
  function persist(){try{localStorage.setItem(key,JSON.stringify(w))}catch{put('status','Local save unavailable. Export to keep a copy.')}}
  function clear(){old=null;selected=-1;w.history=[];put('reply','Choose a symbol.')}
  function render(){
-  const winner=top(w),i=selected<0?winner:selected,{p,rule:r}=active(),n=score(p,r),b=shuffled(p,r),x=trial%4,y=Math.floor(trial/4)%4
+  const winner=bestIndex(w),i=selected<0?winner:selected,{p,rule:r}=active(),n=score(p,r),b=shuffled(p,r),x=trial%4,y=Math.floor(trial/4)%4
   put('run',running?'Pause':'Resume');put('gen',w.g);put('best',pct(score(w.teams[winner],w.rule)));put('control',pct(shuffled(w.teams[winner],w.rule)));put('count',w.archive.length)
   $('cell').value=old?'':i;$('teach').value=w.teach
   put('auto',w.auto?'Auto puzzles on':'Auto puzzles off')
