@@ -1,0 +1,11 @@
+# Genesis Wilds
+
+A playable successor to the Cortex arena. Teach Nomi by tapping the resource you would gather. It makes the trip and stores the demonstration. **Let Nomi try** rolls a new layout, asks its learned policy to choose, and awards a seal for a successful solo delivery. **Next quest** rotates through food, water, and repair fiber. Travel freely among Lumen Grove, Ember Expanse, and Aurora Shelf. The three worlds have different obstacles, travel speeds, and resource profiles as well as different scenery. Fill the nine seals in the journal.
+
+The game ships one self-contained page, with no external assets, account requirement, or telemetry. Browser storage retains learned weights, supplies, and journal seals. Sound is opt-in and synthesized on-device. A small observation and action system is deliberately explainable: the creature learns selection, while an independent visibility-graph navigator controls safe movement around obstacles. It does not learn obstacle navigation or human language.
+
+## What is learned
+
+For each of three quest contexts, four learned weights score a resource using its three scanner traits and distance from camp. A tapped demonstration applies softmax cross-entropy updates against the other visible resources. At test time a greedy policy selects one resource with these weights; no success threshold is involved in selection. The score rule checks delivered traits against 0.67 only afterward. The policy can learn the wrong choice and can be corrected by demonstrations. Resource identities and world names are excluded from the score; the scanner traits and geometry can transfer. Untrained ties use the independently seeded order of the shuffled candidates.
+
+Run `node --test wilds.test.cjs`. The fixed transfer test uses three correct demonstrations per quest in Grove, then tests unchanged weights on 180 held-out decisions across the other two worlds. The trained policy succeeds in 180; the untrained tie baseline succeeds in 53. This is evidence for trait transfer inside this game, not general intelligence. Tests also verify that bad demonstrations change the policy, correcting them changes it back, maps remain navigable, and only solo success earns a seal.

@@ -1,0 +1,234 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Genesis Wilds · Teach a creature</title>
+<style>
+:root{color-scheme:dark;--night:#080c19;--card:#111a2b;--line:#2f3e5d;--muted:#aebad0;--text:#f5f8ff;--accent:#75f6cf}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#263553,#080c19 65%);color:var(--text);font:16px/1.45 system-ui}main{max-width:1180px;margin:auto;padding:19px clamp(12px,4vw,44px) 50px}.brand,.tag,small{font:650 .72rem/1.25 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}header{margin:0 0 14px}h1{font-size:clamp(2.95rem,10vw,6rem);letter-spacing:-.08em;line-height:.89;margin:7px 0 9px}h2{font-size:1.04rem;margin:0 0 5px}p{color:var(--muted);margin:0 0 8px}a{color:var(--accent)}.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}.panel,.play{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:17px;padding:12px}.stack{display:grid;align-content:start;gap:12px}.worlds,.buttons,.track,.lessons{display:flex;flex-wrap:wrap;gap:7px}.worlds{margin:0 0 9px}.buttons{margin:8px 0}.screen{position:relative;height:clamp(350px,52vw,553px);overflow:hidden;isolation:isolate;border:1px solid var(--line);border-radius:14px;background:#0b1424}canvas{width:100%;height:100%;display:block}.screen-copy{position:absolute;left:12px;top:10px;pointer-events:none;text-shadow:0 2px 8px black}.screen-copy strong{display:block;font-size:clamp(1.25rem,5.2vw,2.5rem);letter-spacing:-.065em;line-height:1.1}.screen-copy small{font-size:.61rem}.target{position:absolute;transform:translate(-50%,-50%);background:#10162dc4;border:1px solid #e3f5ff7a;color:#fff;box-shadow:0 0 15px #bbd9ff35;backdrop-filter:blur(3px);font-size:.8rem;padding:3px 6px;min-width:52px;min-height:47px;max-width:112px;line-height:1.05;border-radius:13px}.target span{display:block;font-size:1rem;margin:0 0 3px;text-shadow:0 0 8px currentColor}.target.highlight{border-color:#fff;border-width:2px;box-shadow:0 0 0 3px #ffffff30}.target.gone{visibility:hidden}button{min-height:44px;padding:7px 12px;border-radius:9px;background:#263653;border:1px solid #455b7e;color:var(--text);font:650 .86rem system-ui;cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:2px}button:disabled{cursor:wait;opacity:.7}button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#172d42}.primary{background:var(--accent);color:#0a2631;border-color:var(--accent);font-weight:780}.objective{display:flex;gap:9px;align-items:center;background:#17233a;border-radius:12px;padding:9px 11px;margin:0 0 9px}.objective strong{display:block;line-height:1.22}.objective p{font-size:.81rem;margin:0}.sigil{font-size:1.45rem}.report{min-height:62px;padding:8px 9px;margin-top:8px;border-radius:9px;background:#0b1526;color:#d9e8ff;font-size:.88rem}.report strong{color:var(--accent)}.lessons{margin:6px 0}.chip{display:inline-flex;gap:5px;align-items:center;background:#192842;border:1px solid #304462;border-radius:20px;padding:4px 8px;color:#e1edff;font:600 .75rem system-ui}.progress-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:.87rem;border-bottom:1px solid #2b3850}.progress-row span:last-child{color:var(--accent);font-family:ui-monospace,monospace}.resources{margin:7px 0 0}.res{display:grid;grid-template-columns:minmax(85px,1.3fr) repeat(3, minmax(36px,1fr));gap:3px;align-items:center;padding:4px 0;font-size:.77rem}.meter{text-align:center;color:var(--muted);font:600 .73rem ui-monospace,monospace}.res-head{color:var(--muted);font-size:.69rem}.loot{font-size:.8rem;color:var(--muted);margin-top:7px}.subtle{font-size:.83rem}.smallbtn{min-height:44px}.footer{margin-top:15px;font-size:.84rem}.wrap{overflow-wrap:anywhere}@media(max-width:740px){.grid{grid-template-columns:1fr}.play{padding:8px}.screen{height:clamp(325px,95vw,445px)}.worlds button{padding-inline:9px}.objective{margin-bottom:7px}header p{font-size:.95rem}.target{font-size:.70rem;min-height:44px;min-width:47px;max-width:80px}}
+</style></head><body><main>
+<header><div class="brand">EPSILON / GENESIS / FIELD GUIDE</div><h1>Genesis Wilds</h1><p>Raise a little explorer. Show it what to gather, then see if it remembers in another world.</p></header>
+<div class="grid"><section class="play">
+<nav class="worlds" aria-label="Choose a world" id="worlds"></nav>
+<div class="objective"><span class="sigil" id="sigil"></span><div><strong id="quest"></strong><p id="worldHint"></p></div></div>
+<div class="screen" id="screen"><canvas id="map" aria-label="Illustrated world map, with resource buttons overlaid"></canvas><div aria-hidden="true" class="screen-copy"><small id="worldTag"></small><strong id="worldName"></strong></div><div id="markers"></div></div>
+<div class="buttons"><button class="primary" id="solo">Let Nomi try</button><button id="next">Next quest</button><button id="sound" aria-pressed="false">Sound off</button></div>
+<div class="report" id="report" role="status"></div>
+</section><div class="stack">
+<section class="panel"><h2>Teach Nomi</h2><p class="subtle">Tap a resource on the map to show Nomi what you’d bring back. Then tap <strong>Let Nomi try</strong>: the resource spots move, and Nomi chooses without you.</p><div class="lessons" id="lessons"></div><p class="subtle" id="tip"></p></section>
+<section class="panel"><h2>Field journal <span id="stars"></span></h2><p class="subtle">Earn one seal per quest in each world by letting Nomi finish it without help.</p><div id="journal"></div><p class="loot" id="stock"></p></section>
+<section class="panel"><h2>Resource scanner</h2><p class="subtle">A useful haul has at least 67 for the camp’s current need. The same traits appear in different materials across worlds.</p><div class="resources" id="scanner"></div></section>
+</div></div>
+<p class="footer">Lessons and seals stay in this browser. <a href="./cortex-body.html">Backstage: the earlier body lab</a>.</p>
+</main><script>
+'use strict';
+const Wild=(()=>{
+ const needs=[{name:'Feed the camp',key:'Food',mark:'◈',color:'#f9c578'},{name:'Cool the reactor',key:'Water',mark:'◉',color:'#82ddff'},{name:'Mend the shelter',key:'Fiber',mark:'✦',color:'#a5ffc3'}];
+ const worlds=[
+  {name:'Lumen Grove',short:'Grove',tag:'01 · BIOLUMINESCENT FOREST',hint:'Spore pools, living roots and lantern fruit',colors:['#08162c','#18395a','#56e6c3','#ebbbff'],speed:1,rocks:[[.50,.39,.07],[.30,.67,.07]],items:[['Lanternfruit',.98,.15,.19],['Mist Pearl',.12,.98,.16],['Silkroot',.10,.14,.97],['Honeycap',.76,.31,.28],['Glass Spore',.27,.31,.30]]},
+  {name:'Ember Expanse',short:'Ember',tag:'02 · COPPER DESERT',hint:'Hot wind, dunes and scarce water',colors:['#2b1527','#7f3d45','#ffb176','#f7dfb4'],speed:.84,rocks:[[.28,.45,.10],[.68,.57,.082],[.42,.27,.060]],items:[['Cinder Fig',.92,.17,.30],['Dewglass',.08,.86,.29],['Copper Reed',.18,.20,.94],['Water Cactus',.31,.72,.31],['Fool’s Gold',.34,.14,.28]]},
+  {name:'Aurora Shelf',short:'Aurora',tag:'03 · FROZEN MOON',hint:'Ice rifts, charged snow and glacial blue',colors:['#0c1836','#234873','#7de5ff','#bdb0ff'],speed:.92,rocks:[[.37,.48,.10],[.67,.33,.063],[.72,.69,.057]],items:[['Frostberry',.89,.23,.22],['Melt Crystal',.16,.96,.22],['Star Thread',.26,.16,.88],['Glow Algae',.70,.32,.12],['Hollow Ice',.14,.35,.29]]}
+ ];
+ const camp=[.5,.83],min=.67;
+ function rng(seed){let t=seed>>>0;return()=>{t=(t+0x6D2B79F5)|0;let x=Math.imul(t^t>>>15,1|t);x=(x+Math.imul(x^x>>>7,61|x))^x;return ((x^x>>>14)>>>0)/4294967296;};}
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ function safe(p,rocks,extra=0){return !rocks.some(k=>dist(p,k)<k[2]+extra);}
+ function field(world,turn){
+  const r=rng((world+1)*110913+Math.imul(turn+1,508297));
+  const w=worlds[world],places=[],items=w.items.map(([name,...traits],id)=>({name,traits,id,tie:r()}));
+  for(let n=0;n<5;n++){
+   let p;for(let j=0;j<500;j++){const q=[.16+r()*.68,.20+r()*.48];if(safe(q,w.rocks,.065)&&dist(q,camp)>.19&&!places.some(v=>dist(v,q)<.155)){p=q;break;}}
+   if(!p){const points=[];for(let y=.2;y<=.67;y+=.045)for(let x=.14;x<=.86;x+=.05)if(safe([x,y],w.rocks,.05)&&dist([x,y],camp)>.18)points.push([x,y]);p=points.sort((a,b)=>Math.min(...places.map(q=>dist(b,q)))-Math.min(...places.map(q=>dist(a,q))))[0];}
+   places.push(p);
+  }
+  return items.map((x,i)=>({...x,p:places[i]})).sort((a,b)=>a.tie-b.tie);
+ }
+ // Each of three goals has independent weights over sensed resource traits and travel distance.
+ function fresh(){return {w:Array.from({length:3},()=>[0,0,0,0]),lessons:[0,0,0],badges:[0,0,0],stock:[0,0,0],streak:0,best:0,turn:0};}
+ const features=item=>[...item.traits,dist(item.p,camp)];
+ function probs(brain,goal,items){const z=items.map(item=>features(item).reduce((v,x,i)=>v+x*brain.w[goal][i],0)),m=Math.max(...z),p=z.map(v=>Math.exp(v-m)),sum=p.reduce((a,b)=>a+b,0);return p.map(v=>v/sum);}
+ function choose(brain,goal,items){const p=probs(brain,goal,items);return items[p.indexOf(Math.max(...p))];}
+ function teach(brain,goal,items,id){
+  const target=items.findIndex(i=>i.id===id);if(target<0)return false;
+  for(let n=0;n<5;n++){
+   const p=probs(brain,goal,items);
+   for(let j=0;j<4;j++){
+    const g=items.reduce((sum,item,i)=>sum+((i===target?1:0)-p[i])*features(item)[j],0);
+    brain.w[goal][j]=Math.max(-12,Math.min(12,.998*brain.w[goal][j]+(j===3?.24:1.15)*g));
+   }
+  }
+  brain.lessons[goal]++;return true;
+ }
+ function deliver(brain,world,goal,item,solo){
+  const score=item.traits[goal],ok=score>=min;const before=brain.badges[world];brain.stock[goal]+=Math.round(100*score);
+  if(solo){brain.streak=ok?brain.streak+1:0;brain.best=Math.max(brain.best,brain.streak);if(ok)brain.badges[world]|=1<<goal;}
+  return {score,ok,newBadge:before!==brain.badges[world]};
+ }
+ function segment(a,b,rocks){return Array.from({length:25},(_,i)=>a.map((x,j)=>x+(b[j]-x)*i/24)).every(p=>safe(p,rocks,.026));}
+ function route(a,b,rocks){
+  const nodes=[a,b,...rocks.flatMap(([x,y,r])=>Array.from({length:10},(_,i)=>[x+Math.cos(i*Math.PI/5)*(r+.060),y+Math.sin(i*Math.PI/5)*(r+.060)]))].filter((p,i)=>i<2||(p[0]>.07&&p[0]<.93&&p[1]>.10&&p[1]<.91&&safe(p,rocks,.026)));
+  const d=nodes.map((_,i)=>i?Infinity:0),prev=[],seen=new Set();
+  for(let pass=0;pass<nodes.length;pass++){let i=-1;for(let j=0;j<nodes.length;j++)if(!seen.has(j)&&(i<0||d[j]<d[i]))i=j;if(i<0||!Number.isFinite(d[i])||i===1)break;seen.add(i);
+   for(let j=0;j<nodes.length;j++)if(!seen.has(j)&&segment(nodes[i],nodes[j],rocks)){const alt=d[i]+dist(nodes[i],nodes[j]);if(alt<d[j]){d[j]=alt;prev[j]=i;}}
+  }
+  if(!Number.isFinite(d[1]))return null;
+  const path=[];for(let i=1;i!==undefined;i=prev[i])path.unshift(nodes[i]);return path;
+ }
+ function restore(raw){
+  if(!raw||!Array.isArray(raw.w)||raw.w.length!==3||raw.w.some(v=>!Array.isArray(v)||v.length!==4||v.some(x=>typeof x!=='number'||!Number.isFinite(x)||Math.abs(x)>12)))return fresh();
+  for(const name of ['lessons','badges','stock'])if(!Array.isArray(raw[name])||raw[name].length!==3||raw[name].some(x=>!Number.isSafeInteger(x)||x<0)||(name==='badges'&&raw[name].some(x=>x>7)))return fresh();
+  if(['turn','streak','best'].some(k=>!Number.isSafeInteger(raw[k])||raw[k]<0))return fresh();
+  return raw;
+ }
+ return {worlds,needs,camp,min,field,dist,safe,segment,route,fresh,choose,teach,deliver,restore,probs,rng};
+})();
+
+</script><script>
+const Art=(()=>{
+ function circle(g,x,y,r,c){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();}
+ function ellipse(g,x,y,rx,ry,c){g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fillStyle=c;g.fill();}
+ function glow(g,x,y,r,c){const a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,c+'d0');a.addColorStop(.23,c+'48');a.addColorStop(1,c+'00');circle(g,x,y,r,a);}
+ function poly(g,p,c,stroke){g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=c;g.fill();if(stroke){g.strokeStyle=stroke;g.lineWidth=1;g.stroke();}}
+ function bg(w,h,id){
+  const lay=document.createElement('canvas');lay.width=w;lay.height=h;const g=lay.getContext('2d'),r=Wild.rng(3764+7*id);
+  const [dark,mid,lit,lit2]=Wild.worlds[id].colors,d=g.createLinearGradient(0,0,w,h);d.addColorStop(0,mid);d.addColorStop(.68,dark);d.addColorStop(1,mid);g.fillStyle=d;g.fillRect(0,0,w,h);
+  glow(g,w*.72,h*.08,h*.43,lit2);glow(g,w*.15,h*.77,h*.50,lit);
+  if(id===2){glow(g,w*.77,h*.21,h*.28,lit2);circle(g,w*.78,h*.18,h*.082,'#c2d8f6');circle(g,w*.808,h*.163,h*.083,'#375880');}
+  for(let k=0;k<15;k++){
+   const y=h*(.12+k*.063),damp=(.08+r()*.13)*h;
+   g.beginPath();g.moveTo(0,y);g.bezierCurveTo(w*.31,y-damp,w*.67,y+damp,w,y-damp*.6);g.lineTo(w,y+20);g.bezierCurveTo(w*.62,y+damp+20,w*.26,y-damp+24,0,y+20);g.closePath();
+   g.fillStyle=(k%2?lit:lit2)+(id===1?'20':'10');g.fill();
+  }
+  for(let i=0;i<270;i++){const x=r()*w,y=r()*h,q=.35+r()*2.2;ellipse(g,x,y,id===1?q*2:q,q*.66,r()<.7?lit+'2a':lit2+'45');}
+  for(let i=0;i<23;i++){
+   const edge=i%2===0,x=(edge?r()*.115:.88+r()*.12)*w,y=(.13+r()*.9)*h,s=(11+r()*20);
+   ellipse(g,x+4,y+9,s*.76,s*.26,'#04091590');
+   if(id===0){
+    poly(g,[[x-3,y+12],[x-3,y-s*.53],[x+4,y-s*.78],[x+5,y+11]],'#232a46');
+    for(let j=0;j<3;j++){const yy=y-s*.32-j*s*.42;poly(g,[[x-s*.55+j*2,yy+3],[x+2,yy-s*.81],[x+s*.58-j*2,yy+4],[x+4,yy+s*.15]],['#13535d','#237779','#39978f'][j]);}
+    circle(g,x-4,y-s*.5,1.8,lit);
+   }else if(id===1){
+    poly(g,[[x-s*.7,y],[x-s*.35,y-s*.55],[x+s*.24,y-s*.82],[x+s*.67,y-s*.25],[x+s*.52,y+5]],'#623846');
+    poly(g,[[x-s*.35,y-s*.55],[x+s*.24,y-s*.82],[x+s*.38,y-s*.43],[x-s*.05,y-s*.25]],'#bd6460');
+    g.fillStyle='#f4b28366';g.fillRect(x-s*.41,y-s*.31,s*.45,1);
+   }else{
+    poly(g,[[x-s*.53,y],[x-s*.61,y-s*.30],[x+s*.0,y-s*1.14],[x+s*.4,y-s*.76],[x+s*.57,y-.1*s]],'#345f8a',lit+'68');
+    poly(g,[[x-s*.24,y-s*.16],[x+s*.0,y-s*1.14],[x+s*.37,y-s*.77],[x+s*.10,y-.10*s]],'#99dfff63');
+   }
+  }
+  for(const [fx,fy,kr] of Wild.worlds[id].rocks){
+   const x=fx*w,y=fy*h,rx=kr*w,ry=kr*h;
+   ellipse(g,x,y+5,rx+5,ry+3,'#050b194f');ellipse(g,x,y,rx,ry,id===0?'#172d54':id===1?'#743c4a':'#11213c');
+   g.lineWidth=1;g.strokeStyle=lit+'79';g.stroke();
+   for(let j=0;j<7;j++){const a=j*Math.PI*.286,dx=Math.cos(a),dy=Math.sin(a);poly(g,[[x+dx*rx*.88,y+dy*ry*.88],[x+dx*rx*.25-dy*6,y+dy*ry*.25+dx*4],[x-dy*3,y+dx*5]],j%2?lit+'3e':lit2+'45');}
+  }
+  const v=g.createRadialGradient(w*.51,h*.56,Math.min(w,h)*.20,w*.51,h*.56,Math.max(w,h)*.81);v.addColorStop(0,'#04071300');v.addColorStop(1,'#030716bb');g.fillStyle=v;g.fillRect(0,0,w,h);
+  return lay;
+ }
+ function creature(g,x,y,dir,t,moving,carrying,c){
+  const b=moving?Math.cos(t*13)*2:Math.sin(t*4)*1.1;
+  ellipse(g,x,y+13,19,7,'#030917aa');glow(g,x,y,37,c);
+  g.save();g.translate(x,y+b);g.scale(dir,1);
+  for(let j=-1;j<2;j++){
+   const x=j*8,step=moving?Math.sin(t*15+j*2)*4:0;
+   g.strokeStyle='#6ba7b7';g.lineWidth=2;g.beginPath();g.moveTo(x,5);g.lineTo(x+step+2,14);g.stroke();circle(g,x+step+2,14,2.3,'#bacfdb');
+  }
+  const body=g.createLinearGradient(0,-14,1,12);body.addColorStop(0,'#edfaff');body.addColorStop(.43,c);body.addColorStop(1,'#3e7799');
+  ellipse(g,0,0,16,11,body);g.strokeStyle='#e5ffff';g.lineWidth=1;g.stroke();
+  ellipse(g,6,-1,9,6,'#102138');circle(g,9,-2,3,'#f5ffff');circle(g,9.8,-2,.9,'#d3e6ff');
+  g.strokeStyle=c;g.beginPath();g.moveTo(-2,-9);g.quadraticCurveTo(-6,-16,-2,-19);g.stroke();circle(g,-2,-19,2.9,c);
+  if(carrying){glow(g,-9,-11,18,carrying);poly(g,[[-14,-11],[-10,-17],[-4,-14],[-6,-8]],carrying);}
+  g.restore();
+ }
+ return {bg,glow,circle,ellipse,poly,creature};
+})();
+
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('map'),g=canvas.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const key='genesis-wilds:v1';
+let save=Wild.fresh();
+try{save=Wild.restore(JSON.parse(localStorage.getItem(key)));}catch{}
+let world=0,goal=0,items=[],job=null,p=Wild.camp,fx=[],direction=1,background=null,cached='',sound=false,ac,last=0,elapsed=0,t=0;
+function persist(){try{localStorage.setItem(key,JSON.stringify(save));}catch{}}
+function announce(a,b=''){const n=document.createElement('strong');n.textContent=a;$('report').replaceChildren(n,document.createTextNode(b?' '+b:''));}
+const names=Wild.needs.map(n=>n.key),pct=n=>Math.round(100*n);
+const pop=n=>[0,1,2].filter(i=>n & 1<<i).length;
+function tone(win){
+ if(!sound||!ac)return;const notes=win?[392,494,659]:[330,247];
+ for(let k=0;k<notes.length;k++){const at=ac.currentTime+.085*k,o=ac.createOscillator(),v=ac.createGain();o.type='sine';o.frequency.value=notes[k];v.gain.setValueAtTime(.001,at);v.gain.exponentialRampToValueAtTime(.065,at+.017);v.gain.exponentialRampToValueAtTime(.001,at+.17);o.connect(v).connect(ac.destination);o.start(at);o.stop(at+.18);}
+}
+function setWorld(i){if(job)return;world=i;document.documentElement.style.setProperty('--accent',Wild.worlds[world].colors[2]);changeField();announce('You’re in '+Wild.worlds[i].name+'.','Nomi brought everything you taught it.');}
+const worldButtons=Wild.worlds.map((w,i)=>{const b=document.createElement('button');b.textContent=w.short;b.setAttribute('aria-label','Travel to '+w.name);b.onclick=()=>setWorld(i);$('worlds').append(b);return b;});
+function refresh(){
+ const w=Wild.worlds[world],need=Wild.needs[goal];
+ $('worldName').textContent=w.name;$('worldTag').textContent=w.tag;$('worldHint').textContent=w.hint;$('quest').textContent=need.name;$('sigil').textContent=need.mark;$('sigil').style.color=need.color;
+ worldButtons.forEach((b,i)=>{b.disabled=!!job;b.setAttribute('aria-pressed',String(i===world));});
+ $('solo').disabled=$('next').disabled=!!job;
+ $('lessons').replaceChildren(...Wild.needs.map((n,i)=>{const x=document.createElement('span');x.className='chip';x.textContent=n.mark+' '+n.key+' '+save.lessons[i];return x;}));
+ const options=items.filter(it=>it.traits[goal]>=Wild.min);
+ $('tip').textContent=!save.lessons[goal]?'First lesson: try '+options[0].name+'.':save.lessons[goal]+' demonstrations for '+need.key.toLowerCase()+'. Training follows your example, even if it’s a bad one.';
+ $('stars').textContent=' · '+save.badges.reduce((n,v)=>n+pop(v),0)+'/9';
+ $('journal').replaceChildren(...Wild.worlds.map((z,i)=>{const row=document.createElement('div');row.className='progress-row';const title=document.createElement('span'),v=document.createElement('span');title.textContent=z.name;v.textContent=[0,1,2].map(j=>save.badges[i] & (1<<j)?'◆':'◇').join(' ');v.setAttribute('aria-label',pop(save.badges[i])+' of 3 seals');row.append(title,v);return row;}));
+ $('stock').textContent='Camp stock · '+names.map((n,i)=>n+' '+save.stock[i]).join(' / ')+' · Best solo streak '+save.best;
+ const sc=$('scanner');sc.replaceChildren();
+ for(const [name,...vals] of [['Resource',...names],...items.map(x=>[x.name,...x.traits.map(pct)])]){const row=document.createElement('div');row.className='res';const a=document.createElement('span');a.textContent=name;row.append(a);vals.forEach((x,i)=>{const e=document.createElement('span');e.className='meter';e.textContent=x;if(i===goal&&typeof x==='number'&&x>=67)e.style.color='var(--accent)';row.append(e);});sc.append(row);}
+}
+function marker(it){
+ const b=document.createElement('button'),ico=document.createElement('span'),primary=it.traits.indexOf(Math.max(...it.traits));b.className='target';b.dataset.id=it.id;ico.textContent=Wild.needs[primary].mark;ico.style.color=Wild.needs[primary].color;b.append(ico,document.createTextNode(it.name));b.style.left=it.p[0]*100+'%';b.style.top=it.p[1]*100+'%';b.setAttribute('aria-label','Show '+it.name);b.onclick=()=>trip(it,false);return b;
+}
+function color(it){return Wild.needs[it.traits.indexOf(Math.max(...it.traits))].color;}
+function paintMarkers(){ $('markers').replaceChildren(...items.map(marker));}
+function changeField(){items=Wild.field(world,save.turn++);p=Wild.camp;persist();paintMarkers();refresh();}
+function trip(item,auto){
+ if(job)return;
+ const outbound=Wild.route(Wild.camp,item.p,Wild.worlds[world].rocks);
+ if(!outbound){announce('That path is blocked.','Try a new quest to scout another map.');return;}
+ p=Wild.camp;
+ job={item,auto,outbound,path:outbound,i:1,returning:false,hold:0};
+ $('markers').querySelectorAll('button').forEach(b=>{b.disabled=true;if(+b.dataset.id===item.id)b.classList.add('highlight');});refresh();
+ announce(auto?'Nomi chose '+item.name+'.':'Nomi is following your example.','Watch it bring '+item.name+' back to camp.');
+}
+function end(){
+ const {item,auto}=job;job=null;
+ if(!auto)Wild.teach(save,goal,items,item.id);
+ const result=Wild.deliver(save,world,goal,item,auto);
+ tone(result.ok);
+ if(auto)announce(result.ok?(result.newBadge?'Seal earned!':'Quest cleared!'):'Nomi chose poorly.',item.name+' delivered '+pct(result.score)+' '+names[goal].toLowerCase()+'.'+(result.ok?'':' Show it a better example, then try again.'));
+ else announce('Lesson learned.',item.name+' delivered '+pct(result.score)+' '+names[goal].toLowerCase()+'. '+(result.ok?'Try it solo, or travel to another world.':'Nomi will copy a poor example too.'));
+ paintMarkers();persist();refresh();
+}
+function update(dt){
+ if(!job)return;
+ if(job.hold>0){job.hold-=dt;return;}
+ const q=job.path[job.i],d=Wild.dist(p,q),step=dt*(reduce?1.45:.41)*Wild.worlds[world].speed;
+ if(d>1e-7&&Math.abs(q[0]-p[0])>1e-5)direction=q[0]<p[0]?-1:1;
+ if(d>step){p=p.map((x,i)=>x+(q[i]-x)*step/d);return;}
+ p=q;if(++job.i<job.path.length)return;
+ if(job.returning){end();return;}
+ job.returning=true;job.hold=.22;job.path=[...job.outbound].reverse();job.i=1;
+ const node=$('markers').querySelector('[data-id="'+job.item.id+'"]');if(node)node.classList.add('gone');
+ fx.push({p,at:t,c:color(job.item)});
+}
+$('solo').onclick=()=>{if(job)return;changeField();trip(Wild.choose(save,goal,items),true);};
+$('next').onclick=()=>{if(job)return;goal=(goal+1)%3;changeField();announce('New quest: '+Wild.needs[goal].name+'.','Tap a resource to teach it, or let Nomi try.');};
+$('sound').onclick=()=>{sound=!sound;if(sound){try{const C=window.AudioContext||window.webkitAudioContext;ac??=new C();ac.resume().catch(()=>{});tone(true);}catch{sound=false;}}$('sound').setAttribute('aria-pressed',String(sound));$('sound').textContent=sound?'Sound on':'Sound off';};
+function draw(now){
+ const dt=last?Math.min(.05,(now-last)/1000):0;last=now;t+=dt;update(dt);
+ const w=canvas.clientWidth,h=canvas.clientHeight,dr=Math.min(devicePixelRatio||1,2),pal=Wild.worlds[world].colors;
+ if(!w||!h){requestAnimationFrame(draw);return;}
+ if(canvas.width!==Math.round(w*dr)||canvas.height!==Math.round(h*dr)){canvas.width=Math.round(w*dr);canvas.height=Math.round(h*dr);}
+ const ck=w+':'+h+':'+world;
+ if(ck!==cached){background=Art.bg(w,h,world);cached=ck;}
+ g.setTransform(dr,0,0,dr,0,0);g.clearRect(0,0,w,h);g.drawImage(background,0,0);
+ const at=z=>[z[0]*w,z[1]*h];
+ for(let i=0;i<(reduce?0:29);i++){const tt=t*(world===1?24:9),x=((i*67+tt*(.3+i%5)*.46)%w),y=((i*i*11+h*.98-t*(3+i%7))%h+h)%h;
+  Art.circle(g,x,y,1+i%3*.43,pal[2]+(i%4?'62':'a1'));}
+ const [cx,cy]=at(Wild.camp);
+ Art.glow(g,cx,cy,62,pal[2]);Art.ellipse(g,cx,cy+12,37,15,'#101727');Art.ellipse(g,cx,cy+9,35,13,pal[2]+'38');
+ g.strokeStyle=pal[2]+'9c';g.lineWidth=1;g.stroke();Art.poly(g,[[cx-19,cy+6],[cx-13,cy-12],[cx-2,cy-24],[cx+15,cy-12],[cx+20,cy+6]],'#334965',pal[2]);
+ Art.poly(g,[[cx-9,cy+6],[cx-6,cy-10],[cx+5,cy-12],[cx+10,cy+6]],pal[2]+'a4');g.fillStyle='#edfaff';g.textAlign='center';g.font='650 10px ui-monospace,monospace';g.fillText('CAMP',cx,cy+30);
+ if(job&&!reduce){g.beginPath();g.setLineDash([4,6]);g.strokeStyle=pal[2]+'80';g.lineWidth=1.4;g.moveTo(...at(p));for(const z of job.path.slice(job.i))g.lineTo(...at(z));g.stroke();g.setLineDash([]);}
+ for(const item of items){if(job?.returning&&job.item===item)continue;const [x,y]=at(item.p);Art.glow(g,x,y,35,color(item));}
+ fx=fx.filter(f=>t-f.at<.85);
+ for(const a of fx){const [x,y]=at(a.p),pct=(t-a.at)/.85;for(let j=0;j<8;j++){const th=j*Math.PI/4,d=pct*40;Art.circle(g,x+Math.cos(th)*d,y+Math.sin(th)*d,2*(1-pct)+.3,a.c);}}
+ Art.creature(g,...at(p),direction,reduce?0:t,!!job&&!reduce,job?.returning?color(job.item):null,pal[2]);
+ requestAnimationFrame(draw);
+}
+changeField();announce('Nomi is waiting.','Tap Lanternfruit to give it a first lesson.');requestAnimationFrame(draw);
+
+</script></body></html>
