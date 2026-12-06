@@ -63,12 +63,18 @@ func _fit_ui() -> void:
     var px := Vector2(root.size)
     if px.x < 2.0 or px.y < 2.0:
         return
-    var sc := clampf(DisplayServer.screen_get_scale(), 1.0, 4.0)
+    var sc := DisplayServer.screen_get_scale()
+    if OS.has_feature("web"):
+        sc = maxf(sc, float(JavaScriptBridge.eval("window.devicePixelRatio || 1", true)))
+    if px.x < px.y:
+        sc = maxf(sc, px.x / 420.0)  # portrait phone: about 400 points across
+    sc = clampf(sc, 1.0, 4.0)
     sc = minf(sc, minf(px.x, px.y) / 370.0)
     sc = maxf(sc, 1.0)
     root.content_scale_size = Vector2i(int(px.x / sc), int(px.y / sc))
     if inspector != null:
         inspector.offset_left = -minf(400.0, px.x / sc - 20.0)
+    print("ui scale %.2f for %dx%d" % [sc, int(px.x), int(px.y)])
 
 
 func _ready() -> void:
