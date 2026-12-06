@@ -438,6 +438,7 @@ func _person_node(pp) -> Node3D:
     carry.visible = false
     n.add_child(carry)
     n.position = Vector3(pp.x, sim.height_at(pp.x, pp.z), pp.z)
+    n.scale = Vector3.ONE * 1.7
     add_child(n)
     return n
 
@@ -494,7 +495,7 @@ func _sync_people(dt: float) -> void:
         if moved:
             n.position.y += absf(sin(tnow * 10.0 + pp.id)) * 0.06
         n.rotation.y = -pp.hd + PI / 2.0
-        var sc := 0.65 if pp.age < 3.0 else 1.0
+        var sc := 1.1 if pp.age < 3.0 else 1.7
         n.scale = Vector3(sc, sc, sc)
         var carry: MeshInstance3D = n.get_node("Carry")
         carry.visible = pp.carry_a > 0.0
@@ -731,16 +732,23 @@ func _build_ui() -> void:
     top.offset_right = -10
     top.offset_top = 10
     root.add_child(top)
+    # two rows so it fits a phone: day and speed on top, tribes wrapping below
+    var vb := VBoxContainer.new()
+    top.add_child(vb)
     var hb := HBoxContainer.new()
-    hb.add_theme_constant_override("separation", 18)
-    top.add_child(hb)
+    hb.add_theme_constant_override("separation", 12)
+    vb.add_child(hb)
     lbl_day = Label.new()
     lbl_day.add_theme_font_size_override("font_size", 20)
     hb.add_child(lbl_day)
+    var flow := HFlowContainer.new()
+    flow.add_theme_constant_override("h_separation", 22)
+    vb.add_child(flow)
     for t in sim.tribes:
         var l := Label.new()
+        l.add_theme_font_size_override("font_size", 15)
         l.add_theme_color_override("font_color", (t.color as Color).lightened(0.25))
-        hb.add_child(l)
+        flow.add_child(l)
         tribe_lbls.append(l)
     var sp := Control.new()
     sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -755,8 +763,8 @@ func _build_ui() -> void:
 
     # event feed
     feed = VBoxContainer.new()
-    feed.position = Vector2(14, 80)
-    feed.custom_minimum_size = Vector2(560, 0)
+    feed.position = Vector2(14, 108)
+    feed.custom_minimum_size = Vector2(320, 0)
     feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
     root.add_child(feed)
 
@@ -804,7 +812,7 @@ func _build_ui() -> void:
     inspector.anchor_bottom = 1.0
     inspector.offset_left = -400
     inspector.offset_right = -10
-    inspector.offset_top = 72
+    inspector.offset_top = 120
     inspector.offset_bottom = -84
     inspector.visible = false
     root.add_child(inspector)
