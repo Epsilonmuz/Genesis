@@ -733,17 +733,17 @@ func _build_ui() -> void:
     top.offset_top = 10
     root.add_child(top)
     # two rows so it fits a phone: day and speed on top, tribes wrapping below
-    var vb := VBoxContainer.new()
-    top.add_child(vb)
+    var topv := VBoxContainer.new()
+    top.add_child(topv)
     var hb := HBoxContainer.new()
     hb.add_theme_constant_override("separation", 12)
-    vb.add_child(hb)
+    topv.add_child(hb)
     lbl_day = Label.new()
     lbl_day.add_theme_font_size_override("font_size", 20)
     hb.add_child(lbl_day)
     var flow := HFlowContainer.new()
     flow.add_theme_constant_override("h_separation", 22)
-    vb.add_child(flow)
+    topv.add_child(flow)
     for t in sim.tribes:
         var l := Label.new()
         l.add_theme_font_size_override("font_size", 15)
