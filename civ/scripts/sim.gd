@@ -33,6 +33,25 @@ const TECHS := [
     {"id": "metal", "name": "Metalwork", "desc": "Ore tools make every gathering 40% faster."},
 ]
 
+const TASK_T := [14.0, 14.0, 14.0, 14.0, 10.0, 12.0, 4.0]   # how long a person sticks with each intent at most
+const COST := {"food": 8.0, "forest": 10.0, "stone": 10.0, "rain": 15.0, "lightning": 12.0, "bless": 5.0, "whisper": 2.0, "praise": 0.0, "scold": 0.0}
+const FAITH_MAX := 120.0
+const GOALS := [
+    {"id": "look", "text": "Tap a person to see their mind"},
+    {"id": "praise", "text": "Praise someone while they work"},
+    {"id": "pray", "text": "Answer a tribe's prayer"},
+    {"id": "whisper", "text": "Whisper an idea to someone"},
+    {"id": "fire", "text": "A tribe discovers fire"},
+    {"id": "born", "text": "A child is born"},
+    {"id": "hut", "text": "A tribe builds a new hut"},
+    {"id": "pray5", "text": "Answer five prayers"},
+    {"id": "skill", "text": "Someone masters a skill (60%)"},
+    {"id": "pop30", "text": "The island reaches 30 people"},
+    {"id": "gen3", "text": "A child of the third generation"},
+    {"id": "ideas3", "text": "Every tribe knows three ideas"},
+    {"id": "all", "text": "One tribe knows all seven ideas"},
+]
+
 class Person:
     var id := 0
     var name := ""
@@ -62,6 +81,10 @@ class Person:
     var kids := 0
     var gathered := 0.0
     var discoveries := PackedStringArray()
+    var working := false       # gathering right now (for sound and animation)
+    var whispered := 0.0       # seconds left showing a whispered idea
+    var praised := 0
+    var scolded := 0
 
 var rng := RandomNumberGenerator.new()
 var seed_value := 0
@@ -85,6 +108,14 @@ var watch_h: Array = []
 var _birth_t := 0.0
 var _tech_t := 0.0
 var nodes_dirty := true
+var faith := 30.0              # the god's power: earned from prayers, goals and a growing people; spent on miracles
+var prayers: Array = []        # {tribe, kind, text, until}
+var answered := 0
+var goals := {}                # goal id -> time reached
+var sfx: Array = []            # sound cues for the view: {k, x, z}
+var lessons := 0
+var _prayer_t := 0.0
+var _goal_t := 0.0
 var huts_dirty := true
 
 const SYL := [["ka", "lo", "mi", "ra", "nu", "te", "sa", "vo"], ["bri", "ol", "an", "fe", "dur", "wyn", "ev", "ty"], ["zo", "ark", "ul", "ix", "ma", "gor", "eth", "pa"]]
@@ -303,6 +334,63 @@ func log_event(text: String, tk: int) -> void:
         events.pop_front()
 
 
+func cue(k: String, x := -1.0, z := -1.0) -> void:
+    sfx.append({"k": k, "x": x, "z": z})
+    if sfx.size() > 40:
+        sfx.pop_front()
+
+
+func complete_goal(id: String) -> void:
+    if goals.has(id):
+        return
+    goals[id] = time
+    for g in GOALS:
+        if g.id == id:
+            faith = minf(FAITH_MAX, faith + 10.0)
+            log_event("Goal reached: %s. +10 faith" % g.text, -1)
+            cue("goal")
+
+
+func next_goal() -> String:
+    for g in GOALS:
+        if not goals.has(g.id):
+            return g.text
+    return ""
+
+
+func _check_goals() -> void:
+    var pop := population()
+    var maxgen := 0
+    var best_skill := 0.0
+    for q in people:
+        if q.alive:
+            maxgen = maxi(maxgen, q.gen)
+            for s in 4:
+                best_skill = maxf(best_skill, q.skills[s])
+    var all3 := true
+    for t in tribes:
+        if t.tech.has("fire"):
+            complete_goal("fire")
+        if t.huts > 1:
+            complete_goal("hut")
+        if t.tech.size() < 3:
+            all3 = false
+        if t.tech.size() >= TECHS.size():
+            complete_goal("all")
+    if all3:
+        complete_goal("ideas3")
+    if births > 0:
+        complete_goal("born")
+    if pop >= 30:
+        complete_goal("pop30")
+    if maxgen >= 3:
+        complete_goal("gen3")
+    if best_skill >= 0.6:
+        complete_goal("skill")
+    if answered >= 5:
+        complete_goal("pray5")
+
+
 func day() -> int:
     return int(time / DAY) + 1
 
@@ -343,6 +431,21 @@ func step(dt: float) -> void:
     if _birth_t > 5.0:
         _birth_t = 0.0
         _births()
+    faith = minf(FAITH_MAX, faith + 0.012 * float(population()) * dt)
+    _prayer_t += dt
+    if _prayer_t > 18.0:
+        _prayer_t = 0.0
+        _new_prayer()
+    for i in range(prayers.size() - 1, -1, -1):
+        var pr: Dictionary = prayers[i]
+        if time > pr.until:
+            prayers.remove_at(i)
+            log_event("The %s's prayer for %s went unanswered." % [short_name(pr.tribe), pr.kind_name], pr.tribe)
+            cue("forgotten")
+    _goal_t += dt
+    if _goal_t > 2.0:
+        _goal_t = 0.0
+        _check_goals()
     _tech_t += dt
     if _tech_t > 10.0:
         _tech_t = 0.0
@@ -410,6 +513,8 @@ func senses(pp: Person) -> PackedFloat32Array:
 
 func _live(pp: Person, dt: float, nt: float) -> void:
     var t: Dictionary = tribes[pp.tribe]
+    pp.working = false
+    pp.whispered = maxf(0.0, pp.whispered - dt)
     pp.age += dt / DAY
     pp.hunger = minf(1.0, pp.hunger + 0.0085 * dt)
     pp.fear = maxf(0.0, pp.fear - 0.1 * dt)
@@ -433,7 +538,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         pp.brain.think(inp)
         pp.intent = pp.brain.choose(rng)
         pp.target = -1
-        pp.think_t = [14.0, 14.0, 14.0, 14.0, 10.0, 12.0, 4.0][pp.intent]
+        pp.think_t = TASK_T[pp.intent]
         if pp.hunger > 0.7:
             pp.reward -= 0.3 * pp.hunger
         if pp.energy < 0.15 and pp.intent != 5:
@@ -468,6 +573,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                         nodes_dirty = true
                     pp.carry_t = nd.t
                     pp.carry_a += got
+                    pp.working = true
                     pp.gathered += got
                     t.gathered[nd.t] += got
                     pp.skills[sk] = minf(1.0, pp.skills[sk] + 0.004 * dt * (1.0 - pp.skills[sk]))
@@ -573,6 +679,7 @@ func _die(pp: Person, why: String) -> void:
     tribes[pp.tribe].died += 1
     if why == "starved":
         log_event("%s of the %s starved." % [pp.name, short_name(pp.tribe)], pp.tribe)
+    cue("death", pp.x, pp.z)
 
 
 func short_name(tk: int) -> String:
@@ -603,6 +710,7 @@ func _births() -> void:
         t.stock[FOOD] -= 4.0
         t.born += 1
         births += 1
+        cue("born", t.cx, t.cz)
     # forget the long dead
     if people.size() > 220:
         var keep: Array = []
@@ -633,6 +741,8 @@ func _discover() -> void:
                         best = q
                 best.discoveries.append(tech.name)
                 log_event("%s of the %s discovered %s! %s" % [best.name, short_name(t.id), tech.name, tech.desc], t.id)
+                cue("discover", t.cx, t.cz)
+                huts_dirty = true
                 break
 
 
@@ -668,10 +778,27 @@ func _build() -> void:
             t.huts += 1
             huts_dirty = true
             log_event("The %s built hut number %d." % [short_name(t.id), t.huts], t.id)
+            cue("hut", t.cx, t.cz)
 
 
 # ---- the god's hand
+func can_afford(kind: String) -> bool:
+    return faith >= float(COST.get(kind, 0.0))
+
+
 func power(kind: String, x: float, z: float) -> String:
+    var cost: float = COST.get(kind, 0.0)
+    if faith < cost:
+        cue("deny")
+        return "Not enough faith: %s needs %d. Answer prayers and reach goals to earn more." % [kind.capitalize(), int(cost)]
+    faith -= cost
+    var msg := _power(kind, x, z)
+    cue(kind, x, z)
+    _answer(kind, x, z, -1)
+    return msg
+
+
+func _power(kind: String, x: float, z: float) -> String:
     match kind:
         "food":
             for i in 6:
@@ -707,6 +834,121 @@ func power(kind: String, x: float, z: float) -> String:
             nodes_dirty = true
             return "Lightning! People nearby flee home in fear, and the trees burn."
     return ""
+
+
+# ---- prayers: each tribe asks for what it lacks; answering them earns faith
+func _new_prayer() -> void:
+    if prayers.size() >= 2:
+        return
+    var opts: Array = []
+    for t in tribes:
+        var pop := alive_in(t.id)
+        if pop.is_empty():
+            continue
+        var busy := false
+        for pr in prayers:
+            if pr.tribe == t.id:
+                busy = true
+        if busy:
+            continue
+        var food_near := 0.0
+        for nd in nodes:
+            if nd.t == FOOD and absf(nd.x - t.cx) < 14.0 and absf(nd.z - t.cz) < 14.0:
+                food_near += nd.amt
+        if _need(t, FOOD) > 0.55 or food_near < 10.0:
+            opts.append([t.id, "food", "berries near their home"])
+        if _need(t, WOOD) > 0.8:
+            opts.append([t.id, "forest", "a forest near their home"])
+        if _need(t, STONE) > 0.85 and t.gathered[WOOD] > 10.0:
+            opts.append([t.id, "stone", "stone near their home"])
+        if food_near < 25.0 and time > rain_until:
+            opts.append([t.id, "rain", "rain"])
+        var hungry := 0
+        for q in pop:
+            if q.hunger > 0.75:
+                hungry += 1
+        if hungry > 0:
+            opts.append([t.id, "bless", "a blessing for the hungry"])
+        opts.append([t.id, "praise", "guidance: praise one of them at work"])
+    if opts.is_empty():
+        return
+    var o: Array = opts[rng.randi() % opts.size()]
+    var tk: int = o[0]
+    prayers.append({"tribe": tk, "kind": o[1], "kind_name": o[2], "until": time + 50.0})
+    log_event("The %s pray for %s." % [short_name(tk), o[2]], tk)
+    cue("prayer", tribes[tk].cx, tribes[tk].cz)
+
+
+func _answer(kind: String, x: float, z: float, tk: int) -> void:
+    for i in range(prayers.size() - 1, -1, -1):
+        var pr: Dictionary = prayers[i]
+        if pr.kind != kind:
+            continue
+        var t: Dictionary = tribes[pr.tribe]
+        var ok := false
+        if kind == "rain":
+            ok = true
+        elif kind == "bless" or kind == "praise":
+            ok = tk == pr.tribe
+        else:
+            ok = Vector2(x - t.cx, z - t.cz).length() < 16.0
+        if ok:
+            prayers.remove_at(i)
+            answered += 1
+            faith = minf(FAITH_MAX, faith + 15.0)
+            log_event("The %s give thanks: you answered their prayer for %s. +15 faith" % [short_name(pr.tribe), pr.kind_name], pr.tribe)
+            cue("answered", t.cx, t.cz)
+            complete_goal("pray")
+            return
+
+
+# ---- the god and one person
+func praise(pp: Person, r: float) -> String:
+    # praise (r > 0) or scold (r < 0) what the person is doing right now: it reshapes their learned weights
+    var what: String = INTENTS[pp.intent]
+    pp.brain.choice = pp.intent
+    var dp: float = pp.brain.train(r)
+    lessons += 1
+    if r > 0.0:
+        pp.praised += 1
+        pp.reward += 0.3
+        complete_goal("praise")
+        _answer("praise", pp.x, pp.z, pp.tribe)
+        cue("praise", pp.x, pp.z)
+        return "%s feels your approval. \"%s\" now comes to mind %+d%% more often in moments like this." % [pp.name, what, int(round(dp * 100.0))]
+    pp.scolded += 1
+    pp.fear = maxf(pp.fear, 0.3)
+    pp.think_t = 0.0
+    cue("scold", pp.x, pp.z)
+    return "%s feels your displeasure. \"%s\" now comes to mind %d%% less often in moments like this." % [pp.name, what, int(round(-dp * 100.0))]
+
+
+func whisper(pp: Person, k: int) -> String:
+    if faith < COST.whisper:
+        cue("deny")
+        return "Not enough faith to whisper (needs %d)." % int(COST.whisper)
+    faith -= COST.whisper
+    pp.brain.suggest(k)
+    pp.intent = k
+    pp.target = -1
+    pp.think_t = TASK_T[k]
+    pp.whispered = 6.0
+    complete_goal("whisper")
+    cue("whisper", pp.x, pp.z)
+    return "You whisper \"%s\" to %s. They will learn whether it was a good idea." % [INTENTS[k], pp.name]
+
+
+func bless(pp: Person) -> String:
+    if faith < COST.bless:
+        cue("deny")
+        return "Not enough faith to bless (needs %d)." % int(COST.bless)
+    faith -= COST.bless
+    pp.hunger = 0.0
+    pp.energy = 1.0
+    pp.fear = 0.0
+    cue("bless", pp.x, pp.z)
+    _answer("bless", pp.x, pp.z, pp.tribe)
+    return "%s feels blessed: fed, rested and unafraid." % pp.name
 
 
 func person_by_id(id: int) -> Person:
