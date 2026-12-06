@@ -1,0 +1,222 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Genesis Wilds | Storm Relay</title>
+<style>
+:root{color-scheme:dark;--accent:#82fbd0;--text:#f4f7ff;--muted:#b8c6dc;--line:#385173;--base:#090e1e;--panel:#111b30}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 35% 0%,#304064,#090e1e 68%);color:var(--text);font:16px/1.45 system-ui}main{max-width:1160px;margin:auto;padding:18px clamp(10px,4vw,40px) 45px}header{margin:0 0 13px}header h1{font-size:clamp(2.65rem,9vw,5.7rem);letter-spacing:-.08em;line-height:.94;margin:5px 0 9px}header p{max-width:670px}.grid{display:grid;grid-template-columns:minmax(0,1.23fr) minmax(0,1fr);gap:12px}.panel{background:linear-gradient(135deg,#14223a,#10182b);border:1px solid var(--line);border-radius:15px;padding:12px;min-width:0}.stack{display:grid;align-content:start;gap:11px}h2{font-size:1.05rem;letter-spacing:-.01em;margin:0 0 5px}p{margin:0 0 8px;color:var(--muted)}small,.meta{font:650 .72rem/1.2 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}.small{font-size:.82rem;color:var(--muted)}a{color:var(--accent)}[hidden]{display:none!important}.buttons{display:flex;gap:7px;flex-wrap:wrap;margin:5px 0 10px}button{min-height:44px;padding:7px 10px;border-radius:8px;background:#223653;border:1px solid #466183;color:#f4f7ff;font:650 .84rem system-ui;cursor:pointer}button:focus-visible{outline:3px solid white;outline-offset:2px}button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#173040}.primary{background:var(--accent);color:#102233;border-color:var(--accent);font-weight:800}button:disabled{opacity:.55;cursor:default}button small{display:block;font:500 .72rem/1.2 system-ui;text-transform:none;letter-spacing:0;color:inherit;opacity:.84;margin-top:3px}.map{position:relative;overflow:hidden;isolation:isolate;border:1px solid var(--line);border-radius:12px;height:clamp(350px,52vw,510px);margin:5px 0 8px;background:#0b1428}#illustration{position:absolute;inset:0}svg{width:100%;height:100%;display:block}.place{position:absolute;transform:translate(-50%,-50%);min-width:58px;min-height:44px;max-width:116px;border-radius:11px;padding:3px 6px;font-size:.73rem;line-height:1.05;box-shadow:0 3px 14px #0007;background:#111d31e8;backdrop-filter:blur(2px);color:#e2ebff}.place b{display:block;margin-bottom:2px;color:var(--accent);font-size:.92rem}.place.here{border:2px solid var(--accent);background:#20334a;opacity:1}.place.move{border-color:#dce6ff}.place:disabled:not(.here){opacity:.72}.place.here b{animation:pulse 2.1s ease-in-out infinite}@keyframes pulse{50%{filter:drop-shadow(0 0 5px var(--accent));transform:translateY(-2px)}}.maplabel{position:absolute;top:8px;left:10px;font-weight:800;letter-spacing:.04em;text-shadow:0 2px 7px black;pointer-events:none}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.stat{min-width:0;text-align:center;border:1px solid #3b5275;background:#0c172d;border-radius:8px;padding:6px 2px;font:650 .81rem/1.2 ui-monospace,monospace}.stat b{display:block;font-size:1rem;color:var(--accent);white-space:nowrap}.timer{margin:8px 0 2px;color:var(--muted);font-size:.86rem}.bad{color:#ffc2af!important}.status{padding:8px;border-radius:9px;background:#0a1325;min-height:43px;font-size:.87rem;color:#d8e6fb}.status strong{color:var(--accent)}.chipline{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.chip{border:1px solid #3d5270;background:#152339;color:#c9d8ee;border-radius:13px;padding:3px 6px;font-size:.69rem}.chip.done{border-color:var(--accent);color:var(--accent)}.routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:7px 0 2px}.routes button{text-align:left;min-width:0;overflow-wrap:anywhere}.routes button.hinted{outline:2px solid var(--accent)}.fieldlog{font-size:.82rem;margin:7px 0 0;padding-left:20px;color:#c3cfe4}.fieldlog li{padding:3px 0}.note{font-size:.82rem;margin:11px 0 0}.forecast{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.forecast span{background:#1a2c46;border:1px solid #3b5778;padding:3px 6px;border-radius:6px;font-size:.75rem}.forecast span:first-child{border-color:var(--accent)}@media(max-width:740px){.grid{grid-template-columns:1fr}.map{height:clamp(280px,80vw,382px)}.panel{padding:8px}.place{font-size:.67rem;min-width:44px;max-width:78px}.stat{font-size:.72rem}.maplabel{font-size:.78rem}header p{font-size:.9rem}}@media(prefers-reduced-motion:reduce){.place.here b{animation:none}}
+</style></head><body><main>
+<header><div class="meta">GENESIS WILDS / EXPEDITION 01</div><h1>Storm Relay</h1><p>Plan the trip. Scavenge fiber, craft a kit, light the beacon, and get Nomi home before dark. Nomi learns from runs you finish.</p></header>
+<div class="grid">
+<section class="panel">
+<div class="buttons" id="regions" aria-label="Choose a region"></div>
+<div class="stats"><span class="stat">Energy<b id="energy"></b></span><span class="stat">Water<b id="water"></b></span><span class="stat">Fiber<b id="fiber"></b></span><span class="stat">Turns left<b id="time"></b></span></div>
+<div class="map" id="map"><div id="illustration"></div><span class="maplabel" id="mapTitle"></span><div id="places"></div></div>
+<div class="status" id="status" role="status"></div><div class="buttons"><button id="solo" class="primary">Let Nomi lead</button><button id="takeover" hidden>Take over</button><button id="reset">Restart route</button><button id="shuffle">New storm</button><button id="hint">Scout one move</button></div>
+</section>
+<div class="stack">
+<section class="panel"><h2 id="localName"></h2><p class="small" id="local"></p><div class="chipline" id="stages"></div><div class="forecast" aria-label="Three-turn forecast" id="weather"></div><p class="small">Exposed trails use water in the heat. Storms can close exposed shortcuts.</p><div class="routes" id="actions"></div></section>
+<section class="panel"><h2>Expedition journal</h2><p class="small" id="record"></p><div class="buttons"><button id="blackout" aria-pressed="true">Blackout</button><button id="relay" aria-pressed="false">Relay</button></div><ol class="fieldlog" id="log"></ol></section>
+</div></div>
+<p class="note">Finish a route yourself to save that strategy. Test it under the same weather, then choose <strong>New storm</strong>. Nomi can adapt a similar example or ask you for help. <a href="./wilds.html?field=1">Original foraging game</a>.</p>
+</main><script>
+'use strict';
+const Expedition=(()=>{
+const regions=[{name:'Lumen Grove',hue:'#82fbd0',sky:'#23466a',base:'#071524',danger:'#d7a4ff',names:['Camp','Dew Well','Fruit Grove','Old Fork','Silkroot','Waystation','Canopy Pass','Signal Tower']},{name:'Ember Expanse',hue:'#ffc18e',sky:'#803d52',base:'#261321',danger:'#ffd8a1',names:['Camp','Dewglass Well','Cinder Orchard','Copper Fork','Reed Works','Sun Vault','Windcut','Solar Mast']},{name:'Aurora Shelf',hue:'#8bdbff',sky:'#42548d',base:'#111932',danger:'#d3bbff',names:['Camp','Melt Well','Frostberries','Ice Junction','Star Thread','Snow Shelter','Glacier Pass','Aurora Relay']}];
+const positions=[[.49,.83],[.17,.68],[.82,.68],[.49,.60],[.19,.43],[.82,.40],[.50,.36],[.50,.17]];
+// Link attributes: [from,to,energy,exposed,closesInGust].
+const edges=[[0,1,1,0,0],[0,2,1,0,0],[0,3,1,1,0],[1,3,1,0,0],[1,4,2,0,0],[2,3,1,0,0],[2,5,2,0,0],[3,4,1,1,0],[3,6,1,1,1],[4,6,1,0,0],[5,6,1,0,0],[5,7,2,0,0],[6,7,1,1,1],[4,7,3,0,0]];
+const climate=[['Clear','Dry','Squall'],['Clear','Heat','Sandstorm'],['Clear','White sun','Ice gust']];
+const specials={fill:['Refill water','Set water to 5'],forage:['Forage berries','Recover 5 energy · once'],fiber:['Gather fiber','Take 2 fiber · once'],craft:['Craft signal kit','Spend 2 fiber'],power:['Recover power cell','Required in Blackout'],beacon:['Light the relay','Spend the kit and 1 water'],rest:['Rest here','Recover 4 energy'],ration:['Eat trail ration','Recover 3 energy · one carried'],wait:['Wait one turn','Save supplies; weather advances']};
+function rng(seed){let a=seed|0;return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=(t+Math.imul(t^t>>>7,61|t))^t;return((t^t>>>14)>>>0)/4294967296;};}
+function scenario(region,shift=0,hard=true){const n=Math.max(0,Math.trunc(shift)||0),random=rng((region+1)*317519+Math.imul(n+13,719875)),limit=hard?[19,19,20][region]:[23,22,23][region],weather=Array.from({length:limit+3},(_,i)=>{const z=random();return i<1?0:z<[.51,.38,.42][region]?0:z<.79?1:2;});
+return {region,shift:n,hard,id:region+':'+n+':'+Number(hard),limit,weather,blocked:[-1,4,6,9,11][(n+2*region)%5]};}
+const start=c=>({site:0,water:c.hard?2:c.region===1?2:3,energy:c.hard?6:c.region===2?8:7,fiber:0,kit:0,lit:0,foraged:0,gathered:0,rested:0,ration:1,power:0,turn:0});
+const won=s=>s.site===0&&s.lit===1,ended=(c,s)=>won(s)||s.turn>=c.limit;
+const weather=(c,s)=>c.weather[s.turn]??0;
+function blocked(c,s,i){const e=edges[i];return i===c.blocked||e[4]&&weather(c,s)===2;}
+function actions(c,s){
+ if(ended(c,s))return [];
+ const a=[];
+ edges.forEach(([u,v,energy,exposed],i)=>{
+  if(u!==s.site&&v!==s.site)return;
+  const site=u===s.site?v:u,water=exposed&&weather(c,s)===1?1:0;
+  const why=blocked(c,s,i)?(i===c.blocked?'Path washed out':'Closed in storm'):s.energy<energy?'Not enough energy':s.water<water?'Needs water in hot weather':'';
+  a.push({key:'go:'+site,site,energy,water,label:regions[c.region].names[site],info:why||('−'+energy+' energy'+(water?' · −1 water':'')),why});
+ });
+ const add=key=>a.push({key,label:specials[key][0],info:specials[key][1]});
+ if(s.site===1&&s.water<5)add('fill');
+ if(s.site===2&&!s.foraged&&s.energy<10)add('forage');
+ if(s.site===4&&!s.gathered)add('fiber');
+ if(s.fiber>=2&&!s.kit&&!s.lit)add('craft');
+ if(s.site===5&&c.hard&&!s.power)add('power');
+ if(s.site===7&&s.kit&&s.water>0&&!s.lit&&(!c.hard||s.power))add('beacon');
+ if((s.site===0||s.site===5&&!s.rested)&&s.energy<10)add('rest');
+ if(s.ration&&s.energy<10)add('ration');
+ add('wait');return a;
+}
+function apply(c,s,key,a=actions(c,s).find(x=>x.key===key&&!x.why)){
+ if(!a||a.key!==key||a.why)return null;
+ const n={...s,turn:s.turn+1};
+ if(a.site!==undefined){n.site=a.site;n.energy-=a.energy;n.water-=a.water;}
+ else switch(key){
+ case 'fill':n.water=5;break;
+ case 'forage':n.energy=Math.min(10,n.energy+5);n.foraged=1;break;
+ case 'fiber':n.fiber=2;n.gathered=1;break;
+ case 'craft':n.fiber-=2;n.kit=1;break;
+ case 'power':n.power=1;break;
+ case 'beacon':n.lit=1;n.kit=0;n.water--;break;
+ case 'rest':n.energy=Math.min(10,n.energy+4);if(n.site===5)n.rested=1;break;
+ case 'ration':n.energy=Math.min(10,n.energy+3);n.ration=0;break;
+ }
+ return n;
+}
+const fields=['site','water','energy','fiber','kit','lit','foraged','gathered','rested','ration','power','turn'];
+function snap(c,s){return [...fields.map(k=>s[k]),weather(c,s),c.weather[s.turn+1]??0];}
+const encode=s=>fields.map(k=>s[k]).slice(0,-1).join(',');
+function hint(c,initial){
+ if(ended(c,initial))return null;
+ const hops=positions.map((_,i)=>positions.map((_,j)=>i===j?0:99));
+ edges.forEach(([u,v],i)=>{if(i!==c.blocked)hops[u][v]=hops[v][u]=1;});
+ for(let k=0;k<8;k++)for(let i=0;i<8;i++)for(let j=0;j<8;j++)hops[i][j]=Math.min(hops[i][j],hops[i][k]+hops[k][j]);
+ const rank=s=>{
+  const phase=s.lit?3:s.kit?2:s.fiber>=2?1:0;
+  const dest=phase===3?0:phase>=1?c.hard&&!s.power?5:7:4;
+  return phase*4+s.power*2-hops[s.site][dest]*1.27+s.energy*.26+s.water*.24+s.ration*.31+(s.foraged?0:.45)+(s.rested?0:.25);
+ };
+ let layer=[{s:initial,plan:[]}];
+ for(let turn=initial.turn;turn<c.limit&&layer.length;turn++){
+  const next=new Map();
+  for(const {s,plan} of layer){
+   for(const a of actions(c,s)){
+    if(a.why)continue;
+    const n=apply(c,s,a.key,a),p=[...plan,a.key];
+    if(won(n))return p;
+    const k=encode(n);if(!next.has(k))next.set(k,{s:n,plan:p});
+   }
+  }
+  layer=[...next.values()].sort((a,b)=>rank(b.s)-rank(a.s)).slice(0,480);
+ }
+ return null;
+}
+function example(c,s,action){return {id:c.id,x:snap(c,s),a:action};}
+function infer(c,s,lessons,seen={}){
+ const allowed=new Set(actions(c,s).filter(a=>!a.why).map(a=>a.key)),x=snap(c,s);
+ const exact=lessons.findLast(l=>l.id===c.id&&allowed.has(l.a)&&l.x.every((v,i)=>v===x[i]));
+ if(exact)return {key:exact.a,reason:'Recognized a situation you demonstrated.'};
+ let best=null;
+ for(let i=lessons.length-1;i>=0;i--){
+  const l=lessons[i],p=l.x,key=l.a;
+  if(!allowed.has(key)||p[0]!==x[0]||p[5]!==x[5]||(key.startsWith('go:')&&p[4]!==x[4]))continue;
+  let d=Math.abs(p[1]-x[1])*.58+Math.abs(p[2]-x[2])*.35+Math.abs(p[3]-x[3])*1.5;
+  d+=Math.abs(p[4]-x[4])*2.3+Math.abs(p[10]-x[10])*1.8+Math.abs(p[11]-x[11])*.10+(p[12]!==x[12]?1.4:0)+(p[13]!==x[13]?.4:0);
+  d+=(seen[x[0]+':'+key]||0)*1.8;
+  if(!best||best.d>d)best={key,d};
+ }
+ return best&&best.d<=6.5?{key:best.key,reason:'Adapted a similar lesson to these conditions.'}:null;
+}
+function empty(){return {lessons:[],taught:0,seals:[0,0,0,0,0,0],attempts:0,transfers:0};}
+function restore(x){
+ if(!x||!Array.isArray(x.lessons)||!Array.isArray(x.seals)||x.seals.length!==6||x.seals.some(i=>i!==0&&i!==1)||['taught','attempts','transfers'].some(k=>!Number.isSafeInteger(x[k])||x[k]<0))return empty();
+ return {...x,lessons:x.lessons.slice(-360).filter(l=>l&&typeof l.id==='string'&&typeof l.a==='string'&&Array.isArray(l.x)&&l.x.length===14&&l.x.every(Number.isFinite))};
+}
+return {regions,positions,edges,climate,scenario,start,won,ended,weather,blocked,actions,apply,hint,example,infer,empty,restore};
+})();
+
+
+</script><script>
+'use strict';
+const E=Expedition,$=id=>document.getElementById(id),key='genesis-storm-relay:v1';
+let saved=E.empty(),region=0,shifts=[0,0,0],hard=true,c=E.scenario(0),s=E.start(c),records=[],log=[],seen={},taught=0,autoplay=false,assisted=false,adapted=false,timer=0,hintKey=null;
+try{saved=E.restore(JSON.parse(localStorage.getItem(key)));}catch{}
+function persist(){try{localStorage.setItem(key,JSON.stringify(saved));}catch{}}
+const mark=['⌂','◉','◈','◇','✦','▣','⌃','✶'],descriptions=['Starting camp. Rest to recover energy before leaving.','Refill your canteen here. Dry, exposed routes drain water.','Forage once for five energy.','The central crossing: shorter, but some paths are exposed.','Harvest two fiber for the signal kit.','Rest once. In Blackout, recover a power cell here.','Short exposed climbs shut during storms.','Light the relay with a kit and water. Then return to camp.'];
+function say(title,body=''){const b=document.createElement('strong');b.textContent=title;$('status').replaceChildren(b,document.createTextNode(' '+body));}
+function row(parent,capt){const n=document.createElement('span');n.textContent=capt;parent.append(n);return n;}
+function set(id,v){$(id).textContent=v;}
+function attr(b,k,v){b.setAttribute(k,String(v));}
+function sky(c,s){
+ const w=E.regions[c.region],weather=E.weather(c,s),unit=(x,y)=>[x*600,y*500];
+ let dots='',land='',a=c.region;
+ for(let i=0;i<160;i++){
+  const x=(i*117.71)%600,y=(i*i*11.23)%500,r=.35+(i%5)*.35;
+  dots+='<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(i%3?w.hue:w.danger)+'" opacity="'+(i%4===0?.65:.22)+'"/>';
+ }
+ for(let i=0;i<24;i++){
+  const x=(i*61.41)%600,y=(i<12?.28+i*.050:.18+(i-12)*.061)*500,q=13+i%5*6;
+  if(a===0)land+='<path d="M'+x+' '+y+' l'+(-q)+' 0 '+q+' '+(-q*2.0)+' '+q+' '+(q*2)+'z" fill="#134b57" opacity=".40"/>';
+  if(a===1)land+='<path d="M'+(x-q)+' '+y+' q'+q+' '+(-q)+' '+q*2+' 0 q'+(-q)+' 11 '+(-q*2)+' 0" fill="#f0aa78" opacity=".13"/>';
+  if(a===2)land+='<path d="M'+x+' '+(y+q)+' l'+(-q*.7)+' '+(-q*.6)+' '+q*.4+' '+(-q*1.2)+' '+q*.62+' '+(q*.7)+' '+q*.3+' '+q*.9+'z" fill="#7bb4eb" opacity=".22"/>';
+ }
+ const routes=E.edges.map(([u,v,_,edge],i)=>{
+  const [x1,y1]=unit(...E.positions[u]),[x2,y2]=unit(...E.positions[v]),off=E.blocked(c,s,i),near=s.site===u||s.site===v;
+  const col=off?'#ff917e':near?w.hue:edge?w.danger:'#8aadc9';
+  return '<path d="M'+x1+' '+y1+' L'+x2+' '+y2+'" stroke="'+col+'" opacity="'+(off?.58:near?.82:.37)+'" stroke-width="'+(near?2.4:1.2)+'" fill="none" '+(edge||off?'stroke-dasharray="6 5"':'')+'/>';
+ }).join('');
+ const [nx,ny]=unit(...E.positions[s.site]),[bx,by]=unit(...E.positions[7]);
+ const hero='<g transform="translate('+nx+' '+(ny-32)+')"><ellipse cy="10" rx="19" ry="5" fill="#060a15" opacity=".7"/><path d="M-13 5l-5 7M0 7v7M13 5l5 7M-4 -7q-8 -10 0 -15" stroke="'+w.hue+'" stroke-width="2" fill="none"/><ellipse rx="17" ry="10" fill="'+w.hue+'"/><ellipse cx="4" rx="10" ry="6" fill="#15304b"/><circle cx="8" cy="-1" r="2.7" fill="#f4ffff"/><circle cx="-4" cy="-22" r="2.5" fill="'+w.hue+'"/></g>';
+ return '<svg aria-hidden="true" viewBox="0 0 600 500" preserveAspectRatio="none"><defs><linearGradient id="terrain" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="'+w.sky+'"/><stop offset="1" stop-color="'+w.base+'"/></linearGradient><radialGradient id="life"><stop stop-color="'+w.hue+'" stop-opacity=".6"/><stop offset="1" stop-color="'+w.hue+'" stop-opacity="0"/></radialGradient></defs><rect width="600" height="500" fill="url(#terrain)"/><ellipse cx="455" cy="70" rx="223" ry="140" fill="url(#life)"/><ellipse cx="150" cy="450" rx="221" ry="154" fill="url(#life)"/><path d="M0 290 Q150 255 270 328 T600 275 V500 H0Z" fill="#141a30" opacity=".54"/><path d="M0 146 Q161 43 261 144 T600 107 V0 H0Z" fill="#0a1732" opacity=".45"/>'+land+dots+'<rect width="600" height="500" fill="'+(weather===2?'#41517a':weather===1?'#794b57':'#000000')+'" opacity="'+(weather?.16:0)+'"/>'+routes+'<circle cx="'+nx+'" cy="'+ny+'" r="47" fill="url(#life)"/>'+(s.lit?'<path d="M'+bx+' '+by+' l-27 -85 h54z" fill="'+w.hue+'" opacity=".35"/><circle cx="'+bx+'" cy="'+by+'" r="57" fill="url(#life)"/>' :'')+hero+'</svg>';
+}
+function reportEnd(){
+ autoplay=false;clearTimeout(timer);
+ if(E.won(s)){
+  if(records.length){saved.lessons=[...saved.lessons,...records].slice(-360);saved.taught++;say('Strategy saved.','Nomi learned '+records.length+' of your decisions. Try the same route solo, or test a new storm.');}
+  else if(!assisted&&taught>0){const seal=region+(hard?3:0),first=!saved.seals[seal];saved.seals[seal]=1;if(adapted)saved.transfers++;say('Nomi made it home solo.',first?'New expedition seal earned.':'The relay is lit.');}
+  else say('Back at camp.','Relay lit.');
+ }else say('Night fell.','That run didn’t finish. Restart, or scout one move on your next run.');
+ persist();
+}
+function step(k,user=true,why=''){
+ const a=E.actions(c,s).find(x=>x.key===k&&!x.why);if(!a)return false;
+ const next=E.apply(c,s,k,a),diff=next.energy-s.energy;
+ if(user){records.push(E.example(c,s,k));if(taught>0)assisted=true;}
+ else{taught++;seen[s.site+':'+k]=(seen[s.site+':'+k]||0)+1;}
+ log.unshift((s.turn+1)+'. '+(user?'You · ':'Nomi · ')+a.label+(diff?' · '+(diff>0?'+':'')+diff+' energy':''));
+ s=next;hintKey=null;
+ if(E.ended(c,s))reportEnd();
+ else say((user?'You chose ':'Nomi chose ')+a.label+'.',why||((!s.lit&&s.site===7)?'You need the gear listed on your expedition checklist.':'Each choice uses one turn.'));
+ render();return true;
+}
+function render(){
+ const w=E.regions[region],t=c.limit-s.turn,a=E.actions(c,s);
+ document.documentElement.style.setProperty('--accent',w.hue);
+ set('energy',s.energy+'/10');set('water',s.water+'/5');set('fiber',s.fiber+'/2');set('time',t);$('time').classList.toggle('bad',t<5);
+ set('mapTitle',w.name+' / '+(hard?'BLACKOUT':'RELAY'));set('localName',w.names[s.site]);set('local',descriptions[s.site]);
+ $('illustration').innerHTML=sky(c,s);
+ const nodes=$('places');nodes.replaceChildren();
+ w.names.forEach((name,i)=>{
+  const b=document.createElement('button'),v=a.find(x=>x.site===i),span=document.createElement('b');b.className='place'+(s.site===i?' here':v&&!v.why?' move':'');span.textContent=s.site===i?'●':mark[i];b.append(span,document.createTextNode(name));b.style.left=E.positions[i][0]*100+'%';b.style.top=E.positions[i][1]*100+'%';
+  attr(b,'aria-label',s.site===i?'Current location: '+name:'Travel to '+name);b.disabled=autoplay||!v||!!v.why;if(v?.why)b.title=v.why;b.onclick=()=>step(v.key);nodes.append(b);
+ });
+ $('stages').replaceChildren();
+ for(const [name,on] of [['Fiber',s.gathered],['Kit',s.kit||s.lit],...(hard?[['Power',s.power]]:[]),['Relay',s.lit],['Home',E.won(s)]]){const b=row($('stages'),(on?'✓ ':'○ ')+name);b.className='chip'+(on?' done':'');}
+ $('weather').replaceChildren();
+ for(let i=0;i<3;i++)row($('weather'),(i===0?'Now: ':'+'+i+': ')+E.climate[region][c.weather[s.turn+i]??0]);
+ const actions=$('actions');actions.replaceChildren();
+ [...a.filter(x=>x.site!==undefined),...a.filter(x=>x.site===undefined)].forEach(x=>{
+  const b=document.createElement('button'),d=document.createElement('small');b.textContent=x.label;d.textContent=x.info;b.append(d);b.dataset.action=x.key;b.disabled=autoplay||!!x.why;if(x.key===hintKey)b.className='hinted';b.onclick=()=>step(x.key);actions.append(b);
+ });
+ $('log').replaceChildren(...log.slice(0,5).map(x=>{const l=document.createElement('li');l.textContent=x;return l;}));
+ set('record',saved.taught+' routes taught · '+saved.seals.reduce((a,b)=>a+b,0)+'/6 solo seals · '+saved.transfers+' solo wins using adapted lessons');
+ $('solo').disabled=autoplay;$('reset').disabled=autoplay;$('shuffle').disabled=autoplay;$('hint').disabled=autoplay||E.ended(c,s);$('takeover').hidden=!autoplay;
+ $('blackout').disabled=$('relay').disabled=autoplay;attr($('blackout'),'aria-pressed',hard);attr($('relay'),'aria-pressed',!hard);
+ regionButtons.forEach((b,i)=>{b.disabled=autoplay;attr(b,'aria-pressed',region===i);});
+}
+function begin(title,details){clearTimeout(timer);autoplay=false;c=E.scenario(region,shifts[region],hard);s=E.start(c);records=[];log=[];seen={};taught=0;assisted=false;adapted=false;hintKey=null;say(title,details);render();}
+function tick(){
+ if(!autoplay||E.ended(c,s))return;
+ const a=E.infer(c,s,saved.lessons,seen);
+ if(!a){autoplay=false;assisted=true;say('Nomi needs your judgment.','It doesn’t remember a useful choice here. Finish the route to teach the missing decisions.');render();return;}
+ adapted||=a.reason.startsWith('Adapted');step(a.key,false,a.reason);
+ if(autoplay)timer=setTimeout(tick,420);
+}
+const regionButtons=E.regions.map((w,i)=>{const b=document.createElement('button');b.textContent=w.name;b.onclick=()=>{region=i;begin('New region.', 'Check the first weather forecast before choosing a path.');};$('regions').append(b);return b;});
+$('blackout').onclick=()=>{if(hard)return;hard=true;begin('Blackout contract.','Recover a power cell from the waystation before lighting the relay.');};
+$('relay').onclick=()=>{if(!hard)return;hard=false;begin('Relay contract.','More time and no power cell required.');};
+$('reset').onclick=()=>begin('Same route, fresh start.','This restarts the same forecast and trail conditions.');
+$('shuffle').onclick=()=>{shifts[region]++;begin('A new storm rolled in.','The forecast and a trail closure have changed. Nomi keeps its lessons.');};
+$('takeover').onclick=()=>{clearTimeout(timer);autoplay=false;assisted=true;say('You’re leading now.','Take the next step yourself.');render();};
+$('solo').onclick=()=>{
+ if(!saved.lessons.length){say('Teach one route first.','Get to the relay and back to camp. Use Scout one move if you get stuck.');return;}
+ begin('Nomi is leading.','Take over whenever you want.');autoplay=true;saved.attempts++;persist();render();timer=setTimeout(tick,450);
+};
+$('hint').onclick=()=>{const planned=E.hint(c,s);if(!planned){say('No route found.','Restart or try a different route before spending more turns.');return;}hintKey=planned[0];const a=E.actions(c,s).find(v=>v.key===hintKey);say('Scout suggests: '+a.label+'.','This only highlights one move. It doesn’t take the turn for you.');render();};
+begin('You lead first.','Choose a route. Get the relay lit, then make it back to camp.');
+
+</script></body></html>
