@@ -189,6 +189,38 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 .kcode{display:flex;gap:8px;align-items:center;margin:12px 0 4px;flex-wrap:wrap}.kcode span{flex:1;min-width:150px}.kcode small{display:block;color:var(--faint);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase}.kcode b{font:700 13px ui-monospace,Menlo,monospace;color:#ffe2a0;word-break:break-all}.kcode button{font-size:12.5px;padding:6px 10px;min-height:36px}
 @media(max-width:520px){#inspect .row button{font-size:13px;padding:8px 6px;flex:1;min-width:0}}
 .kev .why{flex-basis:100%;margin:4px 0 0;font-size:12px;color:var(--quiet)}
+
+/* play: hub, biome map, cards, stage, phone-first dock and sheet */
+#modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(3,9,16,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;transition:opacity .3s;overflow-y:auto}#modal.show{opacity:1}#modal[hidden]{display:none}
+.mbox{width:min(520px,100%);max-height:calc(100dvh - 32px);overflow-y:auto;padding:4px}
+.hubhead{text-align:center;margin-bottom:14px}.hubhead small{letter-spacing:.3em;color:var(--gold);font-weight:700;font-size:11px}.hubhead h2{font:600 clamp(34px,9vw,52px)/1.05 Georgia,serif;margin:6px 0;background:linear-gradient(90deg,#fff,#ffe2a0,#b9a4ff);-webkit-background-clip:text;background-clip:text;color:transparent}.hubhead p{color:#d6e6ee;margin:4px 0}
+.hublv{display:inline-block;margin-top:6px;font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid rgba(255,206,113,.4);color:#ffe2a0}
+.mlist{display:grid;gap:8px}.mb{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:13px 15px;border-radius:16px;min-height:54px;width:100%}.mb b{font-size:16px;color:var(--ink)}.mb small{color:var(--quiet);font-size:12.5px}
+.mb.gold{border-color:rgba(255,206,113,.55);background:linear-gradient(135deg,rgba(255,206,113,.18),rgba(19,34,47,.9))}.mb.mint{border-color:rgba(111,227,200,.5);background:linear-gradient(135deg,rgba(111,227,200,.14),rgba(19,34,47,.9))}
+.mb.sp{flex-direction:row;align-items:center;gap:12px;flex-wrap:wrap}.mb.sp i{width:30px;height:16px;border-radius:55% 40% 40% 55%;flex:none}.mb.sp small{flex-basis:100%;margin-left:42px}
+.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}.bm{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px;border-radius:16px;gap:3px;min-height:150px}.bm .bic{font-size:28px}.bm b{font-size:15px}.bm small{color:var(--quiet);font-size:11.5px}.bm .bg{color:var(--faint)}.bm .bst2{color:var(--gold);letter-spacing:.15em;margin-top:auto}.bm.lock{opacity:.45}
+.cards{display:grid;gap:10px;margin-bottom:10px}.ecard{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;padding:16px;border-radius:18px;border-width:1.5px;transition:transform .15s}.ecard:active{transform:scale(.97)}
+.ecard small{letter-spacing:.24em;font-weight:800;font-size:10.5px}.ecard b{font:600 22px Georgia,serif;color:#fff}.ecard span{color:#d6e6ee;font-size:14px}
+.ecard.c{border-color:rgba(111,227,200,.5)}.ecard.c small{color:var(--mint)}.ecard.r{border-color:rgba(127,200,255,.6);background:linear-gradient(135deg,rgba(80,150,255,.16),rgba(19,34,47,.9))}.ecard.r small{color:#8fc8ff}
+.ecard.e{border-color:rgba(255,158,232,.7);background:linear-gradient(135deg,rgba(185,164,255,.22),rgba(255,158,232,.12),rgba(19,34,47,.9));box-shadow:0 0 30px rgba(255,158,232,.25)}.ecard.e small{color:#ff9ee8}
+.stage{margin:12px 0;padding:14px;border-radius:var(--r);background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line)}.stage:empty{display:none}
+.sthead{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.16em;color:var(--mint);font-weight:700;text-transform:uppercase;margin-bottom:10px}.sthead b{color:var(--gold);letter-spacing:.05em}
+.stage .you{display:flex;gap:12px;align-items:center;margin-bottom:8px}.stage .you i{width:34px;height:18px;border-radius:55% 40% 40% 55%;flex:none}.stage .you i.pi{width:40px;height:22px}.stage .you b{font:600 20px Georgia,serif}.stage .you small{color:var(--quiet)}
+.goalbar{position:relative;height:14px;border-radius:8px;background:#0a1520;overflow:visible;margin:4px 0 10px}.goalbar div{height:100%;border-radius:8px;transition:width .5s}.goalbar span{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;box-shadow:0 0 8px #fff}
+.rivals{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.rivals span{font-size:12px;color:var(--quiet);display:flex;gap:5px;align-items:center;padding:3px 8px;border-radius:999px;background:#0b1824}.rivals i{width:12px;height:7px;border-radius:50%}
+.enrow,.trk{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--quiet);margin:6px 0}.enrow span,.trk span{flex:none;min-width:84px}.enbar{flex:1;height:9px;border-radius:6px;background:#0a1520;overflow:hidden}.enbar div{height:100%;background:linear-gradient(90deg,#ffce71,#ff9ee8);transition:width .4s}.trk .enbar div{background:linear-gradient(90deg,#6fe3c8,#7ff6ff)}.enrow b,.trk b{min-width:34px;text-align:right;color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+.pw{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:10px 0 6px}.pw button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:9px 6px;min-height:52px}.pw button b{font-size:14px}.pw button small{color:var(--faint);font-size:11px}.pw button.on{border-color:var(--gold);box-shadow:0 0 16px rgba(255,206,113,.4)}.pw button.dim{opacity:.45}
+.pw .mb{align-items:center;text-align:center;padding:9px 6px;min-height:46px}.pw .mb b{font-size:14px}
+.stage .nx{display:block;color:var(--faint)}.quick{display:grid;gap:8px;margin-bottom:8px}
+#dock,#sheet{display:none}
+.ph body{overscroll-behavior:none}.ph .wrap{padding:0 0 84px}.ph section{position:sticky;top:0;z-index:20;background:#03101a;padding-top:env(safe-area-inset-top)}.ph .tank{border-radius:0;border-left:0;border-right:0}
+.ph .stage{margin:10px 10px 0}
+.ph #dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(5,13,22,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.ph #dock button{flex:1;min-height:52px;font-size:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px}.ph #dock button small{font-size:10.5px;color:var(--quiet);letter-spacing:.06em}.ph #dock .big{flex:1.4;border-color:rgba(255,206,113,.6);background:linear-gradient(135deg,rgba(255,206,113,.25),rgba(19,34,47,.95));box-shadow:0 0 18px rgba(255,206,113,.25)}
+.ph #sheet{display:block;position:fixed;left:0;right:0;bottom:0;top:8dvh;z-index:50;background:var(--bg);border-top-left-radius:22px;border-top-right-radius:22px;border-top:1px solid var(--line);box-shadow:0 -20px 60px #000;transform:translateY(102%);transition:transform .38s cubic-bezier(.2,.9,.3,1);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 10px calc(90px + env(safe-area-inset-bottom))}
+.ph #sheet.open{transform:none}.shandle{position:sticky;top:0;z-index:2;display:grid;place-items:center;height:30px;background:var(--bg);cursor:pointer}.shandle i{width:44px;height:5px;border-radius:3px;background:#2c4458}
+.ph #sheetBody header.top{padding:4px 2px 10px}.ph #sheetBody header.top h1{font-size:30px}.ph #sheetBody nav.transport{margin:0 0 12px}
+.ph.sheetopen #dock{z-index:55}
 </style>
 <div class=wrap>
 <header class=top>
@@ -196,6 +228,7 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
   <div class=tr>
     <span class="pill ev" id=pill><i></i><span id=status>LOCAL</span></span>
     <div class=seg id=mode role=tablist aria-label="View mode"><button data-m=live class=on data-t=live>Live</button><button data-m=paused data-t=paused>Paused</button><button data-m=history data-t=history>History</button></div>
+    <button class=ibtn id=hubBtn>🎮 <span data-t=play>Play</span></button>
     <div class="seg lseg" id=langSeg aria-label="Language / Idioma"><button data-l=en class=on>EN</button><button data-l=es>ES</button></div>
   </div>
 </header>
@@ -218,6 +251,7 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
     <span class=spacer></span><span class=kbd data-t=kbd></span>
   </nav>
 </section>
+<div id=stage class=stage aria-live=polite></div>
 <main>
   <div class=col>
     <article class="card keeper" id=keeperCard>
@@ -318,6 +352,9 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 <details><summary data-t=expT>Your first experiment</summary><p data-t=expP></p></details>
 <details><summary data-t=insideT>Inside the simulation</summary><p data-t=in4></p><p data-t=in1></p><p data-t=in2></p><p data-t=in3></p></details>
 <footer>EPSILON SOUNDS · GENESIS</footer>
+<nav id=dock aria-label="Play controls"><button id=dkPlay>❚❚</button><button id=dkSpd>5×</button><button id=dkHub class=big>🎮<small data-t=play>Play</small></button><button id=dkPet>🐟</button><button id=dkLab>☰<small data-t=lab>Lab</small></button></nav>
+<div id=sheet><div class=shandle id=shHandle><i></i></div><div id=sheetBody></div></div>
+<div id=modal hidden role=dialog aria-modal=true></div>
 </div>
 <script>
 'use strict';
@@ -530,10 +567,11 @@ function next4(){let P=s.p,n=P.length,f=fams(s),snap=slim(s);meUpdate(P);snap.lm
  for(let r=0;left>0;r=(r+1)%ok.length,left--)alloc[r]++;
  let kids=[],par=new Map(),tour=pool=>{let b=pool[rand(pool.length)];for(let t=0;t<2;t++){let c=pool[rand(pool.length)];if(fit[c]>fit[b])b=c}return b};
  ok.forEach((x,r)=>{let pool=x.ix.slice(0,Math.max(1,Math.ceil(x.ix.length/2)));for(let q=0;q<alloc[r];q++){let child;
-  if(q===0&&x.ix.length>=5){let c=P[x.ix[0]];child=baby(c,0,JSON.parse(JSON.stringify(c.g)));child.pid=c.id}
-  else{let a=tour(pool),A=P[a],g;if(R()<.75){let b=R()<.02?rand(n):tour(pool),B=P[b];g=mutate4(fit[a]>=fit[b]?cross(A,B):cross(B,A))}else g=mutate4(JSON.parse(JSON.stringify(A.g)));child=baby(A,0,g);child.pid=A.id}
+  if(q===0&&x.ix.length>=5){let c=P[x.ix[0]];child=baby(c,0,JSON.parse(JSON.stringify(c.g)));child.pid=c.id;if(c.cl)child.cl=1}
+  else{let a=tour(pool),A=P[a],g;if(R()<.75){let b=R()<.02?rand(n):tour(pool),B=P[b];g=mutate4(fit[a]>=fit[b]?cross(A,B):cross(B,A))}else g=mutate4(JSON.parse(JSON.stringify(A.g)));child=baby(A,0,g);child.pid=A.id;if(A.cl)child.cl=1}
   par.set(child,x.sp.id);kids.push(child)}});
- s.g++;s.t=0;s.c=[0,0,0,0];s.mi=[0,0,0,0,0,0];s.mis={};s.ix={};s.hand=null;BOOST.fill(0);s.p=kids;kids.forEach((k,i)=>k.id=s.g+'.'+i);speciate(kids,par);scatter();
+ if(s.pet){let old=P.find(p=>p.pet);if(old&&kids.length){let c={...old,k:0,e:0,h:Math.min(old.h||0,150),vs:0,g:JSON.parse(JSON.stringify(old.g)),L:old.L.slice(),x:old.x,y:old.y};delete c.bk;par.set(c,old.sp);kids[kids.length-1]=c}}
+  s.g++;s.t=0;s.c=[0,0,0,0];s.mi=[0,0,0,0,0,0];s.mis={};s.ix={};s.hand=null;BOOST.fill(0);s.p=kids;kids.forEach((k,i)=>{if(!k.pet)k.id=s.g+'.'+i});speciate(kids,par);scatter();
  if(fams(s)<f)note('fams',fams(s));if(m0<.25&&m1>=.25)note('lang',Math.round(m1*100));rsDecay();nature(snap);dirty=true;pick=-1;if(onGen)onGen(snap)}
 function tick4(){let P=s.p,n=P.length,c=s.c;HAND=handOf(s);if(s.t%2===0)fluidStep(P);
  for(const l of s.l){l.x=(l.x+fs(FU,l.x,l.y)*.5+900)%900;l.y=(l.y+fs(FV,l.x,l.y)*.5+600)%600}
@@ -542,7 +580,7 @@ function tick4(){let P=s.p,n=P.length,c=s.c;HAND=handOf(s);if(s.t%2===0)fluidSte
   imagine(p);think4(p,true);imagine2(p);p.u=O_T;p.d+=.23*p.u;p.o=O_S;p.vs=(p.vs||0)+Math.abs(O_S);if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
   let boost=O_D;BOOST[i]=boost;if(boost>0)p.e+=boost;let speed=(.65+2.1*t[0])*(1+.6*boost);
   p.x=(p.x+speed*cs+u*.8+900)%900;p.y=(p.y+speed*sn+v*.8+600)%600;
-  if(TBEST<64&&TB>=0){p.k++;p.h=0;reward(p,1);if(s.l[TB].u){p.fd=(p.fd||0)+1;s.fed=(s.fed||0)+1}if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light();if(useGrid)gridMoveLight(TB)}else p.h++;miCount(O_S,TB>=0&&IN[2]>.6,p)}
+  if(TBEST<64&&TB>=0&&!(s.l[TB].own&&!p.cl)){p.k++;p.h=0;reward(p,1);if(s.l[TB].u){p.fd=(p.fd||0)+1;s.fed=(s.fed||0)+1}if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light();if(useGrid)gridMoveLight(TB)}else p.h++;miCount(O_S,TB>=0&&IN[2]>.6,p)}
  useGrid=false;if(s.t%10===9)for(const p of P){const L=p.L;for(let k=0;k<L.length;k++)if(L[k])L[k]=r4(L[k]*.995)}if(++s.t>=T)next4()}
 
 // =============================================================== LANGUAGE (English / Español)
@@ -926,6 +964,7 @@ function draw(){dirFrame();
  ctx.globalCompositeOperation='lighter';let gs=goldGlow();
  for(let i=0;i<z.l.length;i++){let l=z.l[i],pu=1+.18*Math.sin(time*3+i*1.3);ctx.globalAlpha=.85;ctx.drawImage(gs,l.x-14*pu,l.y-14*pu,28*pu,28*pu)}
  ctx.globalAlpha=1;ctx.fillStyle='#fff3cf';for(let l of z.l){ctx.beginPath();ctx.arc(l.x,l.y,2.3,0,7);ctx.fill()}
+ for(let l of z.l)if(l.own||l.fe){ctx.strokeStyle=l.own?'rgba(255,190,60,.95)':'rgba(127,246,255,.9)';ctx.lineWidth=1.4;ctx.beginPath();ctx.arc(l.x,l.y,5+Math.sin(time*5)*1,0,7);ctx.stroke()}
  // your hand (feeding or calling): cyan rings where you touched
  {let hd=live&&handOf(s);if(hd){let age=(tickNo(s)-hd.k)/120;for(let w=0;w<3;w++){let u=(time*.9+w/3)%1;ctx.strokeStyle=`rgba(127,246,255,${.5*(1-u)*(1-age)})`;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(hd.x,hd.y,8+50*u,0,7);ctx.stroke()}ctx.drawImage(sigGlow(1),hd.x-16,hd.y-16,32,32)}}
  // trails (live only)
@@ -1035,7 +1074,7 @@ function ui(z,q){
  $('stamp').textContent=t(s.v===4?'g4':'classic')+' · '+t('stamp',t(view<0?'stampLive':'stampSnap'),z.g,t('w_'+z.w),z.n);
  for(let b of qa('#popSeg button'))b.classList.toggle('on',+b.dataset.n===popN());for(let b of qa('#natSeg button'))b.classList.toggle('on',+b.dataset.v===(s.nat&&s.nat.on?1:0));for(let b of qa('#colSeg button'))b.classList.toggle('on',b.dataset.c===colorBy);
  let tk=LANG+s.g+spFocus+(s.sp||[]).length+s.v+(s.p.length);if(tk!==treeKey){treeKey=tk;treeDraw();if(s.v===4)$('treeCount').textContent=t('treeCount',new Set(s.p.map(p=>p.sp)).size,s.sp.length);else $('treeCount').textContent=''}hofUI();
- playUI();checkAnswer();showBt();kUI(z);nrUI(q);
+ playUI();checkAnswer();showBt();kUI(z);nrUI(q);stageUI();dockUI();
  if(s.g!==shownG){if(shownG&&s.g===shownG+1&&H.length){toast(t('genDone',s.g-1,avg(H[H.length-1].p,p=>p.k).toFixed(2)));flash=time;if(A.on)chime()}shownG=s.g;dirty=true}}
 // history chart: mean haul (gold), families (mint), shared meaning (pink), interventions (lavender); click to time-travel
 let plotPts=[];
@@ -1173,11 +1212,12 @@ function shadowStep(c){let P=s.p,n=P.length;
  if(c.tg<0||s.t%60===0){let best=-1,bi=0;for(let i=0;i<n;i+=4){let p=P[i],m=0;for(let j=0;j<n;j+=3){let q=P[j];if(Math.abs(wrap(q.x-p.x,900))<60&&Math.abs(wrap(q.y-p.y,600))<60)m++}if(m>best){best=m;bi=i}}c.tg=bi}
  let p=P[c.tg]||P[0],dx=wrap(p.x-c.x,900),dy=wrap(p.y-c.y,600),d=Math.hypot(dx,dy)||1;c.vx=c.vx*.94+dx/d*.12;c.vy=c.vy*.94+dy/d*.12;let sp=Math.hypot(c.vx,c.vy);if(sp>1.9){c.vx*=1.9/sp;c.vy*=1.9/sp}
  c.x=(c.x+c.vx+900)%900;c.y=(c.y+c.vy+600)%600;let now=tickNo(s);
- for(const q of P){let x=wrap(q.x-c.x,900),y=wrap(q.y-c.y,600);if(x*x+y*y<676&&q.k>0&&now-(q.bk??-99)>40){q.k--;q.bk=now;c.bites++;if(!catching&&kfx.length<40)kfx.push({x:q.x,y:q.y,t:time})}}}
-onTick=()=>{let E=s.ev,c=E&&E.cur;if(!c||s.v!==4)return;if(!c.on&&s.t>=c.t0)evStart(c);if(!c.on)return;
+ for(const q of P){let x=wrap(q.x-c.x,900),y=wrap(q.y-c.y,600);if(x*x+y*y<676&&q.k>0&&now-(q.bk??-99)>40){if(s.camp&&inClade(q)&&(s.camp.shield>now||s.camp.perks.hardy&&((now/41|0)%2))){q.bk=now;continue}q.k--;q.bk=now;c.bites++;if(!catching&&kfx.length<40)kfx.push({x:q.x,y:q.y,t:time})}}}
+function evTick(){let E=s.ev,c=E&&E.cur;if(!c||s.v!==4)return;if(!c.on&&s.t>=c.t0)evStart(c);if(!c.on)return;
  if(c.k==='whirl'){let i=Math.floor(c.x/FS),j=Math.floor(c.y/FS);for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++){let r2=a*a+b*b;if(!r2||r2>25)continue;let k=fi(i+a,j+b),w=.028/Math.sqrt(r2);FU[k]+=-b*w;FV[k]+=a*w}}
  else if(c.k==='shadow')shadowStep(c);
- if(s.t-c.t0>=c.dur||s.t>=T-1)evEnd(c)};
+ if(s.t-c.t0>=c.dur||s.t>=T-1)evEnd(c)}
+onTick=()=>{evTick();if(s.camp)campTick();if(s.pet)petTick()};
 
 // ---- the director: the camera swoops to the moment, slows time, letterbox and a caption
 const setSpeed=v=>{let b=qa('#speedSeg button').find(x=>x.dataset.v===String(v));if(b&&b.onclick)b.onclick();else $('speed').value=v};
@@ -1226,7 +1266,7 @@ function dailyCheck(){let ms=s.ms;if(!ms||ms.id!=='daily'||!ms.done||ms.kx)retur
 
 // ---- while you were away: on return, the world catches up (up to 12 generations) and you get a recap
 function kSeen(){if(!s)return;KP.seen={ts:Date.now(),g:s.g};kSave()}
-function catchUp(ms){if(catching||!s||view>=0||(s.ms&&!s.ms.done&&!s.ms.fail))return;let gens=clamp(Math.floor(ms/60000*1.5),1,12),g0=s.g,target=g0+gens,wasRun=run;
+function catchUp(ms){if(catching||!s||view>=0||s.camp||(s.ms&&!s.ms.done&&!s.ms.fail))return;let gens=clamp(Math.floor(ms/60000*1.5),1,12),g0=s.g,target=g0+gens,wasRun=run;
  let b={sp:new Set(s.p.map(p=>p.sp)),spN:(s.sp||[]).length,words:new Set(Object.keys(KP.words)),bt:new Set(Object.keys(s.bt)),xp:KP.xp,fav:s.fav&&!s.fav.end?s.fav.name:null};
  catching=true;run=false;dirStop();let el=$('away');el.hidden=false;let mins=Math.round(ms/60000);
  const step=()=>{let end=(G.performance?performance.now():Date.now())+40;try{while(s.g<target&&(G.performance?performance.now():Date.now())<end)tick()}catch(e){catching=false;el.hidden=true;run=wasRun;throw e}
@@ -1242,7 +1282,7 @@ function catchUp(ms){if(catching||!s||view>=0||(s.ms&&!s.ms.done&&!s.ms.fail))re
   btQ.unshift({k:'card',long:1,html:cardHTML('clock',t('awayT'),t('awayH',s.g-g0),'<ul class=recap>'+li.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>','',true),say:t('awayT')+'. '+li.slice(0,3).join('. '),share:{title:t('awayH',s.g-g0),sub:li.slice(1,3).join(' · ')}});
   checkpoint();kSeen()};
  setTimeout(step,0)}
-function kBoot(){kAfterLoad();evEnsure();ensureIds();try{let hw=(String(location.hash||'').match(/#w=([0-9A-Za-z-]+)/)||[])[1];if(hw&&parseCode(hw)&&hw.toUpperCase()!==worldCode()){setTimeout(()=>openCode(hw),600);history.replaceState?.(null,'',location.pathname+location.search)}}catch{}if(s.v===4&&s.ms&&s.ms.id==='daily')dailyM(s.ms.date);else dailyM();let sn=KP.seen;kSeen();if(sn&&Number.isFinite(sn.ts)){let ms=Date.now()-sn.ts;if(ms>180000)setTimeout(()=>catchUp(ms),1200)}}
+function kBoot(){phLayout();try{if(PH&&!sessionStorage.getItem('gHub')){sessionStorage.setItem('gHub','1');setTimeout(()=>{if($('modal').hidden&&!catching)hub()},900)}}catch{}kAfterLoad();evEnsure();ensureIds();try{let hw=(String(location.hash||'').match(/#w=([0-9A-Za-z-]+)/)||[])[1];if(hw&&parseCode(hw)&&hw.toUpperCase()!==worldCode()){setTimeout(()=>openCode(hw),600);history.replaceState?.(null,'',location.pathname+location.search)}}catch{}if(s.v===4&&s.ms&&s.ms.id==='daily')dailyM(s.ms.date);else dailyM();let sn=KP.seen;kSeen();if(sn&&Number.isFinite(sn.ts)){let ms=Date.now()-sn.ts;if(ms>180000)setTimeout(()=>catchUp(ms),1200)}}
 document.addEventListener?.('visibilitychange',()=>{if(!s)return;if(document.hidden){kSeen();return}let sn=KP.seen;if(sn&&Date.now()-sn.ts>180000)catchUp(Date.now()-sn.ts);kSeen()});
 addEventListener('pagehide',kSeen);setInterval(()=>{if(!catching&&!document.hidden)kSeen()},30000);
 
@@ -1275,7 +1315,16 @@ function kDraw(ctx,live){let c=live&&s.ev&&s.ev.cur&&s.ev.cur.on?s.ev.cur:null;
   ctx.fillStyle='rgba(8,4,14,.92)';ctx.beginPath();ctx.moveTo(26,0);ctx.quadraticCurveTo(4,-30-fl*20,-18,-34-fl*16);ctx.quadraticCurveTo(-8,-8,-22,0);ctx.quadraticCurveTo(-8,8,-18,34+fl*16);ctx.quadraticCurveTo(4,30+fl*20,26,0);ctx.fill();
   ctx.strokeStyle='rgba(8,4,14,.9)';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-20,0);ctx.quadraticCurveTo(-40,Math.sin(time*3)*8,-58,0);ctx.stroke();
   ctx.fillStyle='rgba(255,60,80,.95)';ctx.shadowColor='#ff3c50';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(14,-6,2.4,0,7);ctx.arc(14,6,2.4,0,7);ctx.fill();ctx.restore()}
- kfx=kfx.filter(e=>time-e.t<.8);for(const e of kfx){let u=(time-e.t)/.8;ctx.strokeStyle=`rgba(255,80,100,${.8*(1-u)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,4+14*u,0,7);ctx.stroke()}
+ kfx=kfx.filter(e=>time-e.t<1.2);for(const e of kfx){let u=clamp((time-e.t)/(e.heart?1.2:.8),0,1);if(time<e.t)continue;
+  if(e.heart){ctx.fillStyle=`rgba(255,120,170,${1-u})`;ctx.font=`700 ${10+4*u}px system-ui`;ctx.textAlign='center';ctx.fillText('♥',e.x+Math.sin(u*6+e.x)*6,e.y-28*u);ctx.textAlign='left';continue}
+  ctx.strokeStyle=e.gold?`rgba(255,206,113,${.9*(1-u)})`:`rgba(255,80,100,${.8*(1-u)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,4+(e.gold?22:14)*u,0,7);ctx.stroke()}
+ if(live&&s.camp&&s.camp.sp>=0){ctx.fillStyle='rgba(255,214,120,.95)';for(const p of s.p)if(inClade(p)){ctx.beginPath();ctx.moveTo(p.x-3.5,p.y-11);ctx.lineTo(p.x-1.5,p.y-14.5);ctx.lineTo(p.x,p.y-12);ctx.lineTo(p.x+1.5,p.y-14.5);ctx.lineTo(p.x+3.5,p.y-11);ctx.fill()}
+  if(s.camp.shield>tickNo(s)){ctx.strokeStyle='rgba(127,246,255,.35)';ctx.lineWidth=1;for(const p of s.p)if(inClade(p)){ctx.beginPath();ctx.arc(p.x,p.y,10,0,7);ctx.stroke()}}
+  if(s.camp.rally&&tickNo(s)<s.camp.rally.until){let r=s.camp.rally,pu=(time*2)%1;ctx.strokeStyle=`rgba(255,214,120,${.7*(1-pu)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(r.x,r.y,8+30*pu,0,7);ctx.stroke()}}
+ if(live&&s.pet&&!s.camp&&!s.ms){let P=s.p.find(p=>p.pet);if(P){let st=petStage(s.pet.age),r=14+st*3+Math.sin(time*2.5)*1.5,gg=ctx.createRadialGradient(P.x,P.y,0,P.x,P.y,r*1.8);gg.addColorStop(0,'rgba(127,246,255,.18)');gg.addColorStop(1,'rgba(127,246,255,0)');ctx.fillStyle=gg;ctx.beginPath();ctx.arc(P.x,P.y,r*1.8,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(127,246,255,.85)';ctx.lineWidth=1.4/Math.sqrt(cam.z);ctx.beginPath();ctx.arc(P.x,P.y,r,0,7);ctx.stroke();ctx.fillStyle='#d8fbff';ctx.font=`700 ${Math.max(7,11/Math.sqrt(cam.z))}px system-ui`;ctx.textAlign='center';ctx.fillText(s.pet.name,P.x,P.y+r+10/Math.sqrt(cam.z));ctx.textAlign='left';
+  if(s.pet.call){let c=s.pet.call;ctx.strokeStyle='rgba(127,246,255,.5)';ctx.setLineDash?.([3,4]);ctx.beginPath();ctx.moveTo(P.x,P.y);ctx.lineTo(c.x,c.y);ctx.stroke();ctx.setLineDash?.([])}
+  if(s.pet.fetch){let f=s.pet.fetch,pu=(time*1.5)%1;ctx.strokeStyle=`rgba(255,206,113,${.6*(1-pu)})`;ctx.beginPath();ctx.arc(f.x,f.y,6+24*pu,0,7);ctx.stroke()}}}
  let fi2=live?favNow():-1;if(fi2>=0){let p=s.p[fi2],r=13+Math.sin(time*3)*2;ctx.strokeStyle='rgba(255,206,113,.9)';ctx.lineWidth=1.6/Math.sqrt(cam.z);ctx.setLineDash?.([4,4]);ctx.beginPath();ctx.arc(p.x,p.y,r,0,7);ctx.stroke();ctx.setLineDash?.([]);
   ctx.fillStyle='#ffce71';ctx.font=`700 ${Math.max(7,12/Math.sqrt(cam.z))}px system-ui`;ctx.textAlign='center';ctx.fillText('★',p.x,p.y-r-3);ctx.textAlign='left'}}
 
@@ -1405,8 +1454,9 @@ function predHTML(){if(s.v!==4)return'';let P=s.pred,st=KP.pred?` <small>${t('pr
 {const u0=unlock;unlock=(id,g)=>{let had=s.bt[id]!=null,isNew=!found.has(id);u0(id,g);if(!had)xp((TIER[id]==='l'?400:TIER[id]==='r'?150:60)+(isNew?100:0),t('xpBt'));if(!had&&TIER[id]==='l')app({t:'buzz',k:'leg'})}}
 {const g0=onGen;onGen=snap=>{g0(snap);ensureIds();KP.stats.gens=(KP.stats.gens||0)+1;
  if(s.ev&&s.ev.cur){if(s.ev.cur.on)evEnd(s.ev.cur);else s.ev.cur=null}evEnsure();evPlan(snap);predCheck();
- favGen(snap);kBeasts();dailyCheck();let ms=s.ms;if(ms&&ms.done&&!ms.xs){ms.xs=1;if(ms.id!=='daily')xp(50*ms.done,t('xpMs'))}kKey=''}}
-{const c0=onCollect;onCollect=(p,l)=>{if(!catching)c0(p,l);kCatch(p)}}
+ favGen(snap);kBeasts();dailyCheck();campGen(snap);petGen();let ms=s.ms;if(ms&&ms.done&&!ms.xs){ms.xs=1;if(ms.id!=='daily')xp(50*ms.done,t('xpMs'))}kKey=''}}
+{const c0=onCollect;onCollect=(p,l)=>{if(!catching)c0(p,l);kCatch(p);if(s.camp&&s.camp.sp>=0&&inClade(p))s.camp.en=Math.min(100,s.camp.en+(s.camp.perks.lucky?1.5:1));if(s.pet)petCatch(p,l)}}
+{const tp0=tap;tap=(x,y)=>{if(playTap(x,y))return;tp0(x,y)}}
 function kFeed(){}
 $('adoptBtn').onclick=()=>adopt(focusSwimmer());
 $('kShare').onclick=()=>shareCard({title:t('shareTitle'),sub:t('shareRank',lvOf(KP.xp).L,titleOf(lvOf(KP.xp).L))});
@@ -1414,9 +1464,169 @@ $('kDir').onclick=()=>{KP.dir=KP.dir?0:1;kSave();kKey='';if(!KP.dir)dirStop();to
 $('kEvBtn').onclick=()=>{if(s.v!==4){toast(t('evOnlyG4'));return}if(s.ms){toast(t('evNoMs'));return}evEnsure();let E=s.ev,order=['calm','classic','chaos','off'],cur=E.on?E.mode:'off',nx=order[(order.indexOf(cur)+1)%4];if(nx==='chaos'&&lvOf(KP.xp).L<4){toast(t('needLv',4,t('st_chaos')));nx='off'}
  E.on=nx==='off'?0:1;if(E.on){E.mode=nx;KP.story=nx;kSave()}else if(E.cur)evEnd(E.cur);note('story',nx);kKey='';toast(t('st_'+nx)+' · '+t('std_'+nx))};
 $('sea').addEventListener?.('pointerdown',dirStop);
+$('hubBtn').onclick=hub;$('dkHub').onclick=hub;$('dkLab').onclick=()=>sheet(!$('sheet').classList?.contains('open'));$('shHandle').onclick=()=>sheet(false);
+$('dkPlay').onclick=()=>{view=-1;pause(run)};$('dkSpd').onclick=()=>{let o=['1','5','20','80'],i=(o.indexOf($('speed').value)+1)%4;setSpeed(o[i])};
+$('dkPet').onclick=()=>{if(s.pet&&!s.ms&&!s.camp)petGo();else if(s.ms||s.camp)toast(t('petAway'));else{let q=pick>=0&&s.p[pick]?s.p[pick]:null;if(q)petMake(q);else toast(t('petNone'))}};
+function dockUI(){if(!PH)return;let a=$('dkPlay'),b=$('dkSpd');if(a.textContent!==undefined){a.textContent=run?'❚❚':'▶';b.textContent=$('speed').value+'×'}}
+addEventListener('resize',()=>phLayout());
+{let sy=0;$('sheet').addEventListener?.('touchstart',e=>{sy=e.touches[0].clientY},{passive:true});$('sheet').addEventListener?.('touchend',e=>{let dy=e.changedTouches[0].clientY-sy;if(dy>90&&$('sheet').scrollTop<=0)sheet(false)},{passive:true})}
 $('brain').addEventListener?.('click',brainTap);
 $('kCopy').onclick=copyCode;$('kOpen').onclick=()=>{let f=$('codeForm');f.hidden=!f.hidden;if(!f.hidden){$('codeIn').value='';$('codeIn').focus?.()}};
 $('codeForm').onsubmit=e=>{e.preventDefault?.();if(openCode($('codeIn').value))$('codeForm').hidden=true};
+
+// =============================================================== PLAY: lead a species (campaign), raise a fish (pet), phone-first layout, hub
+// The evolution engine keeps running underneath. Cards change your species' genes for real; powers act in the world; the pet keeps its learned brain across generations.
+Object.assign(D.en,{
+ hubT:'GENESIS',hubSub:'An aquarium where life evolves. What will you do today?',hubHome:'▶ Your aquarium',hubHomeD:'Back to your own evolving world',hubCamp:'👑 Lead a species',hubCampD:'Command one species against its rivals across 6 biomes',hubPet:'🐟 Raise a fish',hubPetD:'Train one fish with a learning brain that remembers you',hubPetHave:'🐟 Visit {0}',hubDaily:'📅 Daily world',hubDailyD:'Today’s shared tank and goal',hubMs:'🎯 Missions',hubMsD:'Eight timed challenges',hubLab:'🔬 Open the lab',hubLabD:'Brains, language, tree of life, Hall of Fame',close:'Close',play:'Play',lab:'Lab',
+ mapT:'BIOME MAP',mapSub:'Win a biome to unlock the next. Stars for speed.',mapGoal:'Hold {0}% of the tank for 3 generations · {1} max',locked:'🔒 Win the previous biome',
+ bm_shallows:'The Shallows',bm_reefs:'Twin Reefs',bm_drift:'The Drift',bm_deep:'The Deep',bm_storm:'Storm Season',bm_abyss:'The Abyss',
+ bmd_shallows:'Calm water, scattered food. Learn to lead.',bmd_reefs:'Food on two islands. Who crosses the gap?',bmd_drift:'The oasis moves. Follow it or starve.',bmd_deep:'Scarce food and the Shadow hunts.',bmd_storm:'Chaos storyteller, wild mutation.',bmd_abyss:'Almost no food. Only the best brains survive.',
+ pickSpT:'CHOOSE YOUR SPECIES',pickSpSub:'Lead it to {0}% of the tank and hold it for 3 generations. Every 2 generations you evolve it.',spStats:'{0} fish · speed {1} · vision {2} · {3} neurons',
+ cardsT:'EVOLVE {0}',cardsSub:'Pick one. It changes the genes of every {0} swimmer, and their children inherit it.',skip:'Skip',cardTier_c:'COMMON',cardTier_r:'RARE',cardTier_e:'EPIC',
+ cd_eye:'Keen eyes',cdd_eye:'Vision +25%. Spot food from farther away.',cd_fin:'Sprint fins',cdd_fin:'Speed +15%. Faster, but speed costs energy.',cd_learn:'Fast learner',cdd_learn:'Learning +20%. Lessons from each meal stick harder.',cd_curious:'Curious mind',cdd_curious:'Curiosity +25%. Surprise itself feels rewarding.',cd_fore:'Foresight',cdd_fore:'Imagination +25%. Better at predicting where food goes.',
+ cd_neuron:'New neuron',cdd_neuron:'Grow a memory neuron inside the brain (τ 4).',cd_chorus:'Chorus call',cdd_chorus:'Glow cyan when food is near: kin can follow the call.',cd_kin:'Kin sense',cdd_kin:'Steer toward companions: school together.',cd_hunt:'Hunter’s dash',cdd_hunt:'Dash when hungry or when food is close.',cd_rider:'Current rider',cdd_rider:'Steer against the current, sprint with it.',cd_hardy:'Armoured scales',cdd_hardy:'The Shadow’s bites miss half the time.',cd_lucky:'Rich harvest',cdd_lucky:'Each catch gives 50% more energy for powers.',
+ youT:'YOUR SPECIES',lastStand:'⚡ Last stand: your dynasty is in danger. Full energy! Feast where your fish are.',holding:'holding {0}/3',shareOf:'{0}% of the tank',goalL:'goal {0}%',genL:'G{0} / {1}',rivals:'Rivals',energy:'Energy',nextCard:'Next evolution in {0} gen',cardNow:'Evolution ready!',
+ pw_feast:'🍤 Feast',pw_rally:'📣 Rally',pw_shield:'🛡 Shield',pwd_feast:'Tap the water: golden food only your dynasty can eat',pwd_rally:'Tap the water: your fish swim to it',pwd_shield:'The Shadow can’t bite you for a while',aimToast:'Tap the water to aim {0}',needEnergy:'Need {0} energy',shieldOn:'Shield up for 300 ticks',
+ winT:'BIOME CONQUERED',winP:'{0} holds {1}% of the tank after {2} generations.',nextBiome:'Next biome ▶',toMap:'Biome map',keepHere:'Keep playing here',loseT:'YOUR SPECIES FELL',loseP:'{0} disappeared from the tank at G{1}. Every lineage ends; try another strategy.',timeT:'OUT OF TIME',timeP:'{0} reached {1}% of the {2}% goal.',retry:'↻ Retry',home:'⌂ Home',campNote:'campaign: {0}',n_camp:'campaign: {0} with {1}',n_card:'evolved {0}',
+ petT:'YOUR PET',petStage0:'fry',petStage1:'juvenile',petStage2:'adult',petStage3:'elder',petAge:'{0} · {1} generations old',petMood:'Mood',mood0:'😴 sleepy',mood1:'🙂 calm',mood2:'😊 happy',mood3:'🤩 excited',petHunger:'Hunger',
+ tr_come:'Come when called',tr_speak:'Answer your call',tr_fetch:'Find hidden food',trickNote:'Learning is real: success reinforces the connections that were just active in its brain.',
+ petCall:'📣 Call',petTreat:'🍤 Treat',petHide:'🎯 Hide food',petFollow:'◎ Follow',petNew:'Raise this fish',petNone:'Pick any fish (tap it), then Raise this fish. It stays with you across generations, keeps everything it learns, and never dies while you are away.',
+ petCame:'{0} came! {1} {2}%',petSpoke:'{0} answered your call! {1} {2}%',petFetched:'{0} found the hidden food! {1} {2}%',petHappy:'{0} loves that',petHidden:'Food hidden far away. Will {0} find it?',petCloser:'{0} swam closer. Keep calling!',petCalled:'You called {0}…',petG4:'Pets need a Genesis 4 world',petAway:'Pets live in your own aquarium. Go home first.',petMade:'{0} is your pet now. Tap 📣 Call to start training.',
+ xpTrain:'training',xpWin:'biome',xpCard:'evolution'});
+Object.assign(D.es,{
+ hubT:'GENESIS',hubSub:'Un acuario donde la vida evoluciona. ¿Qué harás hoy?',hubHome:'▶ Tu acuario',hubHomeD:'Vuelve a tu propio mundo',hubCamp:'👑 Lidera una especie',hubCampD:'Dirige una especie contra sus rivales en 6 biomas',hubPet:'🐟 Cría un pez',hubPetD:'Entrena un pez con un cerebro que aprende y te recuerda',hubPetHave:'🐟 Visita a {0}',hubDaily:'📅 Mundo del día',hubDailyD:'El acuario y la meta de hoy',hubMs:'🎯 Misiones',hubMsD:'Ocho retos con tiempo',hubLab:'🔬 Abrir el laboratorio',hubLabD:'Cerebros, lenguaje, árbol de la vida, Salón de la Fama',close:'Cerrar',play:'Jugar',lab:'Lab',
+ mapT:'MAPA DE BIOMAS',mapSub:'Gana un bioma para desbloquear el siguiente. Estrellas por rapidez.',mapGoal:'Ten el {0} % del acuario 3 generaciones · máx. {1}',locked:'🔒 Gana el bioma anterior',
+ bm_shallows:'Los Bajíos',bm_reefs:'Arrecifes Gemelos',bm_drift:'La Deriva',bm_deep:'Lo Profundo',bm_storm:'Temporada de Tormentas',bm_abyss:'El Abismo',
+ bmd_shallows:'Agua tranquila, comida dispersa. Aprende a liderar.',bmd_reefs:'Comida en dos islas. ¿Quién cruza?',bmd_drift:'El oasis se mueve. Síguelo o pasa hambre.',bmd_deep:'Comida escasa y la Sombra caza.',bmd_storm:'Narrador Caos, mutación salvaje.',bmd_abyss:'Casi sin comida. Solo sobreviven los mejores cerebros.',
+ pickSpT:'ELIGE TU ESPECIE',pickSpSub:'Llévala al {0} % del acuario y mantenlo 3 generaciones. Cada 2 generaciones la haces evolucionar.',spStats:'{0} peces · velocidad {1} · visión {2} · {3} neuronas',
+ cardsT:'EVOLUCIONA {0}',cardsSub:'Elige una. Cambia los genes de cada nadador {0}, y sus hijos lo heredan.',skip:'Saltar',cardTier_c:'COMÚN',cardTier_r:'RARA',cardTier_e:'ÉPICA',
+ cd_eye:'Ojos agudos',cdd_eye:'Visión +25 %. Ve la comida desde más lejos.',cd_fin:'Aletas veloces',cdd_fin:'Velocidad +15 %. Más rápido, pero la velocidad cuesta energía.',cd_learn:'Aprendiz rápido',cdd_learn:'Aprendizaje +20 %. Lo que aprende al comer se fija más.',cd_curious:'Mente curiosa',cdd_curious:'Curiosidad +25 %. La sorpresa misma le gusta.',cd_fore:'Previsión',cdd_fore:'Imaginación +25 %. Predice mejor adónde irá la comida.',
+ cd_neuron:'Neurona nueva',cdd_neuron:'Crece una neurona con memoria en el cerebro (τ 4).',cd_chorus:'Llamada coral',cdd_chorus:'Brilla en cian cuando hay comida cerca: los suyos pueden seguirla.',cd_kin:'Sentido de familia',cdd_kin:'Gira hacia los compañeros: nadan en banco.',cd_hunt:'Arranque cazador',cdd_hunt:'Acelera con hambre o con comida cerca.',cd_rider:'Jinete de corrientes',cdd_rider:'Gira contra la corriente, acelera a favor.',cd_hardy:'Escamas blindadas',cdd_hardy:'La mitad de los mordiscos de la Sombra fallan.',cd_lucky:'Cosecha rica',cdd_lucky:'Cada captura da un 50 % más de energía.',
+ youT:'TU ESPECIE',lastStand:'⚡ Última resistencia: tu dinastía está en peligro. ¡Energía al máximo! Haz un festín donde están tus peces.',holding:'aguantando {0}/3',shareOf:'{0} % del acuario',goalL:'meta {0} %',genL:'G{0} / {1}',rivals:'Rivales',energy:'Energía',nextCard:'Próxima evolución en {0} gen',cardNow:'¡Evolución lista!',
+ pw_feast:'🍤 Festín',pw_rally:'📣 Reunir',pw_shield:'🛡 Escudo',pwd_feast:'Toca el agua: comida dorada que solo tu dinastía puede comer',pwd_rally:'Toca el agua: tus peces nadan hacia allí',pwd_shield:'La Sombra no puede morderte un rato',aimToast:'Toca el agua para apuntar {0}',needEnergy:'Necesitas {0} de energía',shieldOn:'Escudo activo durante 300 ticks',
+ winT:'BIOMA CONQUISTADO',winP:'{0} tiene el {1} % del acuario tras {2} generaciones.',nextBiome:'Siguiente bioma ▶',toMap:'Mapa de biomas',keepHere:'Seguir aquí',loseT:'TU ESPECIE CAYÓ',loseP:'{0} desapareció del acuario en G{1}. Todo linaje termina; prueba otra estrategia.',timeT:'SE ACABÓ EL TIEMPO',timeP:'{0} llegó al {1} % de la meta del {2} %.',retry:'↻ Reintentar',home:'⌂ Casa',campNote:'campaña: {0}',n_camp:'campaña: {0} con {1}',n_card:'evolucionó {0}',
+ petT:'TU MASCOTA',petStage0:'alevín',petStage1:'juvenil',petStage2:'adulto',petStage3:'anciano',petAge:'{0} · {1} generaciones',petMood:'Ánimo',mood0:'😴 con sueño',mood1:'🙂 tranquilo',mood2:'😊 contento',mood3:'🤩 emocionado',petHunger:'Hambre',
+ tr_come:'Venir cuando lo llamas',tr_speak:'Responder a tu llamada',tr_fetch:'Encontrar comida escondida',trickNote:'El aprendizaje es real: cada acierto refuerza las conexiones que acababan de activarse en su cerebro.',
+ petCall:'📣 Llamar',petTreat:'🍤 Premio',petHide:'🎯 Esconder comida',petFollow:'◎ Seguir',petNew:'Criar este pez',petNone:'Elige cualquier pez (tócalo) y luego Criar este pez. Se queda contigo entre generaciones, conserva todo lo que aprende y nunca muere mientras no estás.',
+ petCame:'¡{0} vino! {1} {2} %',petSpoke:'¡{0} respondió a tu llamada! {1} {2} %',petFetched:'¡{0} encontró la comida escondida! {1} {2} %',petHappy:'A {0} le encanta',petHidden:'Comida escondida lejos. ¿La encontrará {0}?',petCloser:'{0} se acercó. ¡Sigue llamando!',petCalled:'Llamaste a {0}…',petG4:'Las mascotas necesitan un mundo Genesis 4',petAway:'Las mascotas viven en tu propio acuario. Vuelve a casa primero.',petMade:'{0} ya es tu mascota. Toca 📣 Llamar para empezar a entrenar.',
+ xpTrain:'entrenamiento',xpWin:'bioma',xpCard:'evolución'});
+
+const qsa=(el,sel)=>{try{return Array.from(el.querySelectorAll(sel))}catch{return[]}};
+// ---- modal (full screen, above everything)
+function modal(html,bind,blocking){let m=$('modal');m.innerHTML=`<div class=mbox>${html}</div>`;m.hidden=false;m.dataset.block=blocking?1:'';requestAnimationFrame(()=>m.classList?.add('show'));if(bind)bind(m);if(A.on)tone(hz(81),{dur:.3,vol:.03,type:'triangle'})}
+function closeModal(){let m=$('modal');m.classList?.remove('show');m.hidden=true;m.innerHTML=''}
+const mbtn=(id,label,sub,cls='')=>`<button class="mb ${cls}" data-mb="${id}"><b>${label}</b>${sub?`<small>${sub}</small>`:''}</button>`;
+const onMb=(m,map)=>{for(const b of qsa(m,'[data-mb]'))b.onclick=()=>{let f=map[b.dataset.mb];if(f)f(b)}};
+
+// ---- the hub
+function hub(){let lv=lvOf(KP.xp),away=!!(s.ms||s.camp),pet=KP.petName;
+ modal(`<div class=hubhead><small>EPSILON SOUNDS</small><h2>${t('hubT')}</h2><p>${t('hubSub')}</p><span class=hublv>${t('lvShort')} ${lv.L} · ${esc(titleOf(lv.L))}</span></div><div class=mlist>`
+  +mbtn('home',t('hubHome'),away?t('hubHomeD'):'')+mbtn('camp',t('hubCamp'),t('hubCampD'),'gold')+mbtn('pet',pet?t('hubPetHave',pet):t('hubPet'),t('hubPetD'),'mint')+mbtn('daily',t('hubDaily'),t('hubDailyD'))+mbtn('ms',t('hubMs'),t('hubMsD'))+mbtn('lab',t('hubLab'),t('hubLabD'))+`</div>`,
+  m=>onMb(m,{home:()=>{closeModal();if(away)goHome()},camp:biomeMap,pet:()=>{closeModal();petGo()},daily:()=>{closeModal();if(!s.ms)startDaily();else toast(t('dailyIn'))},ms:()=>{closeModal();sheet(true,'msCard')},lab:()=>{closeModal();sheet(true)}}))}
+
+// ---- campaign: lead a species
+const BIOMES=[{id:'shallows',ic:'🌊',w:'Scattered',n:90,m:12,st:'calm',goal:30,lim:20,seed:1101},{id:'reefs',ic:'🏝',w:'Two islands',n:70,m:12,st:'classic',goal:35,lim:22,seed:2202},{id:'drift',ic:'🌀',w:'Moving oasis',n:70,m:14,st:'classic',goal:40,lim:24,seed:3303},
+ {id:'deep',ic:'🦈',w:'Scattered',n:50,m:12,st:'chaos',goal:40,lim:25,seed:4404},{id:'storm',ic:'⛈',w:'Two islands',n:55,m:18,st:'chaos',goal:45,lim:25,seed:5505},{id:'abyss',ic:'🕳',w:'Moving oasis',n:40,m:14,st:'chaos',goal:50,lim:30,seed:6606}];
+KP.camp=KP.camp&&typeof KP.camp==='object'?KP.camp:{open:0,stars:{}};
+function biomeMap(){let C=KP.camp;modal(`<div class=hubhead><small>${t('mapT')}</small><h2>👑</h2><p>${t('mapSub')}</p></div><div class=bgrid>`+BIOMES.map((B,i)=>{let op=i<=C.open,st=C.stars[B.id]||0;
+  return`<button class="bm${op?'':' lock'}" data-mb="${i}" ${op?'':'disabled'}><span class=bic>${B.ic}</span><b>${t('bm_'+B.id)}</b><small>${op?t('bmd_'+B.id):t('locked')}</small><small class=bg>${t('mapGoal',B.goal,B.lim)}</small><span class=bst2>${'★'.repeat(st)}${'☆'.repeat(3-st)}</span></button>`}).join('')+`</div><div class=mlist>${mbtn('x',t('close'))}</div>`,
+  m=>{onMb(m,{x:closeModal});for(const b of qsa(m,'.bm'))b.onclick=()=>campStart(+b.dataset.mb)})}
+function campStart(i){let B=BIOMES[i];if(!B)return;if(!s.ms&&!s.camp){home=JSON.stringify({v:2,s,H:H.slice(-12)});lsSet('epsilonGenesisHome',home)}
+ fresh4(160,B.seed);s.w=B.w;s.n=B.n;s.m=B.m;scatter();s.born={w:s.w,n:s.n,m:s.m};s.ev={on:1,mode:B.st,seed:s.seed%1000003,cur:null};sync();trails=[];cam.z=1;cam.follow=false;camClamp();msKey='';kKey='';
+ s.camp={b:i,sp:-1,g0:1,en:50,perks:{},cards:[],won:0,lost:0};pause(true);
+ let all=[...famCountsBy(s.p,p=>p.sp)].filter(([,n])=>n>=6).sort((a,b)=>b[1]-a[1]),under=all.filter(([,n])=>n/s.p.length*100<=B.goal*.6),top=(under.length>=2?under:all.slice(-2)).slice(0,3);
+ modal(`<div class=hubhead><small>${B.ic} ${t('bm_'+B.id)}</small><h2>${t('pickSpT')}</h2><p>${t('pickSpSub',B.goal)}</p></div><div class=mlist>`+top.map(([id,n])=>{let z=spOf(id),m=s.p.filter(p=>p.sp===id),sp=avg(m,p=>.65+2.1*gS(p)),vi=avg(m,p=>35+200*gV(p)),hn=avg(m,p=>hidden(p.g));
+   return`<button class="mb sp" data-mb="${id}"><i style="background:hsl(${z.hue},78%,62%);box-shadow:0 0 14px hsl(${z.hue},78%,55%)"></i><b>${esc(z.name)}</b><small>${t('spStats',n,sp.toFixed(2),Math.round(vi),hn.toFixed(1))}</small></button>`}).join('')+`</div>`,
+  m=>{for(const b of qsa(m,'[data-mb]'))b.onclick=()=>{s.camp.sp=+b.dataset.mb;for(const p of s.p)if(p.sp===s.camp.sp)p.cl=1;note('camp',t('bm_'+B.id),spOf(s.camp.sp).name);closeModal();checkpoint();pause(false);setSpeed('5');
+   s.camp.offer=1;setTimeout(offerCards,300)}},true)}
+const inClade=p=>!!s.camp&&p.cl===1;// your dynasty: inherited from parent to child, whatever species label the algorithm gives it
+const CARDS=[['eye','c'],['fin','c'],['learn','c'],['kin','c'],['hunt','c'],['curious','r'],['fore','r'],['chorus','r'],['rider','r'],['lucky','r'],['neuron','e'],['hardy','e']];
+function drawCards(){let sd=s.seed+s.g*131,out=[],pool=CARDS.filter(([id])=>!(['hardy','lucky'].includes(id)&&s.camp.perks[id]));
+ for(let k=0;out.length<3&&k<40;k++){let u=evR(sd+k),tier=u<.1?'e':u<.4?'r':'c',c=pool.filter(x=>x[1]===tier&&!out.includes(x[0]));if(!c.length)c=pool.filter(x=>!out.includes(x[0]));out.push(c[Math.floor(evR(sd+k+99)*c.length)][0])}return out}
+function setConn(g,from,to,d){let c=g.c.find(c=>c[1]===from&&c[2]===to);if(c){c[3]=r4(clamp(c[3]+d,-4,4));c[4]=1}else{g.c.push([innov('c'+from+'>'+to,()=>s.inn++),from,to,r4(d),1]);g.c.sort((a,b)=>a[0]-b[0])}}
+function applyCard(id){let C=s.camp,P=s.p.filter(inClade);if(['hardy','lucky'].includes(id)){C.perks[id]=1}
+ for(const p of P){let g=p.g,old=new Map(g.c.map((c,i)=>[c[0],p.L?.[i]||0])),tt=g.t;
+  if(id==='eye')tt[1]=r4(Math.min(1,tt[1]+.12));if(id==='fin')tt[0]=r4(Math.min(1,tt[0]+.08));if(id==='learn')tt[2]=r4(Math.min(1,tt[2]+.2));if(id==='curious'&&tt.length>3)tt[3]=r4(Math.min(1,tt[3]+.25));if(id==='fore'&&tt.length>4)tt[4]=r4(Math.min(1,tt[4]+.25));
+  if(id==='chorus'){setConn(g,2,14,1.2);setConn(g,1,14,.6)}if(id==='kin'){setConn(g,4,12,1);setConn(g,5,13,.4)}if(id==='hunt'){setConn(g,8,13,1.1);setConn(g,2,13,.8)}if(id==='rider'){setConn(g,9,12,-.9);setConn(g,10,13,.6)}
+  if(id==='neuron'){let on=g.c.filter(c=>c[4]&&c[2]>=12&&c[2]<=14);if(on.length&&g.c.length<236){let c=on[Math.floor(evR(s.seed+s.g+on.length)*on.length)],nid=innov('n'+c[0],()=>s.nid++);if(!g.c.some(x=>x[1]===nid||x[2]===nid)){c[4]=0;g.c.push([innov('c'+c[1]+'>'+nid,()=>s.inn++),c[1],nid,1,1],[innov('c'+nid+'>'+c[2],()=>s.inn++),nid,c[2],c[3],1]);g.c.sort((a,b)=>a[0]-b[0])}g.m=g.m||{};g.m[nid]=4}}
+  p.L=g.c.map(c=>old.get(c[0])||0);STATE.delete(p);PR.delete(p)}
+ C.cards.push(id);note('card',t('cd_'+id));xp(15,t('xpCard'));for(const p of P.slice(0,40))kfx.push({x:p.x,y:p.y,t:time,gold:1});
+ if(A.on)[0,4,7,12].forEach((m,i)=>tone(hz(76+m),{at:i*.07,dur:.6,vol:.045,type:'triangle'}));app({t:'buzz',k:'bt'})}
+function offerCards(){let C=s.camp,cs=drawCards(),nm=spOf(C.sp)?.name||'';pause(true);
+ modal(`<div class=hubhead><small>${t('cardsT',esc(nm).toUpperCase())}</small><p>${t('cardsSub',esc(nm))}</p></div><div class=cards>`+cs.map(id=>{let tier=CARDS.find(c=>c[0]===id)[1];return`<button class="ecard ${tier}" data-mb="${id}"><small>${t('cardTier_'+tier)}</small><b>${t('cd_'+id)}</b><span>${t('cdd_'+id)}</span></button>`}).join('')+`</div><div class=mlist>${mbtn('skip',t('skip'))}</div>`,
+  m=>onMb(m,Object.fromEntries([...cs.map(id=>[id,()=>{closeModal();applyCard(id);C.offer=0;pause(false)}]),['skip',()=>{closeModal();C.offer=0;pause(false)}]])),true)}
+function campShare(){let n=s.p.filter(inClade).length;return{n,pct:Math.round(n/s.p.length*100)}}
+function campGen(snap){let C=s.camp;if(!C||C.sp<0||C.won||C.lost)return;let B=BIOMES[C.b];
+ // species that split off from yours stay yours
+ let sh=campShare(),used=s.g-C.g0;
+ if(sh.n===0){C.lost=1;pause(true);let nm=spOf(C.sp)?.name||'';modal(`<div class=hubhead><small>${t('loseT')}</small><h2>💀</h2><p>${esc(t('loseP',nm,s.g))}</p></div><div class=mlist>${mbtn('r',t('retry'),'','gold')}${mbtn('map',t('toMap'))}${mbtn('home',t('home'))}</div>`,m=>onMb(m,{r:()=>campStart(C.b),map:biomeMap,home:()=>{closeModal();goHome()}}),true);return}
+ if(sh.pct<6&&!C.ls){C.ls=1;C.en=100;if(!catching){toast(t('lastStand'));app({t:'buzz',k:'leg'});if(A.on)sting()}}
+ C.hold=sh.pct>=B.goal?(C.hold||0)+1:0;if(C.hold>=3){C.won=s.g;let st=used<=B.lim*.5?3:used<=B.lim*.75?2:1,K=KP.camp;K.stars[B.id]=Math.max(K.stars[B.id]||0,st);K.open=Math.max(K.open,Math.min(BIOMES.length-1,C.b+1));kSave();xp(150+60*C.b+40*st,t('xpWin'));
+  pause(true);let nm=spOf(C.sp)?.name||'';if(A.on){sting()}app({t:'buzz',k:'leg'});
+  modal(`<div class=hubhead><small>${t('winT')}</small><h2>${'★'.repeat(st)}${'☆'.repeat(3-st)}</h2><p>${esc(t('winP',nm,sh.pct,used))}</p></div><div class=mlist>${C.b<BIOMES.length-1?mbtn('n',t('nextBiome'),t('bm_'+BIOMES[C.b+1].id),'gold'):''}${mbtn('map',t('toMap'))}${mbtn('k',t('keepHere'))}${mbtn('sh',t('share'))}</div>`,
+   m=>onMb(m,{n:()=>campStart(C.b+1),map:biomeMap,k:()=>{closeModal();pause(false)},sh:()=>shareCard({title:t('winT')+' · '+t('bm_'+B.id),sub:t('winP',nm,sh.pct,used)})}),true);return}
+ if(used>=B.lim){C.lost=1;pause(true);let nm=spOf(C.sp)?.name||'';modal(`<div class=hubhead><small>${t('timeT')}</small><h2>⏳</h2><p>${esc(t('timeP',nm,sh.pct,B.goal))}</p></div><div class=mlist>${mbtn('r',t('retry'),'','gold')}${mbtn('map',t('toMap'))}${mbtn('home',t('home'))}</div>`,m=>onMb(m,{r:()=>campStart(C.b),map:biomeMap,home:()=>{closeModal();goHome()}}),true);return}
+ if(used>0&&used%2===0){C.offer=1;setTimeout(offerCards,350)}}
+const PW={feast:25,rally:20,shield:40};
+function power(k){let C=s.camp;if(!C||C.sp<0)return;if(C.en<PW[k]){toast(t('needEnergy',PW[k]));return}if(k==='shield'){C.en-=PW[k];C.shield=tickNo(s)+300;toast(t('shieldOn'));if(A.on)chime();return}C.aim=k;toast(t('aimToast',t('pw_'+k)))}
+function playTap(x,y){let C=s.camp;if(C&&C.aim&&view<0){let k=C.aim;C.aim=null;C.en-=PW[k];
+  if(k==='feast'){for(let j=0;j<22;j++)s.l.push({x:(x+evR(s.seed+tickNo(s)+j)*70-35+900)%900,y:(y+evR(s.seed+tickNo(s)+j+50)*70-35+600)%600,u:1,own:1});C.extra=(C.extra||0)+22;fx.push({k:'ripple',x,y,t:time})}
+  else{C.rally={x,y,until:tickNo(s)+200};fx.push({k:'call',x,y,t:time})}note('drop',Math.round(x),Math.round(y));if(A.on)[0,5,9].forEach((m,i)=>tone(hz(79+m),{at:i*.05,dur:.4,vol:.05}));return true}
+ let P=s.pet&&view<0?s.p.find(p=>p.pet):null;if(P&&Math.hypot(wrap(P.x-x,900),wrap(P.y-y,600))<26){petTreat(P,true);return true}
+ if(P&&tapMode==='call'){s.pet.call={x,y,k:tickNo(s),spoke:0}}return false}
+function campTick(){let C=s.camp;if(!C||C.sp<0)return;let now=tickNo(s);
+ if(C.extra&&s.l.length>s.n+(s.ev&&s.ev.cur&&s.ev.cur.on&&s.ev.cur.k==='bloom'?60:0)){let cut=Math.min(C.extra,s.l.length-s.n);if(s.t%30===0&&cut>0){s.l.length-=Math.min(2,cut);C.extra-=Math.min(2,cut)}}
+ if(C.rally&&now<C.rally.until){let R0=C.rally;for(const p of s.p){if(!inClade(p))continue;let dx=wrap(R0.x-p.x,900),dy=wrap(R0.y-p.y,600);if(dx*dx+dy*dy>320*320)continue;let a=Math.atan2(dy,dx),d=Math.atan2(Math.sin(a-p.d),Math.cos(a-p.d));p.d+=clamp(d,-.09,.09)}}}
+
+// ---- pet: one fish that stays across generations and keeps its learned weights
+function petGo(){let home2=!s.ms&&!s.camp;if(!home2){toast(t('petAway'));return}if(s.v!==4){toast(t('petG4'));return}
+ let P=s.p.find(p=>p.pet);if(P){pick=s.p.indexOf(P);cam.follow=true;if(cam.z<2.4)cam.z=2.6;sheet(false);return}let q=pick>=0&&s.p[pick]?s.p[pick]:focusSwimmer();petMake(q)}
+function petMake(q){if(s.v!==4||s.ms||s.camp){toast(t(s.v!==4?'petG4':'petAway'));return}for(const p of s.p)delete p.pet;ensureIds();if(!q.n){q.n=PET[Math.floor(Math.random()*PET.length)];q.nv=1}q.pet=1;if(q.g.t[2]<.35)q.g.t[2]=.35;
+ s.pet={id:q.id,name:q.n,g0:s.g,age:0,mood:70,tr:{come:0,speak:0,fetch:0},call:null,fetch:null,last:0};KP.petName=q.n;kSave();pick=s.p.indexOf(q);cam.follow=true;cam.z=2.6;camClamp();note('named',q.n,q.f+1);toast(t('petMade',q.n));xp(20,t('xpFav'));if(A.on)chime();stKey=''}
+const petStage=a=>a<3?0:a<10?1:a<30?2:3,moodOf=m=>m<25?0:m<55?1:m<80?2:3;
+function petLearn(P,k,amt,msg){let T=s.pet.tr;T[k]=Math.min(100,T[k]+amt);reward(P,2);s.pet.mood=Math.min(100,s.pet.mood+12);KP.train=(KP.train||0)+1;kSave();if(KP.train<=40)xp(8,t('xpTrain'));
+ for(let i=0;i<6;i++)kfx.push({x:P.x+(i-3)*5,y:P.y-8,t:time+i*.05,heart:1});if(A.on)[0,4,7].forEach((m,i)=>tone(hz(84+m),{at:i*.06,dur:.35,vol:.05}));app({t:'buzz',k:'ms'});if(!catching)toast(t(msg,s.pet.name,t('tr_'+k),Math.round(T[k])));stKey=''}
+function petTreat(P,pet){let S0=s.pet;if(time-(S0.last||0)<2.5)return;S0.last=time;S0.mood=Math.min(100,S0.mood+(pet?8:5));reward(P,.4);if(!pet){for(let j=0;j<4;j++)s.l[j]={x:(P.x+Math.cos(P.d)*14+j*3+900)%900,y:(P.y+Math.sin(P.d)*14+600)%600,u:1}}
+ for(let i=0;i<4;i++)kfx.push({x:P.x,y:P.y-6,t:time+i*.08,heart:1});toast(t('petHappy',S0.name));if(A.on)tone(hz(88),{dur:.3,vol:.05});stKey=''}
+function petCall(){let P=s.p.find(p=>p.pet);if(!P)return;let a=evR(tickNo(s))*6.28,dd=80+1.3*s.pet.tr.come,x=(P.x+Math.cos(a)*dd+900)%900,y=(P.y+Math.sin(a)*dd*.75+600)%600;s.hand={x,y,k:tickNo(s),v:1};s.pet.call={x,y,k:tickNo(s),spoke:0,d0:Math.hypot(wrap(P.x-x,900),wrap(P.y-y,600)),best:1e9,base:P.o||0};fx.push({k:'call',x,y,t:time});if(A.on)chirp(1,.08);toast(t('petCalled',s.pet.name))}
+function petHide(){let P=s.p.find(p=>p.pet);if(!P)return;let a=evR(tickNo(s)+7)*6.28,dd=110+2*s.pet.tr.fetch,x=(P.x+Math.cos(a)*dd+900)%900,y=(P.y+Math.sin(a)*dd*.75+600)%600;for(let j=0;j<4;j++)s.l[j]={x:(x+j*6+900)%900,y:(y+j*4+600)%600,fe:1};s.pet.fetch={k:tickNo(s),x,y};toast(t('petHidden',s.pet.name))}
+function petTick(){let S0=s.pet;if(!S0||s.ms||s.camp)return;let P=s.p.find(p=>p.pet);if(!P)return;let now=tickNo(s),c=S0.call;
+ if(c){let dt=now-c.k,d=Math.hypot(wrap(P.x-c.x,900),wrap(P.y-c.y,600));if(dt<120)s.hand={x:c.x,y:c.y,k:c.k,v:1};c.best=Math.min(c.best,d);
+  if(!c.spoke&&dt<80&&(P.o||0)>.45&&(P.o||0)-c.base>.55){c.spoke=1;petLearn(P,'speak',7,'petSpoke')}
+  if(d<60){S0.call=null;petLearn(P,'come',10,'petCame')}else if(dt>220){S0.call=null;if(c.best<c.d0-35){reward(P,.8);S0.tr.come=Math.min(100,S0.tr.come+2);stKey='';if(!catching)toast(t('petCloser',S0.name))}}}
+ if(S0.fetch&&now-S0.fetch.k>700)S0.fetch=null;if(s.t%300===0)S0.mood=Math.max(20,S0.mood-1)}
+function petCatch(p,l){if(l&&l.fe&&p.pet&&s.pet&&s.pet.fetch){s.pet.fetch=null;petLearn(p,'fetch',12,'petFetched')}}
+function petGen(){let S0=s.pet;if(!S0)return;S0.age++;let P=s.p.find(p=>p.pet);if(!P){s.pet=null;return}S0.id=P.id;stKey=''}
+
+// ---- the stage panel under the tank: what you can do right now
+let stKey='';
+function stageUI(){let el=$('stage');if(!el||el.innerHTML===undefined)return;let C=s.camp,S0=s.pet&&!s.ms&&!C?s.pet:null,P=S0?s.p.find(p=>p.pet):null;
+ let key=LANG+(C?JSON.stringify([C.en|0,C.aim,C.offer,s.g,s.t>>5,C.won,C.lost,C.shield>tickNo(s)]):'')+(S0?JSON.stringify([S0.tr,S0.mood>>3,S0.age,P&&(P.h>>5),P&&P.k]):'')+(view)+lvOf(KP.xp).L+KP.xp;if(key===stKey)return;stKey=key;
+ if(C&&C.sp>=0){let B=BIOMES[C.b],sh=campShare(),cnt=[...famCountsBy(s.p.filter(p=>!inClade(p)),p=>p.sp)].sort((a,b)=>b[1]-a[1]).slice(0,3),z=spOf(C.sp),used=s.g-C.g0,nx=2-used%2;
+  el.innerHTML=`<div class=sthead><span>${B.ic} ${t('bm_'+B.id)}</span><b>${t('genL',used,B.lim)}</b></div>`
+   +`<div class=you><i style="background:hsl(${z?.hue??0},78%,62%);box-shadow:0 0 12px hsl(${z?.hue??0},78%,55%)"></i><div><b>${esc(z?.name||'?')}</b> <small>${t('shareOf',sh.pct)} · ${t('goalL',B.goal)}${C.hold?' · '+t('holding',C.hold):''}</small></div></div>`
+   +`<div class=goalbar><div style="width:${Math.min(100,sh.pct)}%;background:hsl(${z?.hue??0},78%,60%)"></div><span style="left:${B.goal}%"></span></div>`
+   +`<div class=rivals>${cnt.map(([id,n])=>{let r=spOf(id);return`<span><i style="background:hsl(${r?.hue??0},70%,58%)"></i>${esc(r?.name||'?')} ${n}</span>`}).join('')}</div>`
+   +`<div class=enrow><span>⚡ ${t('energy')}</span><div class=enbar><div style="width:${Math.min(100,C.en)}%"></div></div><b>${C.en|0}</b></div>`
+   +`<div class=pw>${Object.keys(PW).map(k=>`<button data-pw=${k} class="${C.aim===k?'on':''}${C.en<PW[k]?' dim':''}"><b>${t('pw_'+k)}</b><small>${PW[k]}⚡</small></button>`).join('')}</div>`
+   +`<small class=nx>${C.offer?t('cardNow'):t('nextCard',nx)}${C.cards.length?' · '+C.cards.map(id=>t('cd_'+id)).join(', '):''}</small>`;
+  for(const b of qsa(el,'[data-pw]'))b.onclick=()=>power(b.dataset.pw);return}
+ if(S0&&P){let st=petStage(S0.age),T=S0.tr;el.innerHTML=`<div class=sthead><span>🐟 ${t('petT')}</span><b>${esc(t('mood'+moodOf(S0.mood)))}</b></div>`
+   +`<div class=you><i class=pi style="background:${colP(P,70)};box-shadow:0 0 14px ${colP(P,55)}"></i><div><b>${esc(S0.name)}</b> <small>${t('petAge',t('petStage'+st),S0.age)} · ${P.k} 💡</small></div></div>`
+   +['come','speak','fetch'].map(k=>`<div class=trk><span>${t('tr_'+k)}</span><div class=enbar><div style="width:${T[k]}%"></div></div><b>${Math.round(T[k])}%</b></div>`).join('')
+   +`<div class=pw>${mbtn('call',t('petCall'))}${mbtn('treat',t('petTreat'))}${mbtn('hide',t('petHide'))}${mbtn('fol',t('petFollow'))}</div><small class=nx>${t('trickNote')}</small>`;
+  onMb(el,{call:petCall,treat:()=>petTreat(P,false),hide:petHide,fol:()=>{pick=s.p.indexOf(P);cam.follow=true;if(cam.z<2.4)cam.z=2.6}});return}
+ let lv=lvOf(KP.xp);el.innerHTML=`<div class=quick>${mbtn('camp',t('hubCamp'),t('hubCampD'),'gold')}${mbtn('pet',t('hubPet'),t('hubPetD'),'mint')}${s.ms?'':mbtn('daily',t('hubDaily'),t('hubDailyD'))}</div><div class=enrow><span>${t('lvShort')} ${lv.L} · ${esc(titleOf(lv.L))}</span><div class=enbar><div style="width:${Math.round(lv.into/lv.need*100)}%"></div></div></div>`;
+ onMb(el,{camp:biomeMap,pet:()=>{if(s.ms||s.camp){toast(t('petAway'));return}let q=pick>=0&&s.p[pick]?s.p[pick]:null;if(q)petMake(q);else{toast(t('petNone'));petMake(focusSwimmer())}},daily:startDaily})}
+
+// ---- phone-first layout: tank on top, the stage under it, a thumb dock, and the lab in a sheet that slides up
+let PH=false;
+function sheet(open,scrollTo){let sh=$('sheet');if(!sh||!sh.classList)return;if(!PH){if(scrollTo)$(scrollTo).scrollIntoView?.({behavior:'smooth'});return}sh.classList.toggle('open',open);document.documentElement.classList.toggle('sheetopen',open);if(open&&scrollTo)setTimeout(()=>$(scrollTo).scrollIntoView?.({behavior:'smooth',block:'start'}),350)}
+function phLayout(){let want=!!(APP||G.matchMedia&&G.matchMedia('(max-width:760px)').matches);if(want===PH)return;PH=want;let de=document.documentElement;de.classList?.toggle('ph',PH);
+ let sh=$('sheet'),wrap=document.querySelector?.('.wrap'),sec=document.querySelector?.('section'),hd=document.querySelector?.('header.top'),nav=document.querySelector?.('nav.transport'),mainEl=document.querySelector?.('main'),dets=qa('details'),ft=document.querySelector?.('footer');
+ if(!sh||!wrap||!sec||!sh.appendChild)return;let body=$('sheetBody');
+ if(PH){for(const n of [hd,nav,mainEl,...dets,ft])if(n)body.appendChild(n)}else{for(const n of [hd])if(n)wrap.insertBefore(n,wrap.firstChild);if(nav)sec.appendChild(nav);let st=$('stage');for(const n of [mainEl,...dets,ft])if(n)wrap.appendChild(n);if(st)sec.after?.(st);sheet(false)}
+ dirty=true;lastUI=0}
 
 // =============================================================== STARTUP + LOOP (watchdog keeps a visible error panel; saves are never erased)
 // Load order: this page's save, else an original-format save (upgraded in memory; the original stays untouched under its old key), else a new world.

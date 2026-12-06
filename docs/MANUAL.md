@@ -15,6 +15,65 @@ On an iPhone, open the web page in Safari, tap **Share**, then **Add to Home Scr
 
 ---
 
+## 🎮 Play: lead a species, raise a fish
+
+Genesis is now a game you play, not only an aquarium you watch. Tap **🎮 Play** (the gold button in the dock on a phone, or beside EN/ES on a computer) to open the hub.
+
+![The hub: your aquarium, Lead a species, Raise a fish, the daily world, missions and the lab](manual/p-hub.png)
+
+### 👑 Lead a species
+
+Command one species against its rivals across **six biomes**: The Shallows, Twin Reefs, The Drift, The Deep, Storm Season and The Abyss. Win one to unlock the next. Each has its own map, food, mutation and storyteller, and the same starting tank for everyone.
+
+![The biome map with stars and locks](manual/p-map.png)
+
+1. **Choose your species** from a few underdogs. Their fish get a small gold crown.
+2. **Evolve it.** You pick an evolution card at the start and then **every 2 generations**. The card changes the real genes of every fish in your dynasty, and their children inherit it: keener eyes, sprint fins, a faster learner, a new memory neuron, a chorus call, kin sense to school together, a hunter's dash, armoured scales against the Shadow, a richer harvest. Cards are common, rare or epic.
+3. **Use your powers.** Every catch by your fish charges ⚡ energy:
+   - **🍤 Feast** (25 ⚡): tap the water to drop **golden food that only your dynasty can eat**. Rivals waste time chasing it.
+   - **📣 Rally** (20 ⚡): tap the water and your fish swim toward it.
+   - **🛡 Shield** (40 ⚡): the Shadow can't bite your fish for a while.
+4. **Win** by holding the goal share of the tank for **3 generations in a row**, before time runs out. Faster wins earn more stars.
+
+![Choosing an evolution card](manual/p-firstcard.png)
+
+![The campaign panel: your share against the goal, rivals, energy and powers](manual/p-campaign.png)
+
+Your dynasty is real ancestry: a fish is yours because its parent was, whatever species label the algorithm gives it. If your dynasty drops below 6% of the tank you get a **Last stand**, a full energy refill once per biome, so a comeback is always possible. If it dies out, or time runs out, tap **Retry** and try another strategy. Your own aquarium waits safely at home the whole time.
+
+### 🐟 Raise a fish
+
+Pick any fish in your own aquarium (tap it), then **🐟 Raise a fish**. Your pet:
+
+- **stays with you across generations.** Every other fish is replaced each generation; your pet carries over with **everything its brain has learned**.
+- **never dies while you're away**, and can't starve.
+- grows from fry to juvenile, adult and elder as generations pass, wears a cyan halo with its name, and shows its mood.
+
+![Your pet: its age, mood and three tricks](manual/p-pet.png)
+
+**Train it.** Three tricks, and the learning is real: each success rewards the connections that were just active in its brain, so it actually gets better.
+
+| Trick | How |
+| --- | --- |
+| **Come when called** | Tap **📣 Call** (or tap the water in Call mode). Your pet hears your voice and gets partial credit for swimming closer. As it improves, you call from farther away. |
+| **Answer your call** | When it glows cyan in reply to your call, that counts. |
+| **Find hidden food** | Tap **🎯 Hide food**. Food appears out of sight, marked by a pulsing ring. Will it find it? |
+
+Tap your pet in the tank, or **🍤 Treat**, to make it happy.
+
+### 📱 Made for the phone
+
+On a phone (and always in the iPhone app):
+
+- the tank stays at the top while you scroll;
+- under it, a **stage panel** shows what you can do right now: your campaign, your pet, or quick buttons to start one;
+- a **dock** for your thumb: play or pause, speed, **🎮 Play**, your pet, and **☰ Lab**;
+- everything else (brains, language, tree of life, Hall of Fame, Keeper, settings) is in the **Lab sheet**, which slides up. Swipe down or tap the handle to close it.
+
+![The Lab sheet sliding up over the tank](manual/p-sheet.png)
+
+---
+
 ## ★ Keeper: your rank, collections, surprises and your fish
 
 Everything you do in Genesis now counts. You grow as a keeper while your fish evolve.
@@ -149,7 +208,7 @@ Once there are at least three big species, the Keeper card asks: **which species
 
 ## 1. Quick start (2 minutes)
 
-1. Open the page. The world is already **EVOLVING** at 5×.
+1. Open the page. The world is already **EVOLVING** at 5×. Tap **🎮 Play** to lead a species or raise a fish.
 2. Tap **♪** for sound and **🗣** for voice.
 3. Tap a fish. The **Selected swimmer** card shows its live brain.
 4. Tap **◎ Follow** and pinch to zoom in. Watch for speech bubbles and the lavender "imagines" ghost.
