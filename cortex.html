@@ -18,6 +18,7 @@
 <div class="buttons"><button id="pair">Pair + reward</button><button id="nor">Pair, no reward</button><button id="pairreset">Reset synapse</button></div><p id="wt" aria-live="polite"></p><canvas id="trace" aria-label="Eligibility trace after the spike pair"></canvas>
 </section>
 <section class="panel lower"><h2>05 / Remove one memory connection</h2><p>This uses the original Genesis 4 update rule on a hand-built three-edge circuit. Give it one cue, then set the input to zero. Both runs get identical inputs. Only the feedback loop differs.</p><div class="buttons"><button id="plus">+1 cue</button><button id="minus">−1 cue</button></div><canvas id="memory" style="height:150px" aria-label="Cue retention with and without a recurrent loop"></canvas><p id="memvalue" class="legend" aria-live="polite"></p></section>
+<section class="panel lower"><h2>06 / Evolve a circuit that remembers</h2><p>Give small networks a +1 or −1 cue, wait through identical background noise, then score the answer only at the go pulse. Evolution can add, remove or change weighted connections. A test-time reset clears state between ticks without changing the winning network’s weights.</p><div class="buttons"><button class="primary" id="evolve">Evolve 60 generations</button><button id="ereset">Reset evolution</button></div><p id="evoStats" class="legend" aria-live="polite">Training delays: 4, 8 and 12 ticks. Test delays: 7, 16, 24 and 40 ticks.</p><canvas id="recall" style="height:178px" aria-label="Held-out recall accuracy with intact versus reset state"></canvas></section>
 <details><summary>What this proves, and what it doesn’t</summary><p>Training gaps: 32, 48, 64, 80, 96 ms. Evaluation: 96 held-out trials at 40, 56, 72, 88 ms with different noise and onset jitter. Balanced labels and matched noise; evaluation never updates weights. A fixed zero-weight readout also scores 50%. The live readout can recover order from filtered spike activity even without recurrence. This is not proof of recurrent memory, cortex-level intelligence or biological realism.</p><p>Model: leaky integrate-and-fire neurons with refractory periods and adapting thresholds; signed delayed impulse synapses; a stochastic two-action logistic readout trained with a reward baseline. The two-neuron bench uses a separate pair-timing eligibility rule; it does not train the main circuit. See <a href="https://neuronaldynamics.epfl.ch/online/Ch1.S3.html">EPFL neuronal dynamics</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/12433288/">liquid-state computing</a>, and <a href="https://pubmed.ncbi.nlm.nih.gov/17220510/">timing and delayed reward</a>.</p></details>
 </main><script>
 'use strict';
@@ -100,14 +101,53 @@ const Neuro = (() => {
   return result;
  }
  function pairTrace(dt,lag){return Math.sign(dt)*Math.exp(-Math.abs(dt)/20-lag/300);}
- return {N,E,T,held,delays,rng,circuit,run,model,train,evaluate,dot,sigmoid,legacy,pairTrace};
+ // Two synchronous tanh passes, as in Genesis 4. Cue and go are clamped inputs.
+ const G=7,H=2,GOUT=6, LEN=(G-H)*G, trainDelays=[4,8,12],testDelays=[7,16,24,40];
+ function recall(w,sign,delay,seed,reset=false){
+  const a=new Float32Array(G), next=new Float32Array(G), r=rng(seed);
+  let quiet=0;
+  for(let t=0;t<=delay+1;t++){
+   if(reset)a.fill(0,H);
+   a[0]=t===0?sign:t===delay+1?0:(r()-.5)*.24; a[1]=+(t===delay+1);
+   for(let pass=0;pass<2;pass++){
+    for(let j=H;j<G;j++){let v=0;for(let i=0;i<G;i++)v+=a[i]*w[(j-H)*G+i];next[j]=Math.tanh(v);}
+    a.set(next.subarray(H),H);
+   }
+   if(t>0&&t<=delay)quiet+=Math.abs(a[GOUT]);
+  }
+  return {answer:a[GOUT],quiet:quiet/delay};
+ }
+ function fitness(w,gaps,seed,reset=false,count=3){
+  let right=0,total=0,loss=0;const byGap=[];
+  for(const delay of gaps){let hits=0;
+   for(let j=0;j<count;j++)for(const sign of [-1,1]){
+    const m=recall(w,sign,delay,seed^Math.imul(j+5,33177)^Math.imul(delay,78233),reset);
+    if((m.answer>0?1:-1)===sign) hits++;
+    loss+=(m.answer-.8*sign)**2+.25*m.quiet**2;
+   }
+   const n=count*2; byGap.push({delay,hits,total:n});total+=n;right+=hits;
+  }
+  return {right,total,accuracy:right/total,loss:loss/total,byGap};
+ }
+ function evolve(seed){
+  const r=rng(seed^0xA89FF512),init=()=>Float32Array.from({length:LEN},()=>r()<.5?0:(r()-.5)*3);
+  return {gen:0,seed,r,pop:Array.from({length:24},init),best:null};
+ }
+ function generation(e){
+  const breed=p=>Float32Array.from(p,w=>e.r()<.15?(e.r()<.14?0:Math.max(-3,Math.min(3,w+(e.r()-.5)*1.25))):w);
+  const ranked=e.pop.map(w=>({w,value:fitness(w,trainDelays,e.seed).loss})).sort((a,b)=>a.value-b.value);
+  e.best=ranked[0].w;e.gen++;const top=ranked.slice(0,6).map(x=>x.w);
+  e.pop=[...top,...Array.from({length:18},()=>breed(top[Math.floor(e.r()*top.length)]))];
+ }
+ function recallTest(e,reset=false){return fitness(e.best,testDelays,e.seed^0x1D6139,reset,12);}
+ return {N,E,T,held,delays,rng,circuit,run,model,train,evaluate,dot,sigmoid,legacy,pairTrace,evolve,generation,recallTest};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=Neuro;
 
 </script><script>
 'use strict';
 const $=id=>document.getElementById(id), fmt=x=>(100*x).toFixed(1).replace(/\.0$/,'')+'%', mint='#72f5ce', pink='#ff8fbc', dim='#9ba8c4';
-let brain,control,normal,shuffled,scenario,play=0,time=0,selected=0,busy=false;
+let brain,control,normal,shuffled,scenario,play=0,time=0,selected=0,busy=false,recallEnv=null,evolving=false,evoScore=null;
 function options(){return {recurrent:$('rec').checked};}
 function canvas(id,draw){const c=$(id),w=c.clientWidth,h=c.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h)return;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);draw(g,w,h);}
 function xy(i,w,h){return [22+(w-44)*((i%8)/7),20+(h-40)*(Math.floor(i/8)/7)];}
@@ -151,7 +191,7 @@ $('ab').onclick=()=>showTrial(0);$('ba').onclick=()=>showTrial(1);$('probe').onc
 $('time').oninput=()=>{cancelAnimationFrame(play);time=Number($('time').value);drawTrial();};
 function select(i){selected=Math.max(0,Math.min(63,Math.floor(i)||0));$('node').value=selected;drawTrial();}
 $('node').onchange=()=>select(Number($('node').value));$('net').onclick=e=>{const rect=$('net').getBoundingClientRect();let best=0,dist=Infinity;for(let i=0;i<64;i++){const [x,y]=xy(i,rect.width,rect.height),d=(e.clientX-rect.left-x)**2+(e.clientY-rect.top-y)**2;if(d<dist){dist=d;best=i;}}select(best);};
-$('export').onclick=()=>{const {seed,step}=brain;const report={schema:1,seed,step,options:options(),trainGaps:Neuro.delays,heldOutGaps:Neuro.held,normal,shuffled,countOnlyAccuracy:.5,weights:[...brain.w],controlWeights:[...control.w]};const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='genesis-cortex-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('export').onclick=()=>{const {seed,step}=brain;const report={schema:1,seed,step,options:options(),trainGaps:Neuro.delays,heldOutGaps:Neuro.held,normal,shuffled,countOnlyAccuracy:.5,weights:[...brain.w],controlWeights:[...control.w],recall:evoScore&&{seed:recallEnv.seed,generations:recallEnv.gen,weights:[...recallEnv.best],...evoScore}};const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='genesis-cortex-evidence.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 let weight=.5,lastDelta=null;
 function pairParams(){const dt=+$('dt').value,lag=+$('lag').value;return {dt,lag,trace:Math.sign(dt)*Math.exp(-Math.abs(dt)/20)};}
 function pairUi(){const {dt,lag,trace}=pairParams();$('dtval').value=dt+' ms';$('lagval').value=lag+' ms';$('wt').textContent='Synapse weight '+weight.toFixed(3)+' / 1  |  trace at reward '+Neuro.pairTrace(dt,lag).toFixed(3)+(lastDelta===null?'':'  |  last Δw '+lastDelta.toFixed(3));
@@ -163,6 +203,22 @@ function memory(){const on=Neuro.legacy(cue,32),off=Neuro.legacy(cue,32,false);
  $('memvalue').textContent='After 32 blank ticks · loop intact '+on[32].toFixed(3)+' · loop removed '+off[32].toFixed(3);
  canvas('memory',(g,w,h)=>{const left=28,bottom=h-23,x=i=>left+i*(w-left-12)/32,y=n=>12+(1-n)*(bottom-12)/2;g.font='10px monospace';g.fillStyle='#394262';for(const v of [-1,0,1]){g.fillRect(left,y(v),w-left-12,1);g.fillText(String(v),5,y(v)+3);}for(const [v,c] of [[off,pink],[on,mint]]){g.beginPath();v.forEach((p,i)=>i?g.lineTo(x(i),y(p)):g.moveTo(x(i),y(p)));g.lineWidth=2;g.strokeStyle=c;g.stroke();}g.fillStyle=dim;g.fillText('cue',left,h-6);g.fillText('32 blank ticks',w-95,h-6);});}
 $('plus').onclick=()=>{cue=1;memory();};$('minus').onclick=()=>{cue=-1;memory();};
-window.addEventListener('resize',()=>{drawTrial();chart();pairUi();memory();});reset();pairUi();memory();
+function drawRecall(){canvas('recall',(g,w,h)=>{const left=37,b=h-26,cw=w-left-15,y=v=>b-v*(b-18);g.font='10px monospace';
+ for(const v of [0,.5,1]){g.fillStyle='#293247';g.fillRect(left,y(v),cw,1);g.fillStyle=dim;g.fillText(fmt(v),3,y(v)+3);}
+ if(!evoScore)return;const bar=cw/4;
+ evoScore.intact.byGap.forEach(({delay,hits,total},i)=>{const x=left+i*bar+bar*.2;g.fillStyle=mint;g.fillRect(x,y(hits/total),bar*.25,b-y(hits/total));const z=evoScore.reset.byGap[i].hits/total;g.fillStyle=pink;g.fillRect(x+bar*.29,y(z),bar*.25,b-y(z));g.fillStyle=dim;g.fillText(delay+' ticks',x,b+15);});
+ });}
+function resetRecall(){if(evolving)return;recallEnv=null;evoScore=null;$('evoStats').textContent='Training delays: 4, 8 and 12 ticks. Test delays: 7, 16, 24 and 40 ticks.';drawRecall();}
+$('evolve').onclick=()=>{if(evolving)return;const seed=brain.seed;if(!recallEnv||recallEnv.seed!==seed)recallEnv=Neuro.evolve(seed);const target=recallEnv.gen+60;evolving=true;$('evolve').disabled=$('ereset').disabled=true;
+ function chunk(){for(let i=0;i<3&&recallEnv.gen<target;i++)Neuro.generation(recallEnv);
+  $('evoStats').textContent='Seed '+seed+' · evolving '+recallEnv.gen+' / '+target;
+  if(recallEnv.gen<target)return setTimeout(chunk,0);
+  evoScore={intact:Neuro.recallTest(recallEnv),reset:Neuro.recallTest(recallEnv,true)};const {intact,reset}=evoScore;
+  $('evoStats').textContent='Seed '+seed+' · '+target+' generations · green: intact '+intact.right+'/'+intact.total+' · pink: reset each tick '+reset.right+'/'+reset.total;
+  drawRecall();evolving=false;$('evolve').disabled=$('ereset').disabled=false;
+ }setTimeout(chunk,0);
+};
+$('ereset').onclick=resetRecall;
+window.addEventListener('resize',()=>{drawTrial();chart();pairUi();memory();drawRecall();});reset();pairUi();memory();drawRecall();
 
 </script></body></html>
