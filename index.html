@@ -100,6 +100,29 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 .word i{width:12px;height:12px;border-radius:50%}.word b{font-size:13.5px}.word small{color:var(--quiet);display:block;font-size:12px;line-height:1.3}
 .word svg{width:70px;height:26px}.word button{min-height:44px;min-width:44px;padding:0;font-size:16px}
 .sigkey{display:flex;gap:14px;font-size:12px;color:var(--quiet);margin-top:8px;flex-wrap:wrap}.sigkey i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+/* play: breakthroughs, missions, names, feed/call */
+.tapseg{background:rgba(6,16,26,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}.tapseg button{min-height:38px;padding:6px 13px}
+.bt{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(closest-side,rgba(4,12,20,.55),rgba(2,6,12,.92));z-index:5;cursor:pointer;opacity:0;transition:opacity .5s}
+.bt.show{opacity:1}.bt[hidden]{display:none}
+.btin{text-align:center;max-width:min(520px,86%);transform:scale(.9);transition:transform .8s cubic-bezier(.2,.9,.3,1.2)}.bt.show .btin{transform:none}
+.btin>small{display:block;letter-spacing:.32em;font-weight:700;font-size:12px;color:var(--gold)}
+.btin svg{width:84px;height:84px;margin:14px auto 6px;display:block;color:var(--gold);filter:drop-shadow(0 0 18px rgba(255,206,113,.65))}
+.btin h2{font:600 clamp(30px,6vw,54px)/1.05 Georgia,serif;margin:4px 0 8px;background:linear-gradient(90deg,#fff,#ffe2a0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btin p{color:#d6e6ee;margin:0 0 10px;font-size:15px}
+.new{display:inline-block;background:var(--gold);color:#2b1a02;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:800;letter-spacing:.14em;margin-left:8px;vertical-align:1px}
+.badges{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.badge{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:10px 4px 8px;border-radius:12px;background:#0d1b28;border:1px solid var(--line);font-size:11px;color:var(--faint);min-height:92px}
+.badge svg{width:30px;height:30px;opacity:.22;color:var(--quiet)}.badge b{font-size:12px;color:var(--quiet);font-weight:600;line-height:1.2}
+.badge.on{border-color:rgba(255,206,113,.55);background:linear-gradient(#2a2616,#12202c);color:var(--gold)}.badge.on svg{opacity:1;color:var(--gold);filter:drop-shadow(0 0 8px rgba(255,206,113,.6))}.badge.on b{color:#fff}
+.badge.else{border-style:dashed}.badge.else svg{opacity:.55}
+.missions{display:grid;gap:8px}
+.ms{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#0d1b28;border:1px solid var(--line);border-radius:12px;padding:10px 10px 10px 12px}
+.ms b{font-size:14px}.ms small{display:block;color:var(--quiet);font-size:12.5px;line-height:1.35}.st{color:var(--gold);letter-spacing:.1em;font-size:13px;white-space:nowrap}
+.ms button{min-width:92px}.ms button.warn{font-weight:700}
+.active{border:1px solid rgba(111,227,200,.5);background:linear-gradient(#10283a,#0d1b28);border-radius:14px;padding:12px;margin-bottom:10px}
+.active .mrow b{font:700 15px/1.3 -apple-system,system-ui,sans-serif;color:var(--ink)}.active .meter div{background:linear-gradient(90deg,#6fe3c8,#ffce71)}.active small{color:var(--quiet)}
+.namebox{display:flex;gap:8px;margin-top:8px}.namebox[hidden]{display:none}.namebox input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#07131e;color:var(--ink)}
+@media(max-width:520px){.badges{grid-template-columns:repeat(3,minmax(0,1fr))}.row button{min-width:0}}
 @media(max-width:900px){main{grid-template-columns:1fr}h1{font-size:38px}}
 @media(max-width:520px){.trh{top:auto;bottom:8px}.fl{display:none}.chip.fm{display:none}#toast{top:auto;bottom:62px;transform:translate(-50%,40%);font-size:12.5px;white-space:normal;text-align:center;width:max-content;max-width:86%}#toast.show{transform:translate(-50%,0)}.wrap{padding-left:12px;padding-right:12px}.tank{border-radius:16px}.chip{min-width:0;padding:5px 9px}.chip b{font-size:15px}.chip span{font-size:8.5px}.tl{left:8px;top:8px;gap:5px}.trh{right:8px;align-items:flex-end}.bl{left:8px;right:8px;bottom:8px}.hint{display:none}.chip.cyc svg{width:22px;height:22px}#play{flex:1}.transport .seg{order:3;width:100%;justify-content:space-between}.transport .seg button{flex:1}.kbd{display:none}}
 @media(max-width:350px){h1{font-size:32px}.ibtn{min-width:40px;min-height:40px}}
@@ -120,8 +143,9 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
     <canvas id=sea width=900 height=600 aria-label="Aquarium. Tap a swimmer to inspect it, tap open water to drop lights."></canvas>
     <div class="hud tl" id=stats></div>
     <div class="hud trh"><button class=ibtn id=sound data-tt=soundTip title="Sound (M)">♪<span class=fl data-t=sound> Sound</span></button><button class=ibtn id=follow data-tt=followTip title="Follow the selected swimmer (F)">◎<span class=fl data-t=follow> Follow</span></button><button class=ibtn id=zin title="Zoom +">+</button><button class=ibtn id=zout title="Zoom −">−</button></div>
-    <div class="hud bl"><span class=hint id=hint data-t=hint>Tap a swimmer to inspect · tap water to drop lights · pinch or scroll to zoom · drag to pan</span></div>
+    <div class="hud bl"><div class="seg tapseg" id=tapSeg aria-label="Tap mode"><button data-tm=feed class=on data-t=feed>Feed</button><button data-tm=call data-t=call>Call</button></div><span class=hint id=hint data-t=hint>Tap a swimmer to inspect · tap water to drop lights · pinch or scroll to zoom · drag to pan</span></div>
     <div id=toast></div>
+    <div id=bt class=bt hidden role=dialog aria-live=polite></div>
   </div>
   <nav class=transport>
     <button id=play>Pause</button>
@@ -139,6 +163,15 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <input type=range id=seek min=0 max=0 value=0 aria-label="Snapshot"><small id=stamp></small>
       <div class=legend><span><i style="background:var(--gold)"></i><span data-t=lgHaul></span></span><span><i style="background:var(--mint)"></i><span data-t=lgFam></span></span><span><i style="background:#ff9ee8"></i><span data-t=lgLang></span></span><span><i style="background:var(--lav)"></i><span data-t=lgYou></span></span></div>
     </article>
+    <article class=card id=msCard>
+      <h3><span data-t=msT>MISSIONS</span></h3>
+      <div id=msActive></div><div class=missions id=msList></div>
+      <p class=note data-t=msNote></p>
+    </article>
+    <article class=card id=btCard>
+      <h3><span data-t=btT>BREAKTHROUGHS</span><small id=btCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <div class=badges id=badges></div>
+    </article>
     <article class=card>
       <h3><span data-t=famT>FAMILIES</span><small id=famCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
       <div id=famStrip></div><div id=famList></div>
@@ -151,7 +184,8 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <div class=ins-head><div class=sw id=insSw></div><div><h2 id=insName>Family</h2><small id=insSub></small></div></div>
       <canvas id=brain width=600 height=400 aria-label="Neural brain"></canvas>
       <div class=traits id=traits></div>
-      <div class=row><button id=insFam>Spotlight family</button><button id=insClear data-t=back>Back to leader</button></div>
+      <div class=row><button id=insFam>Spotlight family</button><button id=insClear data-t=back>Back to leader</button><button id=nameBtn data-t=nameBtn>Name</button></div>
+      <form id=nameBox class=namebox hidden><input id=nameIn maxlength=18 autocomplete=off aria-label="Name"><button id=nameOk data-t=saveName>Save</button></form>
     </article>
     <article class=card id=langCard>
       <h3><span data-t=langT>LANGUAGE</span></h3>
@@ -192,11 +226,13 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
 const $=id=>document.getElementById(id),N=160,T=600,GL=83,K='epsilonGenesis02',K1='epsilonGenesis01',R=Math.random,clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),wrap=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x,rand=n=>Math.floor(R()*n),r4=v=>Math.round(v*1e4)/1e4;
 let s,H=[],run=true,view=-1,pick=-1,dirty=true,onCollect=null;
 const XS=new Float64Array(N),YS=new Float64Array(N),OS=new Float64Array(N),BOOST=new Float32Array(N),IN=new Float64Array(9),HD=new Float64Array(6);
-let O_T=0,O_D=0,O_S=0,TB=-1,TBEST=0,TX=0,TY=0,NB=-1,NX=0,NY=0;
-function child(p,i){let a=p?p.a.map((v,j)=>clamp(v+(R()*100<s.m?(R()+R()-1)*(j<2?.23:.7):0),j<2?0:-4,j<2?1:4)):Array.from({length:GL},(_,j)=>j<2?R():R()*3-1.5);return {a,f:p?p.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0,o:0,e:0,h:0}}
+let O_T=0,O_D=0,O_S=0,TB=-1,TBEST=0,TX=0,TY=0,NB=-1,NX=0,NY=0,HAND=null,onGen=null;
+// your hand: a tap or call is heard like a companion signalling +1 for 120 ticks (cyan)
+const tickNo=z=>z.g*T+z.t,handOf=z=>z.hand&&tickNo(z)-z.hand.k>=0&&tickNo(z)-z.hand.k<120?z.hand:null;
+function child(p,i){let a=p?p.a.map((v,j)=>clamp(v+(R()*100<s.m?(R()+R()-1)*(j<2?.23:.7):0),j<2?0:-4,j<2?1:4)):Array.from({length:GL},(_,j)=>j<2?R():R()*3-1.5);let c={a,f:p?p.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0,o:0,e:0,h:0};if(p&&p.n){c.n=p.n;c.nv=(p.nv||1)+1}return c}
 function light(){let x=R()*900,y=R()*600;if(s.w!=='Scattered'){let t=(s.g*T+s.t)/450;x=(s.w==='Two islands'?(R()<.5?225:675):450+290*Math.cos(t))+160*(R()+R()-1);y=(s.w==='Two islands'?300:300+150*Math.sin(t))+130*(R()+R()-1)}return {x,y}}
 function scatter(){s.l=Array.from({length:s.n},light)}
-function fresh(){s={v:2,g:1,t:0,m:12,n:90,w:'Scattered',p:[],notes:[],c:[0,0,0,0]};s.p=Array.from({length:N},(_,i)=>child(null,i));scatter();H=[];sync()}
+function fresh(){s={v:2,g:1,t:0,m:12,n:90,w:'Scattered',p:[],notes:[],c:[0,0,0,0],bt:{},fed:0,hand:null};s.p=Array.from({length:N},(_,i)=>child(null,i));scatter();H=[];sync()}
 function sync(){view=pick=-1;BOOST.fill(0);$('world').value=s.w;$('food').value=s.n;$('mut').value=s.m;dirty=true}
 const score=p=>p.k-1.6*p.a[0]**2-.002*(p.e||0),avg=(a,f)=>a.reduce((v,p)=>v+f(p),0)/a.length,fams=z=>new Set(z.p.map(p=>p.f)).size;
 // shared meaning: how differently the whole population signals with food in sight versus without (0–1)
@@ -204,15 +240,16 @@ const meaningOf=z=>{let c=z.c;return c&&c[0]&&c[2]?Math.abs(c[1]/c[0]-c[3]/c[2])
 function note(k,...a){s.notes.unshift('G'+s.g+' · @'+[k,...a].join('|'));s.notes.length=Math.min(6,s.notes.length)}
 function next(){let f=fams(s),snap=JSON.parse(JSON.stringify(s));for(let p of snap.p)p.a=p.a.map(r4);H.push(snap);if(H.length>120)H.shift();
  let m1=meaningOf(s),m0=H.length>1?meaningOf(H[H.length-2]):0;
- s.p=s.p.map(()=>{let p=s.p[rand(N)];for(let i=0;i<3;i++){let q=s.p[rand(N)];if(score(q)>score(p))p=q}return child(p)});s.g++;s.t=0;s.c=[0,0,0,0];BOOST.fill(0);scatter();
- if(fams(s)<f)note('fams',fams(s));if(m0<.25&&m1>=.25)note('lang',Math.round(m1*100));dirty=true;pick=-1}
+ s.p=s.p.map(()=>{let p=s.p[rand(N)];for(let i=0;i<3;i++){let q=s.p[rand(N)];if(score(q)>score(p))p=q}return child(p)});s.g++;s.t=0;s.c=[0,0,0,0];s.hand=null;BOOST.fill(0);scatter();
+ if(fams(s)<f)note('fams',fams(s));if(m0<.25&&m1>=.25)note('lang',Math.round(m1*100));dirty=true;pick=-1;if(onGen)onGen(snap)}
 function load(z){for(let i=0;i<N;i++){let p=z.p[i];XS[i]=p.x;YS[i]=p.y;OS[i]=p.o||0}}
 // senses: nearest light (as before), nearest companion and what it is signalling, hunger
 function sense(p,i,z){let a=p.a,r=35+200*a[1],best=r*r,b=-1,X=0,Y=0;
  for(let j=0;j<z.l.length;j++){let q=z.l[j],x=wrap(q.x-p.x,900),y=wrap(q.y-p.y,600),d=x*x+y*y;if(d<best){best=d;b=j;X=x;Y=y}}
  let an=Math.atan2(Y,X)-p.d;IN[0]=b<0?0:Math.sin(an);IN[1]=b<0?0:Math.cos(an);IN[2]=1-Math.sqrt(best)/r;IN[3]=p.u;
  let nb=-1,nd=r*r,nx=0,ny=0;for(let j=0;j<N;j++){if(j===i)continue;let x=wrap(XS[j]-p.x,900),y=wrap(YS[j]-p.y,600),d=x*x+y*y;if(d<nd){nd=d;nb=j;nx=x;ny=y}}
- if(nb>=0){let a2=Math.atan2(ny,nx)-p.d;IN[4]=Math.sin(a2);IN[5]=Math.cos(a2);IN[6]=1-Math.sqrt(nd)/r;IN[7]=OS[nb]}else IN[4]=IN[5]=IN[6]=IN[7]=0;
+ if(HAND){let x=wrap(HAND.x-p.x,900),y=wrap(HAND.y-p.y,600),d=x*x+y*y;if(d<nd){nd=d;nb=-2;nx=x;ny=y}}
+ if(nb!==-1){let a2=Math.atan2(ny,nx)-p.d;IN[4]=Math.sin(a2);IN[5]=Math.cos(a2);IN[6]=1-Math.sqrt(nd)/r;IN[7]=nb===-2?HAND.v:OS[nb]}else IN[4]=IN[5]=IN[6]=IN[7]=0;
  IN[8]=Math.min(1,(p.h||0)/300);TB=b;TBEST=best;TX=X;TY=Y;NB=nb;NX=nx;NY=ny}
 function evalBrain(a){let v=a[26];
  for(let j=2,h=0;j<26;j+=6,h++){let e=27+h*5;HD[h]=Math.tanh(a[j]*IN[0]+a[j+1]*IN[1]+a[j+2]*IN[2]+a[j+3]*IN[3]+a[j+4]+(a[e]*IN[4]+a[e+1]*IN[5]+a[e+2]*IN[6]+a[e+3]*IN[7]+a[e+4]*IN[8]));v+=a[j+5]*HD[h]}
@@ -220,26 +257,29 @@ function evalBrain(a){let v=a[26];
  O_T=Math.tanh(v);let sg=a[75],ds=a[82];for(let h=0;h<6;h++){sg+=a[69+h]*HD[h];ds+=a[76+h]*HD[h]}O_S=Math.tanh(sg);O_D=Math.tanh(ds)}
 // weight from input i to hidden unit h, and from hidden unit h to each output
 const wIn=(a,h,i)=>h<4?(i<4?a[2+h*6+i]:a[27+h*5+i-4]):a[47+(h-4)*11+i],wOut=(a,h,o)=>o===0?(h<4?a[2+h*6+5]:a[47+(h-4)*11+10]):o===1?a[76+h]:a[69+h];
-function tick(){let P=s.p,c=s.c;load(s);
+function tick(){let P=s.p,c=s.c;load(s);HAND=handOf(s);
  for(let i=0;i<N;i++){let p=P[i],a=p.a;sense(p,i,s);evalBrain(a);
   p.u=O_T;p.d+=.23*p.u;p.o=O_S;if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
   let boost=O_D;BOOST[i]=boost;if(boost>0)p.e+=boost;
   let speed=(.65+2.1*a[0])*(1+.6*boost);p.x=(p.x+speed*Math.cos(p.d)+900)%900;p.y=(p.y+speed*Math.sin(p.d)+600)%600;
-  if(TBEST<64&&TB>=0){p.k++;p.h=0;if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light()}else p.h++}
+  if(TBEST<64&&TB>=0){p.k++;p.h=0;if(s.l[TB].u){p.fd=(p.fd||0)+1;s.fed=(s.fed||0)+1}if(onCollect)onCollect(p,s.l[TB]);s.l[TB]=light()}else p.h++}
  if(++s.t>=T)next()}
 // what a brain says with food ahead versus with nothing in sight (used for the family dictionary)
 function probe(a,food){IN.fill(0);if(food){IN[1]=1;IN[2]=.6}IN[8]=.3;evalBrain(a);return O_S}
 function pack(){return JSON.stringify({v:2,s,H})}
 function checkpoint(){try{localStorage.setItem(K,JSON.stringify({v:2,s,H:H.slice(-12)}));saved=new Date();$('msg').textContent=t('saved',saved.toLocaleTimeString())}catch{$('msg').textContent=t('storeFail')}}
 const WORLDS=['Scattered','Two islands','Moving oasis'];
-function migrate(z){if(!z.c)z.c=[0,0,0,0];for(let p of z.p){if(p.a.length===27)p.a=p.a.concat(Array(GL-27).fill(0));p.o??=0;p.e??=0;p.h??=0}z.v=2;return z}
+function migrate(z){if(!z.c)z.c=[0,0,0,0];z.bt??={};z.fed??=0;z.hand??=null;for(let p of z.p){if(p.a.length===27)p.a=p.a.concat(Array(GL-27).fill(0));p.o??=0;p.e??=0;p.h??=0}z.v=2;return z}
 // validates everything first, then replaces the world in one step (a bad file changes nothing). Returns true for an original-format save.
 function restore(t){if(typeof t!=='string'||t.length>6e7)throw Error('size');let b=JSON.parse(t),num=Number.isFinite;
  if(!b||typeof b!=='object'||!b.s||typeof b.s!=='object'||!Array.isArray(b.H)||b.H.length>120)throw Error('shape');
  const ok=z=>z&&typeof z==='object'&&num(z.g)&&Number.isInteger(z.t)&&z.t>=0&&z.t<=(z===b.s?599:600)&&Array.isArray(z.notes)&&z.notes.every(n=>typeof n==='string')&&WORLDS.includes(z.w)&&num(z.n)&&num(z.m)
   &&Array.isArray(z.l)&&z.l.length>=15&&z.l.every(p=>p&&num(p.x)&&num(p.y))&&Array.isArray(z.p)&&z.p.length===N
   &&z.p.every(p=>p&&[p.f,p.x,p.y,p.d,p.k,p.u].every(num)&&Array.isArray(p.a)&&(p.a.length===27||p.a.length===GL)&&p.a.every(num)&&['o','e','h'].every(k=>p[k]===undefined||num(p[k])))
-  &&(z.c===undefined||Array.isArray(z.c)&&z.c.length===4&&z.c.every(num));
+  &&(z.c===undefined||Array.isArray(z.c)&&z.c.length===4&&z.c.every(num))
+  &&(z.bt===undefined||!!z.bt&&typeof z.bt==='object'&&!Array.isArray(z.bt)&&Object.values(z.bt).every(num))&&(z.fed===undefined||num(z.fed))
+  &&(z.hand==null||typeof z.hand==='object'&&[z.hand.x,z.hand.y,z.hand.k,z.hand.v].every(num))&&(z.ms==null||typeof z.ms==='object'&&typeof z.ms.id==='string'&&num(z.ms.g0))
+  &&z.p.every(p=>(p.n===undefined||typeof p.n==='string'&&p.n.length<=24)&&(p.nv===undefined||Number.isInteger(p.nv))&&(p.fd===undefined||num(p.fd)));
  if(![b.s,...b.H].every(ok))throw Error('schema');
  let legacy=b.s.p[0].a.length===27;s=migrate(b.s);H=b.H.map(migrate);sync();return legacy}
 
@@ -248,7 +288,7 @@ const D={en:{
 sub:'An evolving aquarium · 160 swimmers with neural brains that can signal to each other',live:'Live',paused:'Paused',history:'History',
 st_ev:'EVOLVING',st_pa:'PAUSED',st_ar:'ARCHIVE',hint:'Tap a swimmer to inspect · tap water to drop lights · pinch or scroll to zoom · drag to pan',
 sound:' Sound',follow:' Follow',soundTip:'Sound (M)',followTip:'Follow the selected swimmer (F)',pause:'Pause',resume:'Resume',step:'Next generation',reset:'New world',resetArm:'Tap again to replace',
-kbd:'Space pause · N next · 1–4 speed · F follow · M sound · H history · ← → snapshots',timeT:'TIME MACHINE',replay:'▶ Replay',toLive:'Return to live',
+kbd:'Space pause · N next · 1–4 speed · F follow · M sound · C feed/call · H history · ← → snapshots',timeT:'TIME MACHINE',replay:'▶ Replay',toLive:'Return to live',
 lgHaul:'Mean lights per swimmer',lgFam:'Founding families',lgLang:'Shared meaning (top = 100%)',lgYou:'You changed the world',
 famT:'FAMILIES',famNote:'Tap a family to spotlight it in the tank. Colour marks founding ancestry, not skill.',leader:'CURRENT LEADER',selected:'SELECTED SWIMMER',
 leaderSub:'Highest selection score right now',selSub:'Tap empty water to drop lights near it',spot:'Spotlight family {0}',clearSpot:'Clear spotlight',back:'Back to leader',
@@ -271,12 +311,27 @@ upgraded:'Your world now has talking brains · it behaves as before until they e
 spotOn:'Spotlight on family {0}',spotOff:'Spotlight off',genDone:'Generation {0} complete · mean haul {1}',snapT:'Snapshot · generation {0}',soundOn:'Sound on',soundOff:'Sound off',noAudio:'This browser cannot play sound',
 n_new:'A new world with 160 founding families.',n_world:'{0}, {1} lights, {2}% mutation',n_drop:'dropped 15 lights at {0}, {1}',n_fams:'{0} founding families remain',n_lang:'a shared food call emerged ({0}% meaning)',
 g_y:'MEAN LIGHTS',g_x:'COMPLETED GENERATION',g_peak:'Peak {0}',g_empty:'The chart starts when generation 1 completes',tip:'<b>Generation {0}</b> · {1} lights · {2} families · {3}% meaning',
-snapOver:'SNAPSHOT · GENERATION {0}',b_in:['FOOD ◁▷','FOOD ↑','FOOD NEAR','LAST TURN','MATE ◁▷','MATE ↑','MATE NEAR','HEARS','HUNGER'],b_out:['STEER','DASH','VOICE'],b_cap:['SENSES','6 NEURONS','ACTIONS']},
+snapOver:'SNAPSHOT · GENERATION {0}',b_in:['FOOD ◁▷','FOOD ↑','FOOD NEAR','LAST TURN','MATE ◁▷','MATE ↑','MATE NEAR','HEARS','HUNGER'],b_out:['STEER','DASH','VOICE'],b_cap:['SENSES','6 NEURONS','ACTIONS'],
+feed:'Feed',call:'Call',feedMode:'Feed mode · tap water to drop lights (they hear you too)',callMode:'Call mode · tap water to call without food and see who comes',
+nameBtn:'Name',saveName:'Save',namedT:'{0} named · every child will carry the name',nameLive:'Return to live to name a swimmer',lineageOf:'Lineage of {0} · {1} alive',
+tFed:'FED BY YOU',tFam:'FAMILY SIZE',answered:'{0} swimmers came when you called!',notAnswered:'Only {0} more came · feed while you call to teach them',
+btT:'BREAKTHROUGHS',btCount:'{0} of 15 found',btK:'BREAKTHROUGH',btNew:'NEW',btGen:'Generation {0}',btGenShort:'G{0}',btElse:'Other world',btLocked:'Locked',
+msT:'MISSIONS',msNote:'A mission starts a fresh tank with its own settings. Your world waits safely at home.',start:'Start',startArm:'Tap again',msWarn:'Your world goes home safely · tap again to start',
+msGo:'Mission: {0}',msDoneK:'MISSION COMPLETE',msFailed:'Out of time',gensLeft:'{0} generations left',msLim:'{0} generations',home:'Return home',noHome:'No home world is saved',welcomeHome:'Welcome home · your world is back',msFail:'Out of time: {0} · try again',best:'Best',
+ms_feed:'Feeding Frenzy',msd_feed:'Reach 8 lights per swimmer.',ms_talk:'Teach Them to Talk',msd_talk:'Reach 30% shared meaning.',ms_islands:'Island Life',msd_islands:'Two islands, 60 lights: reach 6 per swimmer.',
+ms_oasis:'Chase the Oasis',msd_oasis:'A moving oasis: reach 6 per swimmer.',ms_famine:'Famine',msd_famine:'Only 25 lights: reach 3 per swimmer.',ms_diverse:'Keep Them All',msd_diverse:'Keep 15 families alive for 30 generations.',
+ms_called:'Come When Called',msd_called:'Feed while you call until they answer a call alone.',ms_school:'School Together',msd_school:'Get the swimmers travelling as a school.',
+bt_haul3:'First Light',btd_haul3:'The average swimmer now catches 3 lights a generation.',bt_haul10:'Hunters',btd_haul10:'The average swimmer now catches 10 lights a generation.',bt_haul20:'Apex Swimmers',btd_haul20:'20 lights per swimmer. Nothing in this sea hunts better.',
+bt_word25:'First Word',btd_word25:'Shared meaning passed 25%. Their glow now says something about food.',bt_word50:'Common Tongue',btd_word50:'Shared meaning passed 50%. The whole tank speaks one language.',
+bt_school:'School’s In',btd_school:'Swimmers now travel together, with neighbours under 15 units apart.',bt_dynasty:'Dynasty',btd_dynasty:'One family is half the tank.',bt_mono:'One Bloodline',btd_mono:'Every swimmer descends from a single founder.',
+bt_diverse:'Many Voices',btd_diverse:'20 families still alive at generation 30.',bt_islands:'Island Hoppers',btd_islands:'8 lights per swimmer on Two islands.',bt_oasis:'Oasis Chasers',btd_oasis:'8 lights per swimmer chasing the Moving oasis.',
+bt_famine:'Lean Times',btd_famine:'4 lights per swimmer with 30 lights or fewer.',bt_legacy:'Legacy',btd_legacy:'A lineage you named reached 40 swimmers.',bt_answer:'They Answered',btd_answer:'Swimmers gathered when you called, with no food at all.',bt_fed:'Benefactor',btd_fed:'You have fed 100 swimmers by hand.',
+n_bt:'breakthrough: {0}',n_ms:'mission started: {0}',n_msdone:'mission complete: {0} {1}',n_msfail:'mission out of time: {0}',n_named:'you named a swimmer of family {1} “{0}”'},
 es:{
 sub:'Un acuario que evoluciona · 160 nadadores con cerebros neuronales que se envían señales',live:'En vivo',paused:'Pausa',history:'Historia',
 st_ev:'EVOLUCIONANDO',st_pa:'EN PAUSA',st_ar:'ARCHIVO',hint:'Toca un nadador para inspeccionarlo · toca el agua para soltar luces · pellizca o usa la rueda para el zoom · arrastra para moverte',
 sound:' Sonido',follow:' Seguir',soundTip:'Sonido (M)',followTip:'Seguir al nadador seleccionado (F)',pause:'Pausa',resume:'Reanudar',step:'Siguiente generación',reset:'Mundo nuevo',resetArm:'Toca otra vez para reemplazar',
-kbd:'Espacio pausa · N siguiente · 1–4 velocidad · F seguir · M sonido · H historia · ← → instantáneas',timeT:'MÁQUINA DEL TIEMPO',replay:'▶ Repetir',toLive:'Volver al vivo',
+kbd:'Espacio pausa · N siguiente · 1–4 velocidad · F seguir · M sonido · C alimentar/llamar · H historia · ← → instantáneas',timeT:'MÁQUINA DEL TIEMPO',replay:'▶ Repetir',toLive:'Volver al vivo',
 lgHaul:'Luces medias por nadador',lgFam:'Familias fundadoras',lgLang:'Significado compartido (arriba = 100 %)',lgYou:'Cambiaste el mundo',
 famT:'FAMILIAS',famNote:'Toca una familia para destacarla en el acuario. El color marca el linaje fundador, no la habilidad.',leader:'LÍDER ACTUAL',selected:'NADADOR SELECCIONADO',
 leaderSub:'La puntuación de selección más alta ahora mismo',selSub:'Toca agua vacía para soltar luces cerca',spot:'Destacar familia {0}',clearSpot:'Quitar destacado',back:'Volver al líder',
@@ -299,11 +354,26 @@ upgraded:'Tu mundo ahora tiene cerebros que hablan · se comporta igual hasta qu
 spotOn:'Destacando la familia {0}',spotOff:'Destacado desactivado',genDone:'Generación {0} completa · captura media {1}',snapT:'Instantánea · generación {0}',soundOn:'Sonido activado',soundOff:'Sonido desactivado',noAudio:'Este navegador no puede reproducir sonido',
 n_new:'Un mundo nuevo con 160 familias fundadoras.',n_world:'{0}, {1} luces, {2} % de mutación',n_drop:'soltaste 15 luces en {0}, {1}',n_fams:'quedan {0} familias fundadoras',n_lang:'surgió una llamada de comida compartida ({0} % de significado)',
 g_y:'LUCES MEDIAS',g_x:'GENERACIÓN COMPLETADA',g_peak:'Máximo {0}',g_empty:'El gráfico empieza cuando termina la generación 1',tip:'<b>Generación {0}</b> · {1} luces · {2} familias · {3} % de significado',
-snapOver:'INSTANTÁNEA · GENERACIÓN {0}',b_in:['COMIDA ◁▷','COMIDA ↑','COMIDA CERCA','GIRO PREVIO','COMPA ◁▷','COMPA ↑','COMPA CERCA','OYE','HAMBRE'],b_out:['GIRO','IMPULSO','VOZ'],b_cap:['SENTIDOS','6 NEURONAS','ACCIONES']}};
+snapOver:'INSTANTÁNEA · GENERACIÓN {0}',b_in:['COMIDA ◁▷','COMIDA ↑','COMIDA CERCA','GIRO PREVIO','COMPA ◁▷','COMPA ↑','COMPA CERCA','OYE','HAMBRE'],b_out:['GIRO','IMPULSO','VOZ'],b_cap:['SENTIDOS','6 NEURONAS','ACCIONES'],
+feed:'Alimentar',call:'Llamar',feedMode:'Modo alimentar · toca el agua para soltar luces (también te oyen)',callMode:'Modo llamar · toca el agua para llamar sin comida y mira quién viene',
+nameBtn:'Nombrar',saveName:'Guardar',namedT:'{0} tiene nombre · cada hijo lo heredará',nameLive:'Vuelve al vivo para nombrar a un nadador',lineageOf:'Linaje de {0} · {1} vivos',
+tFed:'ALIMENTADO POR TI',tFam:'TAMAÑO FAMILIA',answered:'¡{0} nadadores acudieron a tu llamada!',notAnswered:'Solo vinieron {0} más · alimenta mientras llamas para enseñarles',
+btT:'HITOS',btCount:'{0} de 15 descubiertos',btK:'HITO EVOLUTIVO',btNew:'NUEVO',btGen:'Generación {0}',btGenShort:'G{0}',btElse:'Otro mundo',btLocked:'Bloqueado',
+msT:'MISIONES',msNote:'Una misión empieza un acuario nuevo con sus propios ajustes. Tu mundo te espera a salvo en casa.',start:'Empezar',startArm:'Toca otra vez',msWarn:'Tu mundo queda a salvo en casa · toca otra vez para empezar',
+msGo:'Misión: {0}',msDoneK:'MISIÓN CUMPLIDA',msFailed:'Se acabó el tiempo',gensLeft:'quedan {0} generaciones',msLim:'{0} generaciones',home:'Volver a casa',noHome:'No hay un mundo guardado en casa',welcomeHome:'Bienvenido a casa · tu mundo ha vuelto',msFail:'Se acabó el tiempo: {0} · inténtalo otra vez',best:'Mejor',
+ms_feed:'Banquete',msd_feed:'Llega a 8 luces por nadador.',ms_talk:'Enséñales a hablar',msd_talk:'Llega a un 30 % de significado compartido.',ms_islands:'Vida en las islas',msd_islands:'Dos islas, 60 luces: llega a 6 por nadador.',
+ms_oasis:'Persigue el oasis',msd_oasis:'Un oasis móvil: llega a 6 por nadador.',ms_famine:'Hambruna',msd_famine:'Solo 25 luces: llega a 3 por nadador.',ms_diverse:'Que vivan todos',msd_diverse:'Mantén 15 familias vivas durante 30 generaciones.',
+ms_called:'Ven cuando te llamo',msd_called:'Alimenta mientras llamas hasta que respondan a una llamada sola.',ms_school:'Todos juntos',msd_school:'Consigue que los nadadores viajen en banco.',
+bt_haul3:'Primera luz',btd_haul3:'El nadador medio ya atrapa 3 luces por generación.',bt_haul10:'Cazadores',btd_haul10:'El nadador medio ya atrapa 10 luces por generación.',bt_haul20:'Depredadores',btd_haul20:'20 luces por nadador. Nadie caza mejor en este mar.',
+bt_word25:'Primera palabra',btd_word25:'El significado compartido pasó del 25 %. Su brillo ya dice algo sobre la comida.',bt_word50:'Lengua común',btd_word50:'El significado compartido pasó del 50 %. Todo el acuario habla un mismo idioma.',
+bt_school:'Banco de peces',btd_school:'Los nadadores ya viajan juntos, con vecinos a menos de 15 unidades.',bt_dynasty:'Dinastía',btd_dynasty:'Una familia es la mitad del acuario.',bt_mono:'Un solo linaje',btd_mono:'Todos los nadadores descienden de un único fundador.',
+bt_diverse:'Muchas voces',btd_diverse:'20 familias siguen vivas en la generación 30.',bt_islands:'Saltaislas',btd_islands:'8 luces por nadador en Dos islas.',bt_oasis:'Cazaoasis',btd_oasis:'8 luces por nadador persiguiendo el Oasis móvil.',
+bt_famine:'Tiempos difíciles',btd_famine:'4 luces por nadador con 30 luces o menos.',bt_legacy:'Legado',btd_legacy:'Un linaje que nombraste llegó a 40 nadadores.',bt_answer:'Te respondieron',btd_answer:'Los nadadores acudieron a tu llamada sin nada de comida.',bt_fed:'Benefactor',btd_fed:'Has alimentado a mano a 100 nadadores.',
+n_bt:'hito: {0}',n_ms:'misión iniciada: {0}',n_msdone:'misión cumplida: {0} {1}',n_msfail:'misión sin tiempo: {0}',n_named:'nombraste «{0}» a un nadador de la familia {1}'}};
 let LANG=(()=>{try{let v=localStorage.getItem('genesisLang');if(v==='en'||v==='es')return v}catch{}return String(globalThis.navigator?.language||'en').startsWith('es')?'es':'en'})();
 const tr=k=>D[LANG]?.[k]??D.en[k]??k,t=(k,...a)=>String(tr(k)).replace(/\{(\d)\}/g,(_,i)=>a[i]);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function noteParts(n){let i=n.indexOf(' · '),g=n.slice(0,i),b=n.slice(i+3);if(b[0]==='@'){let[k,...a]=b.slice(1).split('|');if(k==='world')a[0]=t('w_'+a[0]);b=t('n_'+k,...a)}return[g,b]}
+function noteParts(n){let i=n.indexOf(' · '),g=n.slice(0,i),b=n.slice(i+3);if(b[0]==='@'){let[k,...a]=b.slice(1).split('|');if(k==='world')a[0]=t('w_'+a[0]);if(k==='bt')a[0]=t('bt_'+a[0]);if(/^ms/.test(k))a[0]=t('ms_'+a[0]);if(k==='msdone')a[1]='★'.repeat(+a[1]||0);b=t('n_'+k,...a)}return[g,b]}
 
 // =============================================================== UI STATE
 const G=globalThis,DPR=()=>Math.min(2,G.devicePixelRatio||1),qa=sel=>Array.from(document.querySelectorAll?.(sel)??[]);
@@ -335,6 +405,63 @@ function chime(){[69,76,81,88].forEach((m,i)=>tone(hz(m),{at:i*.09,dur:.9,vol:.0
 function setSound(on){if(on){if(!aStart())return;A.c.resume?.();A.on=true;A.m.gain.setTargetAtTime(.85,A.c.currentTime,.3)}else if(A.c){A.on=false;A.m.gain.setTargetAtTime(0,A.c.currentTime,.08)}$('sound').classList?.toggle('on',A.on)}
 document.addEventListener?.('visibilitychange',()=>{if(!A.c)return;document.hidden?A.c.suspend?.():A.on&&A.c.resume?.()});
 
+// =============================================================== PLAY: breakthroughs, missions, names and your hand
+const mh=z=>avg(z.p,p=>p.k),famCounts=z=>{let c=new Map();for(let p of z.p)c.set(p.f,(c.get(p.f)||0)+1);return c},topFam=z=>Math.max(...famCounts(z).values()),
+ nnd=z=>{let tt=0;for(let i=0;i<N;i++){let b=1e9,p=z.p[i];for(let j=0;j<N;j++)if(j!==i){let x=wrap(z.p[j].x-p.x,900),y=wrap(z.p[j].y-p.y,600),d=x*x+y*y;if(d<b)b=d}tt+=Math.sqrt(b)}return tt/N},
+ lineage=z=>{let c=new Map();for(let p of z.p)if(p.n)c.set(p.n,(c.get(p.n)||0)+1);return c},maxLineage=z=>Math.max(0,...lineage(z).values());
+const roman=n=>{let r='',v=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];for(let[a,b]of v)while(n>=a){r+=b;n-=a}return r},dispName=p=>p.n?p.n+(p.nv>1?' '+roman(p.nv):''):'';
+// [id, icon, test on a generation-end snapshot] (They Answered is tested live, when you call)
+const BT=[['haul3','sun',z=>mh(z)>=3],['haul10','sun',z=>mh(z)>=10],['haul20','sun',z=>mh(z)>=20],['word25','wave',z=>meaningOf(z)>=.25],['word50','wave',z=>meaningOf(z)>=.5],
+ ['school','school',z=>nnd(z)<15],['dynasty','crown',z=>topFam(z)>=80],['mono','crown',z=>fams(z)===1],['diverse','fams',z=>z.g>=30&&fams(z)>=20],['islands','isl',z=>z.w==='Two islands'&&mh(z)>=8],
+ ['oasis','isl',z=>z.w==='Moving oasis'&&mh(z)>=8],['famine','sun',z=>z.n<=30&&mh(z)>=4],['legacy','name',z=>maxLineage(z)>=40],['answer','hand',null],['fed','hand',z=>(z.fed||0)>=100]];
+// goal(z) returns progress (1 = done, below 0 = failed) for a generation-end snapshot
+const MS=[{id:'feed',w:'Scattered',n:90,m:12,lim:15,goal:z=>mh(z)/8},{id:'talk',w:'Scattered',n:90,m:15,lim:40,goal:z=>meaningOf(z)/.3},
+ {id:'islands',w:'Two islands',n:60,m:12,lim:25,goal:z=>mh(z)/6},{id:'oasis',w:'Moving oasis',n:70,m:12,lim:30,goal:z=>mh(z)/6},{id:'famine',w:'Scattered',n:25,m:15,lim:30,goal:z=>mh(z)/3},
+ {id:'diverse',w:'Scattered',n:120,m:5,lim:30,goal:z=>fams(z)>=15?(z.g-s.ms.g0+1)/30:-1,stars:z=>fams(z)>=30?3:fams(z)>=20?2:1},
+ {id:'called',w:'Scattered',n:60,m:12,lim:40,goal:()=>s.bt.answer!=null?1:0},{id:'school',w:'Two islands',n:40,m:12,lim:40,goal:z=>15/Math.max(14.9,nnd(z))}];
+const IC={sun:'<circle cx=32 cy=32 r=10 fill=currentColor /><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke=currentColor stroke-width=3.5 stroke-linecap=round />',
+ wave:'<path d="M6 34c6-14 10-14 14 0s8 14 13 0 9-14 13 0 8 14 12 0" fill=none stroke=currentColor stroke-width=4.5 stroke-linecap=round />',
+ school:'<g fill=currentColor><ellipse cx=26 cy=22 rx=9 ry=4.5 /><ellipse cx=44 cy=31 rx=9 ry=4.5 /><ellipse cx=28 cy=42 rx=9 ry=4.5 /><path d="M17 22l-7-5v10zM35 31l-7-5v10zM19 42l-7-5v10z"/></g>',
+ crown:'<path d="M10 46l4-24 11 12 7-18 7 18 11-12 4 24z" fill=currentColor />',fams:'<g fill=currentColor><circle cx=19 cy=24 r=7 /><circle cx=41 cy=20 r=6 /><circle cx=30 cy=41 r=8 /><circle cx=49 cy=41 r=5 /></g>',
+ isl:'<g fill=currentColor><ellipse cx=19 cy=38 rx=12 ry=6 /><ellipse cx=46 cy=34 rx=11 ry=5.5 /></g><path d="M8 50c8-4 14 4 24 0s16-4 24 0" stroke=currentColor stroke-width=3.5 fill=none stroke-linecap=round />',
+ name:'<path d="M10 30l20-20h22v22L32 52z" fill=none stroke=currentColor stroke-width=4.5 stroke-linejoin=round /><circle cx=42 cy=21 r=4 fill=currentColor />',
+ hand:'<circle cx=32 cy=32 r=6 fill=currentColor /><g fill=none stroke=currentColor stroke-width=3.5><circle cx=32 cy=32 r=15 opacity=.7 /><circle cx=32 cy=32 r=25 opacity=.4 /></g>',
+ star:'<path d="M32 6l7.6 16.8 18.4 2-13.7 12.4 3.9 18.1L32 46l-16.2 9.3 3.9-18.1L6 24.8l18.4-2z" fill=currentColor />'};
+const icon=k=>`<svg viewBox="0 0 64 64" aria-hidden=true>${IC[k]}</svg>`;
+const lsGet=(k,d)=>{try{let v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},lsSet=(k,v)=>{try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));return true}catch{return false}};
+let found=new Set(lsGet('genesisFound',[])),btQ=[],btOn=false,ans=null,tapMode='feed',home=null,msArm=null,btKey='',msKey='';
+function unlock(id,g){if(s.bt[id]!=null)return;s.bt[id]=g;let isNew=!found.has(id);found.add(id);lsSet('genesisFound',[...found]);note('bt',id);btQ.push({k:'bt',id,g,isNew});dirty=true}
+function checkMission(z){let ms=s.ms;if(!ms||ms.done||ms.fail)return;let M=MS.find(m=>m.id===ms.id);if(!M)return;let used=z.g-ms.g0+1,pr=M.goal(z);ms.p=clamp(pr,0,1);
+ if(pr>=1){let st=M.stars?M.stars(z):used<=M.lim*.5?3:used<=M.lim*.75?2:1,best=lsGet('genesisStars',{});ms.done=st;if((best[M.id]||0)<st){best[M.id]=st;lsSet('genesisStars',best)}btQ.push({k:'ms',id:M.id,st,g:z.g});note('msdone',M.id,st)}
+ else if(pr<0||used>=M.lim){ms.fail=1;note('msfail',M.id);toast(t('msFail',t('ms_'+M.id)))}}
+onGen=snap=>{for(const[id,,f]of BT)if(f&&s.bt[id]==null&&f(snap))unlock(id,snap.g);checkMission(snap)};
+function startMission(id){let M=MS.find(m=>m.id===id);if(!M)return;if(!s.ms){home=JSON.stringify({v:2,s,H:H.slice(-12)});lsSet('epsilonGenesisHome',home)}
+ fresh();s.w=M.w;s.n=M.n;s.m=M.m;scatter();s.ms={id,g0:1};note('ms',id);sync();pause(false);trails=[];ans=null;cam.z=1;cam.follow=false;camClamp();checkpoint();msArm=null;msKey='';toast(t('msGo',t('ms_'+id)))}
+function goHome(){let h=home;if(!h)try{h=localStorage.getItem('epsilonGenesisHome')}catch{}if(!h){toast(t('noHome'));return}
+ try{restore(h);home=null;try{localStorage.removeItem('epsilonGenesisHome')}catch{}pause(false);trails=[];ans=null;checkpoint();msKey='';toast(t('welcomeHome'))}catch{toast(t('badFile'))}}
+const hasHome=()=>{if(home)return true;try{return !!localStorage.getItem('epsilonGenesisHome')}catch{return false}};
+// your hand: feeding and calling are both heard; a call with no food tests whether they come
+const near=(x,y,r)=>s.p.reduce((n,p)=>n+(Math.hypot(wrap(p.x-x,900),wrap(p.y-y,600))<r),0);
+function checkAnswer(){if(!ans)return;if(ans.g!==s.g||view>=0){ans=null;return}if(tickNo(s)-ans.k<100)return;let n1=near(ans.x,ans.y,110),d=n1-ans.n0;
+ if(d>=8&&n1>=2*Math.max(1,ans.n0)){unlock('answer',s.g);toast(t('answered',n1))}else toast(t('notAnswered',Math.max(0,d)));ans=null}
+function sting(){[57,64,69,73,76,81].forEach((m,i)=>tone(hz(m),{at:i*.07,dur:1.8,vol:.045,type:'triangle'}));tone(hz(93),{at:.5,dur:1.4,vol:.03,fm:3})}
+function showBt(){if(btOn||!btQ.length)return;let e=btQ.shift(),el=$('bt');btOn=true;
+ el.innerHTML=e.k==='bt'?`<div class=btin><small>${t('btK')}${e.isNew?`<span class=new>${t('btNew')}</span>`:''}</small>${icon(BT.find(b=>b[0]===e.id)[1])}<h2>${t('bt_'+e.id)}</h2><p>${t('btd_'+e.id)}</p><small style="color:var(--quiet)">${t('btGen',e.g)}</small></div>`
+  :`<div class=btin><small>${t('msDoneK')}</small>${icon('star')}<h2>${t('ms_'+e.id)}</h2><p style="font-size:30px;color:var(--gold);letter-spacing:.2em">${'★'.repeat(e.st)}${'☆'.repeat(3-e.st)}</p><small style="color:var(--quiet)">${t('btGen',e.g)}</small></div>`;
+ el.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList?.add('show')));if(A.on)sting();clearTimeout(showBt.h);showBt.h=setTimeout(hideBt,4800)}
+function hideBt(){let el=$('bt');clearTimeout(showBt.h);el.classList?.remove('show');setTimeout(()=>{el.hidden=true;btOn=false},450)}
+function playUI(){
+ let bk=LANG+JSON.stringify(s.bt)+found.size;if(bk!==btKey){btKey=bk;let n=0;
+  $('badges').innerHTML=BT.map(([id,k])=>{let here=s.bt[id]!=null,el=found.has(id);if(here||el)n++;return`<div class="badge${here?' on':el?' else':''}" title="${esc(t('btd_'+id))}">${icon(k)}<b>${t('bt_'+id)}</b><span>${here?t('btGenShort',s.bt[id]):el?t('btElse'):t('btLocked')}</span></div>`}).join('');$('btCount').textContent=t('btCount',n)}
+ let best=lsGet('genesisStars',{}),ms=s.ms,hh=hasHome(),mk=LANG+JSON.stringify(ms||0)+s.g+JSON.stringify(best)+msArm+hh;if(mk===msKey)return;msKey=mk;
+ let stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+ if(ms){let M=MS.find(m=>m.id===ms.id),left=Math.max(0,M.lim-(s.g-ms.g0)),stt=ms.done?`<span class=st>${stars(ms.done)}</span>`:ms.fail?t('msFailed'):t('gensLeft',left);
+  $('msActive').innerHTML=`<div class=active><div class=mrow><b>${t('ms_'+M.id)}</b><span>${stt}</span></div><div class=meter><div style="width:${Math.round((ms.done?1:ms.p||0)*100)}%"></div></div><small>${t('msd_'+M.id)}</small>${hh?`<div class=row><button id=homeBtn>${t('home')}</button></div>`:''}</div>`}
+ else $('msActive').innerHTML=hh?`<div class=row style="margin:0 0 10px"><button id=homeBtn>${t('home')}</button></div>`:'';
+ $('msList').innerHTML=MS.map(M=>`<div class=ms><div><b>${t('ms_'+M.id)}</b> <span class=st>${best[M.id]?stars(best[M.id]):''}</span><small>${t('msd_'+M.id)} · ${t('msLim',M.lim)}</small></div><button data-ms=${M.id} class="${msArm===M.id?'warn':''}">${msArm===M.id?t('startArm'):t('start')}</button></div>`).join('');
+ for(let b of qa('#msList button'))b.onclick=()=>{let id=b.dataset.ms;if(msArm!==id){msArm=id;msKey='';toast(t('msWarn'));clearTimeout(playUI.h);playUI.h=setTimeout(()=>{msArm=null;msKey=''},3500);return}startMission(id)};
+ let hb=$('homeBtn');if(hb&&hb.onclick!==undefined)hb.onclick=goHome}
+
 // =============================================================== CONTROLS
 $('play').onclick=()=>{view=-1;pause(run)};
 $('step').onclick=()=>{pause(true);view=-1;let g=s.g;while(s.g===g)tick()};
@@ -347,6 +474,10 @@ for(let b of qa('#mode button'))b.onclick=()=>setMode(b.dataset.m);
 for(let b of qa('#langSeg button'))b.onclick=()=>setLang(b.dataset.l);
 for(let b of qa('#speedSeg button'))b.onclick=()=>{$('speed').value=b.dataset.v;for(let o of qa('#speedSeg button'))o.classList.toggle('on',o===b)};
 for(let b of qa('#worldSeg button'))b.onclick=()=>{$('world').value=b.dataset.w;$('world').oninput();toast(t('w_'+b.dataset.w))};
+for(let b of qa('#tapSeg button'))b.onclick=()=>{tapMode=b.dataset.tm;for(let o of qa('#tapSeg button'))o.classList.toggle('on',o===b);toast(t(tapMode==='call'?'callMode':'feedMode'))};
+$('bt').onclick=hideBt;
+$('nameBtn').onclick=()=>{if(view>=0){toast(t('nameLive'));return}let b=$('nameBox');b.hidden=!b.hidden;if(!b.hidden){$('nameIn').value='';$('nameIn').focus?.()}};
+$('nameBox').onsubmit=e=>{e.preventDefault?.();let v=String($('nameIn').value||'').replace(/[|<>]/g,'').trim().slice(0,18);if(!v||view>=0)return;let q=focusSwimmer();pick=s.p.indexOf(q);q.n=v;q.nv=1;note('named',v,q.f+1);$('nameBox').hidden=true;dirty=true;toast(t('namedT',v));if(A.on)chime()};
 $('sound').onclick=()=>{setSound(!A.on);toast(t(A.on?'soundOn':'soundOff'))};
 $('follow').onclick=()=>{cam.follow=!cam.follow;if(cam.follow&&cam.z<2)cam.z=2.2;toast(cam.follow?t('following',t(pick<0?'theLeader':'yourSw')):t('freeCam'))};
 $('zin').onclick=()=>zoomAt(cam.x,cam.y,1.4);$('zout').onclick=()=>zoomAt(cam.x,cam.y,1/1.4);
@@ -356,7 +487,7 @@ $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObject
 $('load').onchange=async e=>{try{let old=restore(await e.target.files[0].text());pause(true);checkpoint();trails=[];toast(t(old?'upgraded':'restored'))}catch{toast(t('badFile'))}};
 addEventListener('keydown',e=>{if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;let k=e.key;
  if(k===' '){e.preventDefault();$('play').onclick()}else if(k==='n'||k==='N')$('step').onclick();else if('1234'.includes(k)&&k.length===1)qa('#speedSeg button')[+k-1]?.onclick();
- else if(k==='f'||k==='F')$('follow').onclick();else if(k==='m'||k==='M')$('sound').onclick();else if(k==='h'||k==='H')setMode('history');else if(k==='l'||k==='L')$('live').onclick();
+ else if(k==='f'||k==='F')$('follow').onclick();else if(k==='m'||k==='M')$('sound').onclick();else if(k==='c'||k==='C')qa('#tapSeg button')[tapMode==='feed'?1:0]?.onclick();else if(k==='h'||k==='H')setMode('history');else if(k==='l'||k==='L')$('live').onclick();
  else if(k==='+'||k==='=')$('zin').onclick();else if(k==='-')$('zout').onclick();else if(k==='Escape'){pick=-1;famFocus=-1}
  else if((k==='ArrowLeft'||k==='ArrowRight')&&H.length){pause(true);view=view<0?H.length-1:clamp(view+(k==='ArrowLeft'?-1:1),0,H.length-1);pick=-1}});
 
@@ -367,7 +498,9 @@ function toWorld(e){let c=$('sea'),r=c.getBoundingClientRect(),sx=(e.clientX-r.l
 const ptr=new Map();let gest=null;
 function tap(x,y){let z=current(),d=22/Math.sqrt(cam.z)+4;pick=-1;z.p.forEach((p,i)=>{let h=Math.hypot(x-p.x,y-p.y);if(h<d){d=h;pick=i}});
  if(pick>=0){toast(t('picked',z.p[pick].f+1));if(A.on)chirp(z.p[pick].o||0,.07);return}
- if(z===s){for(let j=0;j<15;j++)s.l[j]={x:(x+R()*60+870)%900,y:(y+R()*60+570)%600};fx.push({k:'ripple',x,y,t:time});note('drop',Math.round(x),Math.round(y));if(A.on)[0,3,7].forEach((m,i)=>tone(hz(81+m),{at:i*.05,dur:.5,vol:.04}))}}
+ if(z!==s)return;s.hand={x,y,k:tickNo(s),v:1};
+ if(tapMode==='call'){ans={x,y,k:tickNo(s),g:s.g,n0:near(x,y,110)};fx.push({k:'call',x,y,t:time});if(A.on)chirp(1,.08,(x-cam.x)/450);return}
+ {for(let j=0;j<15;j++)s.l[j]={x:(x+R()*60+870)%900,y:(y+R()*60+570)%600,u:1};fx.push({k:'ripple',x,y,t:time});note('drop',Math.round(x),Math.round(y));if(A.on)[0,3,7].forEach((m,i)=>tone(hz(81+m),{at:i*.05,dur:.5,vol:.04}))}}
 {let c=$('sea');
  c.onpointerdown=e=>{try{c.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});let w=toWorld(e);gest={moved:0,x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,w,d:0,z:cam.z};if(ptr.size===2){let[a,b]=[...ptr.values()];gest.d=Math.hypot(a.x-b.x,a.y-b.y);gest.z=cam.z;gest.moved=99}};
  c.onpointermove=e=>{if(!ptr.has(e.pointerId)||!gest)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});let r=c.getBoundingClientRect(),k=900/r.width;
@@ -398,7 +531,7 @@ function focusSwimmer(){let z=current();return z.p[pick]||z.p.reduce((a,b)=>scor
 let Q={};// the focused swimmer's senses and brain this frame (shared by the tank and the brain view)
 function draw(){
  let z=current(),c=$('sea'),cw=fitCanvas(c,900,600),ctx=c.getContext('2d'),k=cw/900,q=focusSwimmer(),live=z===s,qi=z.p.indexOf(q);
- load(z);sense(q,qi,z);evalBrain(q.a);Q={inp:[...IN],hid:[...HD],out:[O_T,O_D,O_S],tb:TB,tx:TX,ty:TY,nb:NB,nx:NX,ny:NY};
+ load(z);HAND=live?handOf(s):null;sense(q,qi,z);evalBrain(q.a);Q={inp:[...IN],hid:[...HD],out:[O_T,O_D,O_S],tb:TB,tx:TX,ty:TY,nb:NB,nx:NX,ny:NY};
  if(cam.follow){cam.x+=(wrap(q.x-cam.x,900))*.12;cam.y+=(wrap(q.y-cam.y,600))*.12;camClamp()}
  // backdrop
  ctx.setTransform(k,0,0,k,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -416,7 +549,7 @@ function draw(){
  // vision field, target line and hearing link of the focused swimmer
  let vr=35+200*q.a[1],vg=ctx.createRadialGradient(q.x,q.y,10,q.x,q.y,vr);vg.addColorStop(0,col(q.f,70,.10));vg.addColorStop(1,col(q.f,70,0));ctx.fillStyle=vg;ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.fill();
  ctx.strokeStyle=col(q.f,75,.35);ctx.lineWidth=1.2/cam.z;ctx.setLineDash?.([6/cam.z,6/cam.z]);ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.stroke();
- if(Q.nb>=0){let hv=OS[Q.nb];ctx.strokeStyle=sigCol(hv,.25+.5*Math.abs(hv));ctx.lineWidth=1.3/cam.z;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Q.nx,q.y+Q.ny);ctx.stroke();
+ if(Q.nb!==-1){let hv=Q.nb===-2?HAND.v:OS[Q.nb];ctx.strokeStyle=sigCol(hv,.25+.5*Math.abs(hv));ctx.lineWidth=1.3/cam.z;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Q.nx,q.y+Q.ny);ctx.stroke();
   if(Math.abs(hv)>.25){ctx.setLineDash?.([]);let L=Math.hypot(Q.nx,Q.ny),ang=Math.atan2(-Q.ny,-Q.nx);for(let w=0;w<3;w++){let u=(time*1.6+w/3)%1;ctx.strokeStyle=sigCol(hv,(1-u)*.7*Math.abs(hv));ctx.beginPath();ctx.arc(q.x+Q.nx,q.y+Q.ny,6+u*L*.8,ang-.35,ang+.35);ctx.stroke()}}}
  ctx.setLineDash?.([]);
  if(Q.tb>=0){ctx.strokeStyle='rgba(255,206,113,.55)';ctx.lineWidth=1.4/cam.z;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+Q.tx,q.y+Q.ty);ctx.stroke()}
@@ -424,6 +557,8 @@ function draw(){
  ctx.globalCompositeOperation='lighter';let gs=goldGlow();
  for(let i=0;i<z.l.length;i++){let l=z.l[i],pu=1+.18*Math.sin(time*3+i*1.3);ctx.globalAlpha=.85;ctx.drawImage(gs,l.x-14*pu,l.y-14*pu,28*pu,28*pu)}
  ctx.globalAlpha=1;ctx.fillStyle='#fff3cf';for(let l of z.l){ctx.beginPath();ctx.arc(l.x,l.y,2.3,0,7);ctx.fill()}
+ // your hand (feeding or calling): cyan rings where you touched
+ {let hd=live&&handOf(s);if(hd){let age=(tickNo(s)-hd.k)/120;for(let w=0;w<3;w++){let u=(time*.9+w/3)%1;ctx.strokeStyle=`rgba(127,246,255,${.5*(1-u)*(1-age)})`;ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(hd.x,hd.y,8+50*u,0,7);ctx.stroke()}ctx.drawImage(sigGlow(1),hd.x-16,hd.y-16,32,32)}}
  // trails (live only)
  let sp=+$('speed').value||5;
  if(live&&sp<=20){for(let i=0;i<z.p.length;i++){let p=z.p[i],tr=trails[i]||(trails[i]=[]);let L=tr[tr.length-1];if(L&&(Math.abs(L[0]-p.x)>60||Math.abs(L[1]-p.y)>60))tr.length=0;if(!L||Math.hypot(L[0]-p.x,L[1]-p.y)>2.5){tr.push([p.x,p.y]);if(tr.length>(sp>5?4:7))tr.shift()}}
@@ -446,14 +581,16 @@ function draw(){
   if(Math.abs(o)>.1){ctx.strokeStyle=col(p.f,70,.6);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(6,-3);ctx.quadraticCurveTo(10,-7,12,-4);ctx.stroke();ctx.fillStyle=sigCol(o,.35+.65*Math.abs(o));ctx.beginPath();ctx.arc(12,-4,1+1.4*Math.abs(o),0,7);ctx.fill()}
   ctx.restore()}
  ctx.globalAlpha=1;
+ // names you gave: a gold dot, and the name when zoomed in or selected
+ {ctx.textAlign='center';let lab=0;for(let p of z.p){if(!p.n)continue;ctx.fillStyle='#ffce71';ctx.beginPath();ctx.arc(p.x,p.y-9,1.7,0,7);ctx.fill();if((p===q||cam.z>=1.6)&&lab<24){lab++;ctx.font=`600 ${11/Math.min(cam.z,2.5)}px system-ui`;ctx.lineJoin='round';ctx.lineWidth=3.2/cam.z;ctx.strokeStyle='rgba(3,12,20,.85)';ctx.strokeText(dispName(p),p.x,p.y-14);ctx.fillStyle='rgba(255,236,190,.98)';ctx.fillText(dispName(p),p.x,p.y-14)}}ctx.textAlign='left'}
  // selection reticle
  ctx.save();ctx.translate(q.x,q.y);ctx.rotate(time*.8);ctx.strokeStyle=pick>=0?'#fff':'rgba(255,255,255,.75)';ctx.lineWidth=2/cam.z;for(let a=0;a<4;a++){ctx.beginPath();ctx.arc(0,0,16,a*Math.PI/2+.2,a*Math.PI/2+1.25);ctx.stroke()}ctx.restore();
  // effects
  ctx.globalCompositeOperation='lighter';
- fx=fx.filter(e=>time-e.t<(e.k==='ripple'?1.4:.45));
- for(let e of fx){let u=(time-e.t)/(e.k==='ripple'?1.4:.45);
+ fx=fx.filter(e=>time-e.t<(e.k==='burst'?.45:1.4));
+ for(let e of fx){let u=(time-e.t)/(e.k==='burst'?.45:1.4);
   if(e.k==='burst'){ctx.strokeStyle=`rgba(255,226,150,${.55*(1-u)})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(e.x,e.y,3+9*u,0,7);ctx.stroke();for(let j=0;j<5;j++){let an=j*1.256+e.f,r=4+10*u;ctx.fillStyle=col(e.f,75,1-u);ctx.beginPath();ctx.arc(e.x+Math.cos(an)*r,e.y+Math.sin(an)*r,1.6*(1-u)+.4,0,7);ctx.fill()}}
-  else{for(let j=0;j<3;j++){let v=clamp(u-j*.15,0,1);ctx.strokeStyle=`rgba(255,206,113,${.7*(1-v)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,10+70*v,0,7);ctx.stroke()}}}
+  else{let cc=e.k==='call'?'127,246,255':'255,206,113';for(let j=0;j<3;j++){let v=clamp(u-j*.15,0,1);ctx.strokeStyle=`rgba(${cc},${.7*(1-v)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,10+70*v,0,7);ctx.stroke()}}}
  // foreground (screen space): bubbles, vignette, generation flash, archive tint
  ctx.setTransform(k,0,0,k,0,0);
  for(let b of bub){let y=600-((time*b.sp*28+b.ph*97)%680)+40,x=b.x+Math.sin(time*2+b.ph)*5;ctx.strokeStyle='rgba(200,240,255,.22)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,b.r,0,7);ctx.stroke();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.arc(x-b.r*.35,y-b.r*.35,b.r*.3,0,7);ctx.fill()}
@@ -489,11 +626,12 @@ function ui(z,q){
  for(let b of qa('#worldSeg button'))b.classList.toggle('on',b.dataset.w===s.w);
  $('follow').classList?.toggle('on',cam.follow);$('sound').classList?.toggle('on',A.on);
  // inspector
- $('insKind').textContent=t(pick<0?'leader':'selected');$('insName').textContent=t('fam',q.f+1);$('insSub').textContent=t(pick<0?'leaderSub':'selSub');
+ $('insKind').textContent=t(pick<0?'leader':'selected');$('insName').textContent=q.n?dispName(q):t('fam',q.f+1);$('insSub').textContent=q.n?t('lineageOf',q.n,lineage(z).get(q.n)||0):t(pick<0?'leaderSub':'selSub');
  let sw=$('insSw');if(sw.style){sw.style.background=`linear-gradient(135deg,${col(q.f,80)},${col(q.f,50)})`;sw.style.color=col(q.f,60)}
  let spd=.65+2.1*q.a[0],vr=35+200*q.a[1],o=q.o||0,trt=(n,v,frac,c)=>`<div class=trait><span>${n}</span><b>${v}</b><div class=bar><div style="width:${clamp(frac,0,1)*100}%;background:${c}"></div></div></div>`;
  $('traits').innerHTML=trt(t('tLights'),q.k,q.k/Math.max(1,...z.p.map(p=>p.k)),'#ffce71')+trt(t('tSpeed'),spd.toFixed(2),q.a[0],'#6fe3c8')+trt(t('tVision'),Math.round(vr),q.a[1],'#b9a4ff')+trt(t('tScore'),score(q).toFixed(2),(score(q)+2)/Math.max(3,...z.p.map(p=>score(p)+2)),'#ff8a8a')
-  +trt(t('tVoice'),(o>=0?'+':'')+o.toFixed(2),Math.abs(o),sigCol(o))+trt(t('tHunger'),Math.round(Math.min(1,(q.h||0)/300)*100)+'%',(q.h||0)/300,'#9fb3c2');
+  +trt(t('tVoice'),(o>=0?'+':'')+o.toFixed(2),Math.abs(o),sigCol(o))+trt(t('tHunger'),Math.round(Math.min(1,(q.h||0)/300)*100)+'%',(q.h||0)/300,'#9fb3c2')
+  +trt(t('tFed'),q.fd||0,(q.fd||0)/10,'#7ff6ff')+trt(t('tFam'),famCounts(z).get(q.f),famCounts(z).get(q.f)/N,col(q.f,62));
  $('insFam').textContent=famFocus===q.f?t('clearSpot'):t('spot',q.f+1);
  // families
  let cnt=new Map();for(let p of z.p)cnt.set(p.f,(cnt.get(p.f)||0)+1);let fl=[...cnt].sort((a,b)=>b[1]-a[1]);
@@ -511,6 +649,7 @@ function ui(z,q){
  $('notes').innerHTML=(z.notes.length?z.notes:['G1 · @new']).map(n=>{let[g,b]=noteParts(n);return `<li><b>${esc(g)}</b>${esc(b)}</li>`}).join('');
  $('count').value=s.n;$('chance').value=s.m+'%';$('seek').max=H.length;$('seek').value=view<0?H.length:view;
  $('stamp').textContent=t('stamp',t(view<0?'stampLive':'stampSnap'),z.g,t('w_'+z.w),z.n);
+ playUI();checkAnswer();showBt();
  if(s.g!==shownG){if(shownG&&s.g===shownG+1&&H.length){toast(t('genDone',s.g-1,avg(H[H.length-1].p,p=>p.k).toFixed(2)));flash=time;if(A.on)chime()}shownG=s.g;dirty=true}}
 // history chart: mean haul (gold), families (mint), shared meaning (pink), interventions (lavender); click to time-travel
 let plotPts=[];
@@ -521,7 +660,7 @@ function graph(){let c=$('plot'),cw=fitCanvas(c,900,230),x=c.getContext('2d'),k=
  if(!a.length){x.textAlign='center';x.fillStyle='#9fb3c2';x.font='600 14px system-ui';x.fillText(t('g_empty'),450,120);x.textAlign='left';dirty=false;plotPts=[];return}
  let X=i=>P.l+(a.length<2?W2/2:i*W2/(a.length-1)),Y=v=>P.t+H2-v*H2/m,Yf=v=>P.t+H2-v*H2/160,Yl=v=>P.t+H2-v*H2;
  x.textAlign='center';let stepL=Math.max(1,Math.ceil(a.length/(u>1.5?5:10)));for(let i=0;i<a.length;i+=stepL)x.fillText('G'+H[i].g,X(i),230-P.b+14*u);if(u<1.5)x.fillText(t('g_x'),450,230-1);x.textAlign='left';
- let marks=new Set();for(let z of [s,...H])for(let n of z.notes){let g=+n.slice(1,n.indexOf(' '));if(!/founding families remain|@fams|@lang/.test(n))marks.add(g)}
+ let marks=new Set();for(let z of [s,...H])for(let n of z.notes){let g=+n.slice(1,n.indexOf(' '));if(!/founding families remain|@fams|@lang|@bt|@msdone|@msfail/.test(n))marks.add(g)}
  x.strokeStyle='rgba(185,164,255,.55)';x.setLineDash?.([3,4]);for(let g of marks){let i=H.findIndex(z=>z.g===g);if(i>=0){x.beginPath();x.moveTo(X(i),P.t);x.lineTo(X(i),P.t+H2);x.stroke()}}x.setLineDash?.([]);
  x.strokeStyle='rgba(111,227,200,.8)';x.lineWidth=2;x.beginPath();fa.forEach((v,i)=>i?x.lineTo(X(i),Yf(v)):x.moveTo(X(i),Yf(v)));x.stroke();
  x.strokeStyle='rgba(255,158,232,.85)';x.lineWidth=1.8;x.beginPath();la.forEach((v,i)=>i?x.lineTo(X(i),Yl(v)):x.moveTo(X(i),Yl(v)));x.stroke();

@@ -75,5 +75,28 @@ tap(s.p[5].x,s.p[5].y);assert.equal(pick,5)
 {let w=null;for(let gx=10;gx<900&&!w;gx+=20)for(let gy=10;gy<600&&!w;gy+=20)if(s.p.every(p=>Math.hypot(p.x-gx,p.y-gy)>40))w=[gx,gy];const lx=s.l[0].x;tap(w[0],w[1]);assert.equal(pick,-1);assert.notEqual(s.l[0].x,lx,'tap on water moves lights')}
 famFocus=s.p[0].f;draw();dirty=true;graph();famFocus=-1
 $('sound').onclick();assert.equal(A.on,false,'no audio support: stays silent, no crash')
+// ---- play: your hand, names, breakthroughs, missions
+// a swimmer next to your call hears it as a cyan companion; the call fades after 120 ticks
+{const p=s.p[10];for(const q of s.p)if(q!==p&&Math.hypot(wrap(q.x-p.x,900),wrap(q.y-p.y,600))<10)q.x=(q.x+300)%900;s.hand={x:(p.x+4)%900,y:p.y,k:tickNo(s),v:1}
+ load(s);HAND=handOf(s);sense(p,10,s);assert.equal(NB,-2,'hand is the nearest voice');assert.equal(IN[7],1,'hears your call');s.hand={x:1,y:1,k:tickNo(s)-120,v:1};assert.equal(handOf(s),null);s.hand=null;HAND=null}
+// food you drop is remembered by the swimmer that eats it
+{const p=s.p[11],f0=s.fed,d0=p.fd||0;s.l[0]={x:p.x,y:p.y,u:1};tick();assert(p.fd>=d0+1&&s.fed>=f0+1,'fed by you')}
+// names pass to children with a numeral
+{for(const p of s.p){p.n='Nova';p.nv=1}next();assert(s.p.every(p=>p.n==='Nova'&&p.nv===2));assert.equal(dispName(s.p[0]),'Nova II');assert.equal(roman(14),'XIV')}
+// breakthroughs unlock at the end of a generation and queue their announcement
+{btQ.length=0;for(const p of s.p)p.k=25;const g=s.g;next();assert(s.bt.haul3===g&&s.bt.haul10===g&&s.bt.haul20===g,'haul breakthroughs');assert(s.bt.legacy!=null,'named lineage of 160');assert(btQ.length>=3);btOn=false;showBt();assert.match($('bt').innerHTML,/BREAKTHROUGH/)}
+{const d=pack();restore(d);assert.equal(pack(),d,'breakthroughs and names survive a round trip')}
+// calling with no food: if they gather, They Answered unlocks
+{tapMode='call';const w=[450,300];for(const p of s.p)if(Math.hypot(p.x-450,p.y-300)<130){p.x=(p.x+450)%900;p.y=(p.y+300)%600}
+tap(w[0],w[1]);assert(ans&&ans.n0===0);for(let i=0;i<20;i++){s.p[i].x=w[0]+i;s.p[i].y=w[1]}ans.k-=100;checkAnswer();assert(s.bt.answer!=null,'they answered');tapMode='feed'}
+// missions: your world goes home, the mission runs in a fresh tank, and home comes back unchanged
+{const store=new Map();localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}
+ const before=JSON.stringify(s.p.map(p=>p.a)),g0=s.g;startMission('feed');assert.equal(s.ms.id,'feed');assert.equal(s.g,1);assert(store.has('epsilonGenesisHome'))
+ for(const p of s.p)p.k=9;next();assert.equal(s.ms.done,3,'three stars when finished fast');assert.equal(JSON.parse(store.get('genesisStars')).feed,3);playUI()
+ startMission('famine');s.ms.g0=s.g-29;for(const p of s.p)p.k=0;next();assert.equal(s.ms.fail,1,'out of time')
+ goHome();assert.equal(s.g,g0);assert.equal(JSON.stringify(s.p.map(p=>p.a)),before,'home world restored exactly');assert(!store.has('epsilonGenesisHome'));localStorage={}}
+// imports with a bad name or mission are refused
+{let z=JSON.parse(JSON.stringify(s));z.p[0].n='x'.repeat(30);assert.throws(()=>restore(JSON.stringify({s:z,H:[]})));z=JSON.parse(JSON.stringify(s));z.ms={id:5};assert.throws(()=>restore(JSON.stringify({s:z,H:[]})))}
+setLang('es');lastUI=0;btKey=msKey='';draw();setLang('en')
 console.log('PASS: engine v2, signals, saves, languages and UI paths with a stubbed DOM. Real browser checks still required.')
 `,C)

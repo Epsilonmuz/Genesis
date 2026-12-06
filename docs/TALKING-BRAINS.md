@@ -84,3 +84,47 @@ This branch builds on `elevate-ui`. It adds bigger brains that can signal to eac
 |---|---|
 | ![Follow](shots/v2_desktop_follow.jpg) | ![Spanish](shots/v2_desktop_es.jpg) |
 | ![Phone 390](shots/v2_390.jpg) | ![Phone 320](shots/v2_320.jpg) |
+
+---
+
+# Genesis v3: breakthroughs, they notice you, missions
+
+![Breakthrough](shots/v3_breakthrough.jpg)
+
+## What changed
+- **Breakthroughs:** 15 evolutionary milestones. They are checked at the end of each generation, except *They Answered*, which is checked live.
+  - When one unlocks, a full-screen announcement plays with a sound sting. A NEW tag shows the first time you find it in any world.
+  - The Breakthroughs card is a collection: found in this world, found in another world, or locked.
+  - The breakthroughs: First Light, Hunters, Apex Swimmers, First Word, Common Tongue, School's In, Dynasty, One Bloodline, Many Voices, Island Hoppers, Oasis Chasers, Lean Times, Legacy, They Answered and Benefactor.
+- **They notice you:**
+  - **Feed / Call** switch in the tank (key C). Every tap on water leaves your *hand* there for 120 ticks.
+  - Swimmers sense your hand as a companion signalling +1 (cyan), through the same hearing sense as their own language. No new genes; worlds without a hand run exactly as before.
+  - **Feed** drops 15 lights at the hand, marked as yours. Each swimmer counts how often you fed it (*Fed by you*), and the world keeps a running total.
+  - **Call** gives no food. After 100 ticks the game counts how many swimmers came within 110 units. At least 8 more, and at least double, unlocks *They Answered*.
+  - **Name** the selected swimmer. Its children inherit the name with a numeral (Nova II, Nova III…). Names show as a gold dot, and as a label when zoomed in or selected.
+- **Missions:** 8 timed goals, each in a fresh tank with preset settings.
+  - **Stars:** 3 if finished within half the time, 2 within three-quarters, else 1. *Keep Them All* scores by families left instead.
+  - **Your world is kept safe:** a mission saves your world to `epsilonGenesisHome` and in memory. **Return home** restores it exactly.
+  - Best stars and found breakthroughs are kept in this browser.
+- All new text is in English and Spanish.
+
+## Tests that ran
+- **`node test.cjs`: PASS.** Adds checks for:
+  - hearing the hand, and the hand expiring
+  - the fed-by-you counter
+  - inherited names and roman numerals
+  - breakthroughs unlocking and queueing
+  - a save round trip that keeps breakthroughs and names
+  - They Answered
+  - mission stars, mission failure and an exact home restore
+  - rejecting bad names or missions in imported files
+- **The 550-tick comparison with the original engine still passes.**
+- **Headless Chrome: 29 / 29.** Adds naming, the announcement opening and closing, call mode, two-tap mission start and Return home.
+
+## Not verified
+- **Whether They Answered can evolve in practice.** Swimmers must evolve to approach a cyan voice because you fed while calling. That takes patience and is not guaranteed.
+- **Real phones** and the separately hosted site.
+
+| | |
+|---|---|
+| ![Named](shots/v3_named.jpg) | ![Missions](shots/v3_missions.jpg) |
