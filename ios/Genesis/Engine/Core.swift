@@ -186,7 +186,22 @@ enum Brain {
 }
 
 /// Console breadcrumbs (visible in Xcode and in the CI simulator logs).
+/// Also appended to Documents/trace.txt so test runs can collect them.
+private let traceLock = NSLock()
+private let traceStart = Date()
 func trace(_ text: String) {
-    print("[Genesis] \(text)")
-    fflush(stdout)
+    let line = String(format: "%7.2fs ", Date().timeIntervalSince(traceStart)) + text
+    print("[Genesis] \(line)")
+    traceLock.lock()
+    defer { traceLock.unlock() }
+    guard let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+    let url = dir.appendingPathComponent("trace.txt")
+    let data = Data((line + "\n").utf8)
+    if let h = try? FileHandle(forWritingTo: url) {
+        h.seekToEndOfFile()
+        h.write(data)
+        try? h.close()
+    } else {
+        try? data.write(to: url)
+    }
 }
