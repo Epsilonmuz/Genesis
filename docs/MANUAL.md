@@ -228,3 +228,7 @@ Install: open `ios/Genesis.xcodeproj` in Xcode, choose your Apple ID under Signi
 | A red "Genesis stopped" panel | Tap Retry. Your saved world is safe |
 | The world reset | Browser saves can be cleared by Safari. Use Download world to keep important worlds |
 | Missions look stuck | Check the generations left; Return home brings your world back |
+
+### The living reef
+
+Each distinct breakthrough in this world adds a branching coral along the bottom of the aquarium. Rare discoveries grow violet coral and legendary discoveries grow gold. Check Chronicle for the local count and generation. Returning to a saved world restores its reef. Coral is decorative and does not affect food, movement or learning.
