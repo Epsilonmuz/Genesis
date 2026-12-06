@@ -39,3 +39,32 @@ The code is specific to a team. Partner compatibility is untested. Matching colo
 ## Highest-value next experiment
 
 Train isolated populations. Freeze their controllers and exchange receivers. Measure within-population, cross-population and independently shuffled accuracy. Then permit a limited number of interactions and measure recovery on held-out tasks. Predefine independent seeds, sample counts and stopping conditions. Preserve failures. If conventions are incompatible yet transferable, build the next interface around a human translating between communities.
+
+## First cross-population experiment
+
+Using puzzle one, evolve 12 isolated populations for 300 generations with seeds 1 through 12. Take the first highest-scoring team from each. All solve all 16 training cases with their original partner. Their sender mappings, in seed order, are 2031, 2031, 3210, 1230, 0321, 2301, 1320, 1032, 1230, 3102, 2310 and 1230. Each digit is the transmitted symbol index for the corresponding hidden number.
+
+There are nine distinct codes. Swapping in every other population’s winning receiver yields 576 correct decisions in 2,112 cases (27.27%). Eight of 132 ordered pairings remain perfect. Pairings reuse the same 12 populations and are statistically dependent. The independent-message expectation is 25%. This demonstrates partner-specific conventions under a fixed alphabet. It does not establish human language or social teaching. The next question is how quickly unfamiliar partners can learn a translation.
+
+To reproduce, run this from the repository root with Node:
+
+```sh
+node <<'JS'
+const fs=require('node:fs'),vm=require('node:vm')
+const ctx={module:{}}
+vm.runInNewContext(fs.readFileSync('minds.html','utf8').split('<script>')[1].split('</script>')[0],ctx)
+const {fresh,evolve,score,top}=ctx.module.exports
+const teams=[]
+for(let seed=1;seed<=12;seed++){
+ const w=fresh(seed)
+ for(let i=0;i<300;i++)evolve(w)
+ teams.push(w.teams[top(w)])
+}
+let n=0,total=0,perfect=0
+for(const a of teams)for(const b of teams)if(a!==b){
+ const v=score({s:a.s,g:b.g},0)
+ n++;total+=v;perfect+=v===16?1:0
+}
+console.log({n,total,perfect,accuracy:total/(16*n),codes:teams.map(t=>t.s.join(''))})
+JS
+```
