@@ -1,5 +1,7 @@
 # Genesis
 
+**Current project** · [Fish milestones, integration steps and shared work board](docs/FISH.md). Start with identity, achievements and descendants. Run `node fish-milestones.test.mjs` alongside the existing checks. The observer awaits UI integration.
+
 An interactive aquarium with 160 simulated swimmers. Open [the illustrated field guide](Guide.md) or [the engineering blueprint](CLAUDE.md).
 
 Run locally with Python 3 from this folder.
