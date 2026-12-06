@@ -102,7 +102,7 @@ tap(w[0],w[1]);assert(ans&&ans.n0===0);for(let i=0;i<20;i++){s.p[i].x=w[0]+i;s.p
 setLang('es');lastUI=0;btKey=msKey='';draw();setLang('en')
 // ---- Genesis 4: growing brains, two parents, species, lifetime learning, water, hall of fame, information
 {fresh4(160);s.m=15;assert.equal(s.v,4);assert.equal(s.p.length,160);assert(s.sp.length>=1)
- for(let i=0;i<600*3;i++)tick();assert.equal(s.g,4);assert.equal(H.length,3);assert(H[0].p[0].g===undefined&&H[0].p[0].t.length===3,'snapshots are slim')
+ for(let i=0;i<600*3;i++)tick();assert.equal(s.g,4);assert.equal(H.length,3);assert(H[0].p[0].g===undefined&&H[0].p[0].t.length===5,'snapshots are slim')
  assert(s.p.every(p=>p.g.c.every((c,i,a)=>!i||a[i-1][0]<c[0])),'connections sorted by innovation');assert(s.p.every(p=>s.sp.some(z=>z.id===p.sp)),'every swimmer has a species')
  assert(Object.keys(s.me).length>=5,'hall of fame filled');let flow=0;for(let k=0;k<FCN;k++)flow=Math.max(flow,Math.abs(FU[k])+Math.abs(FV[k]));assert(flow>.01,'the water moves')
  // a reward strengthens recently active connections (lifetime learning), and a probe changes nothing
@@ -125,7 +125,26 @@ setLang('es');lastUI=0;btKey=msKey='';draw();setLang('en')
  {fresh4(1000);for(let i=0;i<5;i++)tick();load(s);let ok=0;for(let i=0;i<200;i++){let p=s.p[i];useGrid=false;sense(p,i,s);let a=[TB,TBEST,NB];gridFish(N);gridLights();useGrid=true;sense(p,i,s);useGrid=false;if(a[0]===TB&&a[1]===TBEST&&a[2]===NB)ok++}assert.equal(ok,200,'grid = full scan')}
  lastUI=0;btKey=msKey=treeKey=hofKey='';draw();graph();treeDraw();hofUI();setLang('es');draw();setLang('en')
  // the new breakthroughs read Genesis 4 snapshots
- {s.sp.push({id:999,par:0,g0:1,g1:5});let z={v:4,p:[{sp:1,hn:5},{sp:2,hn:0}],lm:.5,dl:[1,1]};for(const id of['species','brain5','learner','dialects'])assert(BT.find(b=>b[0]===id)[2](z),id)}
+ {s.sp.push({id:999,par:0,g0:1,g1:5});let z={v:4,g:12,p:[{sp:1,hn:5},{sp:2,hn:0}],lm:.5,dl:[1,1]};for(const id of['species','brain5','learner','dialects'])assert(BT.find(b=>b[0]===id)[2](z),id)}
  fresh()}
+// ---- frontier: imagination, the Rosetta translator, nature adapts, legendary breakthroughs
+{fresh4(160);assert.equal(s.p[0].g.t.length,5,'curiosity and imagination genes')
+ // a world model learns: a swimmer whose food senses follow a fixed rule gets less surprised over time
+ {let p=s.p[0];p.g.t[4]=1;p.g.t[3]=0;PR.delete(p);p.W=null;TB=0;let early=0,late=0;for(let i=0;i<4000;i++){let ph=i*.05;IN.fill(0);IN[0]=Math.sin(ph);IN[1]=Math.cos(ph);IN[2]=.5;IN[3]=Math.sin(ph-.05);imagine(p);let S=PR.get(p);O_T=0;O_D=0;imagine2(p);if(i>50&&i<150)early+=p.sv;if(i>3800)late+=p.sv}
+  assert(late/199<early/99,'surprise falls as the model learns')}
+ // the translator finds the context a signal goes with, and refuses thin evidence
+ {let r={n:[400,400,400],t:[120,0,0,0,0,0,0,0,0,0],c:[[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[120,0,0,0,0,0,0,0,0,0]]};let d=decode(r,2);assert(d&&d.j===0&&d.lift>2.9,'cyan means food close');assert.equal(decode(r,0),null);
+  assert.equal(decode({n:[10,10,10],t:r.t,c:r.c},2),null,'too little evidence')}
+ // contexts are counted from the senses
+ {s.rs={};TB=3;NB=-2;IN.fill(0);IN[0]=.9;IN[1]=.9;IN[2]=.9;O_D=0;rsCount(2,s.p[0]);let r=s.rs['s'+s.p[0].sp];assert.deepEqual([...r.c[2]].map(v=>v>0?1:0),[1,1,0,1,0,1,0,0,0,0])}
+ // nature adapts: plenty makes food scarcer, famine brings more
+ {s.nat={on:1,run:0,cw:1};s.n=90;nature({g:3,p:s.p.map(()=>({k:20}))});assert.equal(s.n,82);nature({g:4,p:s.p.map(()=>({k:1}))});assert.equal(s.n,92);nature({g:5,p:s.p.map(()=>({k:8}))});assert.equal(s.nat.run,1)}
+ // legendary breakthroughs: tiers, the dictionary-based ones, the announcement
+ {assert(BT.length>=29);assert.equal(TIER.rosetta,'l');s.rs={};let id=s.p[0].sp;s.rs['s'+id]={n:[800,400,800],t:[0,0,0,0,0,160,0,0,0,0],c:[[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0,0],[0,0,0,0,0,160,0,0,0,0]]};
+  for(const p of s.p.slice(0,10))p.sp=id;assert(dict().length>=1);assert(BT.find(b=>b[0]==='keeper')[2]({v:4,p:s.p,g:5}),'keeper');spOf(id).g0=s.g-12;s.rs['s'+id].c[2][5]=0;s.rs['s'+id].t[5]=0;s.rs['s'+id].t[0]=160;s.rs['s'+id].c[2][0]=160;assert(BT.find(b=>b[0]==='rosetta')[2]({v:4,p:s.p,g:5}),'rosetta needs an old species')
+  btQ.length=0;btOn=false;delete s.bt.rosetta;unlock('rosetta',5);showBt();assert.match($('bt').innerHTML,/LEGENDARY/);assert.equal($('bt').className,'bt leg')}
+ // save round trip with translator counts, imagination weights and nature
+ {for(let i=0;i<700;i++)tick();const d=pack();restore(d);assert.equal(pack(),d,'round trip');let b=JSON.parse(d);b.s.rs={x:{n:[1],t:[],c:[]}};assert.throws(()=>restore(JSON.stringify(b)));b=JSON.parse(d);b.s.p[0].W=[1,2];assert.throws(()=>restore(JSON.stringify(b)))}
+ lastUI=0;btKey=msKey=treeKey=hofKey=wordsKey='';draw();setLang('es');draw();setLang('en');fresh()}
 console.log('PASS: classic engine (identical to the original), Genesis 4 engine, saves, languages and UI paths with a stubbed DOM. Real browser checks still required.')
 `,C)
