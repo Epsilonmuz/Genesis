@@ -1,0 +1,179 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Genesis Cortex | Embodied Lab</title><style>
+:root{color-scheme:dark;--bg:#090b14;--panel:#131927;--ink:#f2f6ff;--dim:#b4bed3;--mint:#78f4cf;--cyan:#70c9ff;--coral:#ff9e93;--line:#29354e}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 45% 0%,#21294b,var(--bg) 65%);color:var(--ink);font:16px/1.55 system-ui}main{max-width:1120px;margin:auto;padding:22px clamp(12px,4vw,44px) 50px}h1{font-size:clamp(2.65rem,8vw,5.4rem);letter-spacing:-.08em;line-height:.95;margin:9px 0 12px}h2{font-size:1.08rem;margin:0 0 6px}p{margin:0 0 10px;color:var(--dim)}a{color:var(--mint)}small,.eyebrow,.label{font:600 .72rem/1.2 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--mint)}header{margin-bottom:16px}.panel,.scene{background:var(--panel);border:1px solid var(--line);border-radius:19px;min-width:0;padding:14px}.layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}.stack{display:grid;gap:14px;align-content:start}.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}button{color:var(--ink);background:#222d45;border:1px solid #425270;border-radius:10px;min-height:44px;padding:8px 11px;font:650 .92rem system-ui;cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid white;outline-offset:2px}button:disabled{opacity:.55;cursor:wait}.left{color:#081b2b;background:var(--cyan);border-color:var(--cyan)}.right{color:#2b1211;background:var(--coral);border-color:var(--coral)}canvas{display:block;width:100%;height:clamp(290px,56vw,510px);background:#0a0e1b;border:1px solid #222e47;border-radius:12px}.status{padding:9px 10px;background:#0d1221;border-radius:9px;margin-top:10px;min-height:44px}.status strong{color:var(--mint)}.status span{color:var(--ink);font-weight:570}.foot{font-size:.86rem}.bar{height:7px;border-radius:8px;background:#29354e;overflow:hidden}.bar b{display:block;height:100%;width:0%;background:var(--mint);transition:width .12s}.readout{display:grid;grid-template-columns:1fr 1fr;gap:9px}.readout .label{display:block;margin-bottom:4px;color:var(--dim)}.signal{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}.signal i{display:grid;place-items:center;width:29px;height:29px;border:1px solid #58647f;color:white;border-radius:50%;font:normal .68rem ui-monospace,monospace}.control{display:flex;flex-direction:column;gap:6px;margin:8px 0;color:var(--dim);font-size:.9rem}select{font:inherit;background:#10192b;border:1px solid #45556e;border-radius:7px;padding:8px;color:var(--ink);min-height:44px;max-width:100%}.pill{display:inline-block;border:1px solid var(--line);border-radius:14px;padding:4px 8px;color:var(--dim);font:.75rem ui-monospace,monospace}.numbers{font:600 .89rem/1.5 ui-monospace,monospace;color:var(--mint)}details{padding-top:12px}summary{cursor:pointer;font-weight:650}@media(max-width:720px){.layout{grid-template-columns:1fr}.scene{padding:9px}.btns{margin:8px 0}canvas{height:clamp(282px,83vw,405px)}}
+</style></head><body><main>
+<header><div class="eyebrow">EPSILON / GENESIS CORTEX / EMBODIED LAB</div><h1>Give it a body.</h1><p>Pick a color. The creature sees it at the start, then has to steer itself to the matching gate after the cue disappears.</p></header>
+<div class="layout"><section class="scene" aria-labelledby="arenaTitle"><h2 id="arenaTitle">Tell it where to go</h2><div class="btns"><button class="left" id="blue">Show blue</button><button class="right" id="coral">Show coral</button><button id="repeat">Replay</button></div><canvas id="arena" aria-label="A two-wheeled simulated creature steers to a blue or coral gate using two range sensors and a neural controller. Current state is described below."></canvas><div class="status" id="status" role="status"></div></section>
+<div class="stack">
+<section class="panel"><h2>Body telemetry</h2><p class="foot">The lights in the arena are range sensors. The bars show the independent motor commands. Circuit activity below comes from the same brain driving the body.</p><div class="readout">
+<div><span class="label" id="lLabel">Left motor</span><div class="bar"><b id="lm"></b></div></div><div><span class="label" id="rLabel">Right motor</span><div class="bar"><b id="rm"></b></div></div>
+<div><span class="label" id="lsLabel">Left sensor</span><div class="bar"><b id="ls"></b></div></div><div><span class="label" id="rsLabel">Right sensor</span><div class="bar"><b id="rs"></b></div></div></div>
+<div class="signal" id="cells" aria-label="Six hidden neuron activations"></div><span class="pill" id="cue"></span> <span class="pill" id="contact"></span>
+</section>
+<section class="panel"><h2>Does it need the brain's memory?</h2><p class="foot">The two memory-test modes align the body at the same point after the cue goes dark. In the reset mode only the brain state is also cleared each step.</p>
+<label class="control">Trial mode<select id="mode"><option value="free">Continuous body</option><option value="intact">Matched pose · memory intact</option><option value="reset">Matched pose · memory reset</option></select></label>
+<div class="btns"><button id="compare">Compare 48 trials</button></div><div class="numbers" id="evidence" aria-live="polite"></div></section>
+<section class="panel"><h2>Evolve a different brain</h2><p class="foot">Starts a fresh population. Scoring uses actual movement, wall contacts and gate choice. The arena never steers for it.</p><div class="btns"><button id="train">Evolve 72 generations</button><button id="restore">Restore specimen</button></div><p class="foot" id="progress" aria-live="polite">Pre-evolved specimen loaded.</p><a href="./cortex.html?bench=1">Open the circuit-only experiments</a></section>
+</div></div>
+<details><summary>What the simulation does and doesn’t show</summary><p>The body is a simulated two-wheel chassis. Two range rays, a heading sensor, an optical cue and a floor marker feed a 6-unit recurrent tanh controller with two motor outputs. This experiment tests neural control of a body and recall in a simple arena. It does not use the separate spiking model or claim biological realism. Failed gate arrivals are still counted as failures. No cues are transmitted after the optical cue disappears.</p><p class="foot">In matched-pose mode a visible test checkpoint fixes position, heading and speed after the cue. Cue pairs share a body-perturbation seed. This removes previous physical pose as a cue; the free run applies no pose reset.</p></details>
+</main><script>
+'use strict';
+const Body=(()=>{
+ const NS=6, NH=6, NO=2, N=NS+NH+NO, W=(NH+NO)*N, LIMIT=165;
+ const WALL=.74, END=1.06, HAND=.36, VISIBLE=.24;
+ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+ function rng(seed){let x=seed>>>0;return ()=>{x=(x+0x6D2B79F5)|0;let t=Math.imul(x^x>>>15,1|x);t=(t+Math.imul(t^t>>>7,61|t))^t;return ((t^t>>>14)>>>0)/4294967296;};}
+ function body(label,seed,{reset=false,clampPose=true}={}){
+  const r=rng(seed),x=(r()-.5)*.12,ang=(r()-.5)*.38;
+  return {x,y:.07,ang,v:0,spin:0,l:0,r:0,t:0,label,reset,clampPose,contact:0,done:false,gate:0,handoff:false,state:new Float64Array(N),next:new Float64Array(N),sense:new Float64Array(NS),trail:[[x,.07]],radii:[0,0],jitter:{light:.85+r()*.3,wheelL:.94+r()*.12,wheelR:.94+r()*.12}};
+ }
+ function ray(x,y,a){
+  const dx=Math.sin(a),dy=Math.cos(a);
+  const axis=(p,d,lo,hi)=>Math.abs(d)<1e-9?Infinity:((d>0?hi:lo)-p)/d;
+  return Math.max(0,Math.min(.55,axis(x,dx,-WALL,WALL),axis(y,dy,0,END+.08)));
+ }
+ function sense(b){
+  b.radii[0]=ray(b.x,b.y,b.ang-.68);b.radii[1]=ray(b.x,b.y,b.ang+.68);
+  const v=b.sense;
+  v[0]=b.y<VISIBLE?b.label*b.jitter.light:0;
+  v[1]=b.radii[0]/.55;v[2]=b.radii[1]/.55;
+  v[3]=Math.sin(b.ang);v[4]=b.handoff?1:-1;v[5]=1;
+  return v;
+ }
+ function step(b,w,keep=false){
+  if(b.done)return b;
+  const a=b.state,n=b.next,s=sense(b);
+  if(b.reset&&b.handoff)a.fill(0,NS);
+  a.set(s,0);
+  for(let p=0;p<2;p++){
+   for(let j=NS;j<N;j++){let z=0,k=(j-NS)*N;for(let i=0;i<N;i++)z+=a[i]*w[k+i];n[j]=Math.tanh(z);}
+   for(let j=NS;j<N;j++)a[j]=n[j];
+  }
+  b.l=.55+.45*a[N-2];b.r=.55+.45*a[N-1];
+  const l=b.l*b.jitter.wheelL,r=b.r*b.jitter.wheelR;
+  b.v=.64*b.v+.36*(l+r)*.016;b.spin=.64*b.spin+.36*(l-r)*.115;
+  b.ang=clamp(b.ang+b.spin,-1.5,1.5);
+  const x=b.x+Math.sin(b.ang)*b.v;
+  b.x=clamp(x,-WALL+.046,WALL-.046);b.y+=Math.cos(b.ang)*b.v;
+  if(x!==b.x){b.contact++;b.v*=.74;}
+  if(!b.handoff&&b.y>=HAND){
+   b.handoff=true;
+   if(b.clampPose){b.x=0;b.y=HAND;b.ang=0;b.v=0;b.spin=0;if(keep)b.trail=[];}
+  }
+  if(keep)b.trail.push([b.x,b.y]);
+  b.t++;
+  if(b.y>=END||b.t>=LIMIT){b.done=true;b.gate=b.y>=END&&Math.abs(b.x)>=.19&&Math.abs(b.x)<=.64?Math.sign(b.x):0;}
+  return b;
+ }
+ function run(w,label,seed,opts){
+  const b=body(label,seed,opts);
+  while(!b.done)step(b,w);
+  return b;
+ }
+ function objective(w,seed){
+  let loss=0;
+  for(const lab of [-1,1])for(const s of [11,19,31])for(const clampPose of [true,false]){
+   const b=run(w,lab,seed^Math.imul(s,81467),{clampPose});
+   loss+=2.5*(END-Math.min(END,b.y))+.8*Math.abs(.43*lab-b.x)+b.contact*.008+(b.gate===lab?-.8:0);
+  }
+  return loss;
+ }
+ function evolution(seed,starting){
+  const r=rng(seed),newNet=()=>Float64Array.from({length:W},()=>r()<.46?0:(r()-.5)*2.8);
+  const pop=Array.from({length:28},newNet);if(starting)pop[0]=Float64Array.from(starting);
+  return {seed,r,pop,gen:0,best:null,loss:Infinity};
+ }
+ function generation(e){
+  const ranked=e.pop.map(w=>({w,loss:objective(w,e.seed)})).sort((a,b)=>a.loss-b.loss);
+  e.best=ranked[0].w;e.loss=ranked[0].loss;e.gen++;
+  const elite=ranked.slice(0,6).map(v=>v.w);
+  const mutation=e.gen<33?1.12:.48;
+  e.pop=[...elite,...Array.from({length:22},()=>Float64Array.from(elite[Math.floor(e.r()*elite.length)],v=>e.r()<.13?(e.r()<.10?0:clamp(v+(e.r()-.5)*mutation,-3.5,3.5)):v))];
+  return e;
+ }
+ function measure(w,{clampPose=true,seed=701,count=12,reset=false}={}){
+  let correct=0,wrong=0,noGate=0;const cases=[];
+  for(let k=0;k<count;k++)for(const cue of [-1,1]){
+   const b=run(w,cue,(seed^Math.imul(k+301,185631))>>>0,{clampPose,reset});
+   cases.push({cue,gate:b.gate,x:b.x,y:b.y,wallTouches:b.contact});if(b.gate===cue)correct++;else if(b.gate)wrong++;else noGate++;
+  }
+  return {correct,wrong,noGate,total:count*2,cases};
+ }
+ return {NS,NH,N,W,WALL,END,HAND,VISIBLE,LIMIT,body,sense,step,run,evolution,generation,measure};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=Body;
+
+</script><script>
+const SPECIMEN = [0.1816731431148946,-1.5472489923611283,-0.2320816146209836,-0.4698102726601064,0.4635944804176689,1.1583885952085258,-0.4056587569229305,-0.9178682753816245,-1.569937950782478,-0.26005501408129933,-0.4920210175029932,0.42092256966978314,0.23056345056742428,0,0.33644932724535465,0,0.03877908535301685,-0.09415192503482103,0,-0.7816508522443473,0.03065976120531559,0.4582401740923522,0.26883098961785434,-0.22812982622534037,-0.2159507152810693,0.1944591873139143,0.3668249138817192,-0.0520189992338419,0.09098552986979486,0.08252844549715518,-0.26660872239619493,0.8554742144420743,-0.05826419077813625,0.13957791958004237,-0.4689198698103428,-0.4336095045506954,0,-0.6779730305820705,0,0.30430435949936513,0.2363813438080252,-0.5443946099281312,-0.6788701022975145,0.4681853352114558,0.0307294113188982,0,-0.37029234040528536,0,-1.9823511553369464,0.12272004693746566,0,0.15728151608258487,-0.11635553386062385,-0.11578731451183556,-0.07816654168069362,0.4389060934819281,1.0226946241222319,0,-0.4527875093370675,-1.4017679436877368,0.40478490471839906,0.7729958500340581,-0.4290071451477706,-0.16866383660584688,-0.8011133857816458,-0.32557255055755374,0.3868601668998599,0,0,0.7422452290356161,0,-0.5426695739850402,0.21607786405831575,0.1688143753632903,1.004916507024318,0.4384148987568913,0.056522868499159815,-0.016163762547075744,0.10466089155524971,-0.5516079323552548,0.18916078157722954,0.10943706370890136,0,0.751155758574605,0.008566877581179133,0.6474615857936441,0.11990323942154646,-0.675733505282551,-0.2489574157074094,-0.33300541590899235,-0.03214440152049064,-0.014675870388746279,0,-1.168502206299454,0.8304616001248359,-0.4933187320828438,0,0.2591840820387007,0,-0.5365607347711921,-0.5462714515253903,0.6779223335161806,-0.5056113955006004,1.2408472537435589,0.7821625628881156,0.25427915807813406,0.020237282589077865,0.06505874924361706,0.035041271597146983,0.5109282424300909,-0.37019561588764194,0];
+'use strict';
+const $=id=>document.getElementById(id),cyan='#70c9ff',coral='#ff9e93',mint='#78f4cf';
+const cvs=$('arena'), ctx=cvs.getContext('2d');
+let brain=Float64Array.from(SPECIMEN),trial,chosen=-1,raf=0,trainSeed=18,training=false;
+const nodes=Array.from({length:Body.NH},(_,i)=>{const cell=document.createElement('i');cell.textContent=String(i+1);$('cells').append(cell);return cell;});
+function activeMode(){return {clampPose:$('mode').value!=='free',reset:$('mode').value==='reset'};}
+function dot(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
+function line(a,b,color,width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();}
+function render(){
+ const w=cvs.clientWidth,h=cvs.clientHeight,d=Math.min(devicePixelRatio||1,2);if(!w||!h)return;
+ if(cvs.width!==Math.round(w*d)||cvs.height!==Math.round(h*d)){cvs.width=Math.round(w*d);cvs.height=Math.round(h*d);}
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+ const sx=(w-38)/1.48,sy=(h-56)/1.19,X=x=>w/2+x*sx,Y=y=>h-26-y*sy;
+ const pos=(x,y)=>[X(x),Y(y)];
+ ctx.fillStyle='#10172a';ctx.fillRect(X(-.74),Y(1.14),1.48*sx,1.14*sy);
+ for(let k=-7;k<=7;k++)line(pos(k*.1,0),pos(k*.1,1.14),'#222d44');
+ for(let k=0;k<12;k++)line(pos(-.74,k*.1),pos(.74,k*.1),'#222d44');
+ line(pos(-.74,0),pos(-.74,1.14),'#586886',2);line(pos(.74,0),pos(.74,1.14),'#586886',2);
+ ctx.font='700 10px ui-monospace, monospace';ctx.textAlign='center';
+ for(const sign of [-1,1]){
+  const c=sign<0?cyan:coral,a=sign<0?-.64:.19,b=sign<0?-.19:.64;
+  ctx.fillStyle=c+'34';ctx.fillRect(X(a),Y(1.12),(b-a)*sx,.09*sy);
+  line(pos(a,Body.END),pos(b,Body.END),c,4);ctx.fillStyle=c;
+  ctx.fillText(sign<0?'BLUE GATE':'CORAL GATE',X((a+b)/2),Y(1.13)-5);
+ }
+ line(pos(-.74,Body.VISIBLE),pos(.74,Body.VISIBLE),'#405383',1);
+ if(trial.clampPose){ctx.setLineDash([5,5]);line(pos(-.74,Body.HAND),pos(.74,Body.HAND),'#f1da8899',1.5);ctx.setLineDash([]);ctx.fillStyle='#f1da88';ctx.fillText('MATCHED-POSE CHECKPOINT',X(0),Y(Body.HAND)-5);}
+ const trail=trial.trail.slice(-130);
+ if(trail.length>1){ctx.strokeStyle='#78f4cf8c';ctx.lineWidth=2;ctx.beginPath();trail.forEach(([x,y],i)=>i?ctx.lineTo(X(x),Y(y)):ctx.moveTo(X(x),Y(y)));ctx.stroke();}
+ const angle=trial.ang,cx=X(trial.x),cy=Y(trial.y),shown=trial.y<Body.VISIBLE;
+ if(shown){const c=chosen<0?cyan:coral;ctx.fillStyle=c+'17';ctx.fillRect(X(-.74),Y(Body.VISIBLE),1.48*sx,Body.VISIBLE*sy);dot(X(chosen*.61),Y(.16),6,c);}
+ for(let i=0;i<2;i++){const a=angle+(i?1:-1)*.68,L=trial.radii[i],z=pos(trial.x+Math.sin(a)*L,trial.y+Math.cos(a)*L);line([cx,cy],z,'#aac5ffad',1.6);dot(...z,3,'#aabfff');}
+ ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+ const s=Math.max(13,Math.min(24,w*.05)),glow=shown?(chosen<0?cyan:coral):mint;
+ for(const [i,power] of [[-1,trial.l],[1,trial.r]]){
+  const x=i*s*.86;ctx.fillStyle='#050a13';ctx.fillRect(x-s*.24,-s*.65,s*.48,s*1.22);ctx.strokeStyle='#6c83a9';ctx.lineWidth=1;ctx.strokeRect(x-s*.24,-s*.65,s*.48,s*1.22);
+  for(let row=0;row<3;row++){const y=-s*.52+((row*s*.36+trial.t*power*.8)%(s*1.04));line([x-s*.18,y],[x+s*.18,y],glow+'bb',1.2);}
+ }
+ ctx.shadowColor=glow;ctx.shadowBlur=14;dot(0,0,s*.79,'#213e56');ctx.shadowBlur=0;
+ ctx.strokeStyle=glow;ctx.lineWidth=1.6;ctx.stroke();dot(0,-s*.36,s*.16,glow);
+ ctx.beginPath();ctx.moveTo(-s*.35,-s*.48);ctx.lineTo(0,-s*.94);ctx.lineTo(s*.35,-s*.48);ctx.fillStyle=glow;ctx.fill();
+ for(let i=0;i<3;i++)dot((i-1)*s*.27,s*.28,s*.08,Math.abs(trial.state[6+i])>.3?glow:'#526477');
+ ctx.restore();
+ [$('lm'),$('rm'),$('ls'),$('rs')].forEach((el,i)=>el.style.width=(100*[trial.l,trial.r,trial.radii[0]/.55,trial.radii[1]/.55][i]).toFixed(0)+'%');
+ ['lLabel','rLabel','lsLabel','rsLabel'].forEach((id,i)=>$(id).textContent=['Left motor','Right motor','Left sensor','Right sensor'][i]+' '+Math.round(100*[trial.l,trial.r,trial.radii[0]/.55,trial.radii[1]/.55][i])+'%');
+ nodes.forEach((n,i)=>{const a=trial.state[Body.NS+i],opacity=Math.round((.15+.85*Math.abs(a))*255).toString(16).padStart(2,'0');n.style.background=(a>=0?mint:coral)+opacity;n.style.color=Math.abs(a)>.6?'#091321':'#fff';n.setAttribute('aria-label','Neuron '+(i+1)+': '+a.toFixed(2));});
+ $('cue').textContent=shown?(chosen<0?'Blue cue':'Coral cue')+' visible':'Cue hidden';$('contact').textContent=trial.contact+' wall contacts';
+}
+function clear(){cancelAnimationFrame(raf);raf=0;}
+function init(label){clear();chosen=label;trial=Body.body(label,9413,activeMode());Body.sense(trial);render();}
+function start(label){init(label);$('status').innerHTML='<strong>Running</strong> <span>The motors are driven by the brain.</span>';let last=0;
+ function frame(now){if(!last)last=now;let n=Math.floor((now-last)/28);if(n>0){n=Math.min(n,6);last+=n*28;while(n--&&!trial.done)Body.step(trial,brain,true);render();}
+ if(trial.done){const result=!trial.gate?'No gate reached':trial.gate===label?'Correct gate':'Wrong gate';$('status').innerHTML='<strong>'+result+'</strong> <span>'+trial.t+' steps · '+trial.contact+' wall contacts</span>';raf=0;}
+ else raf=requestAnimationFrame(frame);
+ }raf=requestAnimationFrame(frame);
+}
+$('blue').onclick=()=>start(-1);$('coral').onclick=()=>start(1);$('repeat').onclick=()=>start(chosen);$('mode').onchange=()=>{init(chosen);$('status').textContent='Mode changed. Choose a cue to run again.';};
+$('compare').onclick=()=>{
+ const intact=Body.measure(brain),reset=Body.measure(brain,{reset:true});
+ $('evidence').textContent='Intact '+intact.correct+'/'+intact.total+' correct · Reset '+reset.correct+'/'+reset.total+' correct ('+reset.noGate+' missed both gates)';
+};
+$('restore').onclick=()=>{if(training)return;brain=Float64Array.from(SPECIMEN);init(chosen);$('evidence').textContent='';$('status').textContent='Specimen restored. Choose a cue.';$('progress').textContent='Pre-evolved specimen loaded.';};
+$('train').onclick=()=>{if(training)return;training=true;const e=Body.evolution(trainSeed++);$('train').disabled=$('restore').disabled=true;$('progress').textContent='Evolution started…';
+ function batch(){for(let k=0;k<2&&e.gen<72;k++)Body.generation(e);$('progress').textContent='Seed '+e.seed+' · generation '+e.gen+' / 72';
+ if(e.gen<72)return setTimeout(batch,0);
+ brain=Float64Array.from(e.best);training=false;$('train').disabled=$('restore').disabled=false;
+ init(chosen);$('evidence').textContent='';$('status').textContent='New brain loaded. Choose a cue to test it.';$('progress').textContent='Seed '+e.seed+' · 72 generations complete.';
+ }setTimeout(batch,0);
+};
+window.addEventListener('resize',render);
+init(-1);$('status').textContent='Ready. Give the creature a cue.';
+
+</script></body></html>
