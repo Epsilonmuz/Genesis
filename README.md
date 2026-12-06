@@ -1,5 +1,13 @@
 # Genesis
 
+## [▶ Open Genesis Web Lab](https://epsilonmuz.github.io/Genesis/)
+
+[Jump to Field Station](https://epsilonmuz.github.io/Genesis/#fieldCard) · [Download the standalone aquarium](https://raw.githubusercontent.com/Epsilonmuz/Genesis/main/index.html) · [Deployment status](https://github.com/Epsilonmuz/Genesis/actions/workflows/web-lab.yml)
+
+On iPhone, open the lab in Safari and choose Share → Add to Home Screen. Worlds stay in your browser. Export important worlds before switching devices or clearing site data.
+
+The Web Lab is built from this repository on every push to main. Close all lab tabs and reopen to pick up an offline cache update. If hosting is disabled, select GitHub Actions in [Pages settings](https://github.com/Epsilonmuz/Genesis/settings/pages) and run Publish Genesis Web Lab from the deployment status link.
+
 [Field Station guide and research](docs/FIELD-STATION.md) · Zoom into inherited traits, compare generations, test two signals against silence and turn aquarium history into a MIDI melody.
 
 An interactive aquarium where swimmers grow brains, learn, split into species and invent a language you can hear.
