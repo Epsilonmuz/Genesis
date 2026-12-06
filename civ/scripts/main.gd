@@ -43,6 +43,7 @@ var pinch_a := 0.0
 var lbl_day: Label
 var tribe_lbls: Array = []
 var feed: VBoxContainer
+var top_panel: PanelContainer
 var banner: Label
 var banner_t := 0.0
 var inspector: PanelContainer
@@ -755,6 +756,7 @@ func _build_ui() -> void:
     top.offset_right = -10
     top.offset_top = 10
     root.add_child(top)
+    top_panel = top
     # two rows so it fits a phone: day and speed on top, tribes wrapping below
     var topv := VBoxContainer.new()
     top.add_child(topv)
@@ -938,7 +940,13 @@ func _show_banner(text: String) -> void:
 func _update_ui() -> void:
     var ph := fmod(sim.time / Sim.DAY, 1.0)
     var hr := int(ph * 24.0)
-    lbl_day.text = "Day %d  %02d:00 · %d people" % [sim.day(), hr, sim.population()]
+    lbl_day.text = "Day %d · %02d:00" % [sim.day(), hr]
+    # keep the event feed and banner just below the top bar, whatever its height
+    var below := top_panel.get_rect().end.y
+    feed.position.y = below + 8.0
+    banner.offset_top = below + 60.0
+    if inspector != null:
+        inspector.offset_top = below + 10.0
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         tribe_lbls[k].text = "%s %d  ·  food %d  wood %d  stone %d%s" % [sim.short_name(k), sim.alive_in(k).size(), int(t.stock[0]), int(t.stock[1]), int(t.stock[2]), ("  ·  " + str(t.tech.size()) + " ideas") if t.tech.size() > 0 else ""]
@@ -952,11 +960,11 @@ func _update_ui() -> void:
         last_event_count = sim.event_total
         for c in feed.get_children():
             c.queue_free()
-        for e in sim.events.slice(maxi(0, sim.events.size() - 5)):
+        for e in sim.events.slice(maxi(0, sim.events.size() - (5 if get_viewport().get_visible_rect().size.x > 600.0 else 3))):
             var l := Label.new()
             l.text = e.text
             l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-            l.custom_minimum_size = Vector2(560, 0)
+            l.custom_minimum_size = Vector2(minf(560.0, get_viewport().get_visible_rect().size.x - 28.0), 0)
             l.add_theme_font_size_override("font_size", 14)
             var tk: int = e.tribe
             l.add_theme_color_override("font_color", (sim.tribes[tk].color as Color).lightened(0.35) if tk >= 0 else Color(0.85, 0.9, 0.95))
