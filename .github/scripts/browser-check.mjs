@@ -118,6 +118,12 @@ await shot('field_station_phone');
 await js('setLang("en");cam.z=1;window.scrollTo(0,0)');
 // rotation
 await open(844, 390); check((await js('frames')) > 20, 'landscape phone animates'); await shot('v2_landscape');
+await cmd('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:2,mobile:true});
+await cmd('Page.navigate',{url:new URL('minds.html',url).href});await sleep(1800);
+check(await js('Number(document.getElementById("gen").textContent)>0 && document.documentElement.scrollWidth<=innerWidth+1'),'Minds evolves at phone width');
+check(await js('document.querySelector("#symbols button").click();document.querySelector("#reply").textContent.includes("→")'),'Human signal reaches receiver');
+check(await js('document.querySelector("#next").click();document.querySelector("#task").textContent.includes("Puzzle 2")'),'Puzzle changes');
+await shot('minds-phone',true);
 check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
 console.log(`${pass} passed, ${fail} failed`);
 ws.close(); chrome.kill(); process.exit(fail ? 1 : 0);
