@@ -1,0 +1,6 @@
+build/
+build.log
+errors.txt
+xcuserdata/
+*.xcuserstate
+DerivedData/
