@@ -1,0 +1,46 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Genesis · First Words</title>
+<style>
+*{box-sizing:border-box}body{max-width:760px;margin:auto;background:#06111c;color:#ebf6ff;font:16px/1.55 system-ui;padding:18px}a,b,summary{color:#72ead0}h1{font:42px Georgia;margin:12px 0}article{padding:17px;border-radius:18px;background:#102334;margin:14px 0}button,input,select{font:inherit;background:#193346;color:white;padding:11px;border:1px solid #527080;border-radius:10px;margin:4px 0;max-width:100%}button,summary{cursor:pointer}button:hover,.go{color:#051724;background:#78e6cd}canvas{width:100%;background:radial-gradient(ellipse at top,#15455c,#051322);border-radius:20px}small{color:#b3cbd8}#result{color:#ffdb89}#memory{white-space:pre-line}input{width:46%}label{display:block}
+</style>
+<a href="./">← Aquarium</a>　 EPSILON / LANGUAGE LAB
+<h1>First words</h1>
+Teach a fish your own words. Then see whether it can combine them in a phrase it has never practiced.
+<article>Student <select id=student><option>Luna</option><option>Sol</option><option>Echo</option></select> <small id=count></small>
+<canvas id=tank width=720 height=390></canvas>
+<label>Choose a target <select id=target></select></label>
+<button class=go id=teach>Teach once</button> <button id=course>Teach 60 examples</button>
+<p id=result role=status>Start with Teach 60 examples. The striped gold diamond is reserved for the final exam.</p>
+<label>Ask without teaching <input id=ask placeholder="oro rombo" autocomplete=off></label><button id=try>Ask fish</button> <button id=exam>Run blind exam</button>
+<p id=report></p></article>
+<article><b>Build your own language</b><p>Replace any label with an invented word. Each label needs a unique single word. Saving a new vocabulary starts this student's lessons over.</p>
+<label>Solid blue <input id=w0 value=azul></label><label>Striped gold <input id=w1 value=oro></label><label>Circle <input id=w2 value=luna></label><label>Diamond <input id=w3 value=rombo></label>
+<button id=reset>Save vocabulary and restart student</button></article>
+<article><b>What this fish remembers</b><p id=memory></p><small id=saved></small></article>
+<details open><summary>How to tell whether it learned</summary><p>Try the exam before teaching. Then teach 60 examples and try again. The four targets change places every trial. Teaching shows the correct target after the guess. For each word the fish compares the average color and shape seen with that word against the average across all lessons. A single repeated example gives no contrast. A word used across several shapes can become a reliable color cue. A phrase adds the two words' votes. Word order has no effect.</p><p>The exam freezes learning and runs 100 randomized trials on the withheld pair. It repeats each layout with an empty cue and a different phrase. Chance is 25%. A high score with the right words and a low score with swapped words shows cue dependence on this task. Try changing the vocabulary and repeating the experiment.</p><p>These three practice fish have separate browser-local memories. They are independent of the evolving aquarium. The program supplies perception, feature categories and the rule for combining cues. This measures learned associations within that small world. It does not demonstrate human language comprehension. Use your phone keyboard's dictation if you prefer speaking. The fish receives text.</p></details>
+<script>
+const $=id=>document.getElementById(id),K='genesis.words.2',fresh=()=>({w:['azul','oro','luna','rombo'],counts:[0,0,0,0],total:[0,0],m:[[0,0],[0,0],[0,0],[0,0]],n:0}),features=i=>[i>>1?1:-1,i%2?1:-1],random=n=>Math.floor(Math.random()*n)
+let all=[fresh(),fresh(),fresh()];try{all=JSON.parse(localStorage.getItem(K))||all}catch{}
+let f=all[0],tiles=[0,1,2,3],dest=-1,goal=-1,x=360,y=290,msg='',busy=0
+function layout(){let a=[0,1,2,3];for(let i=3;i;i--){let j=random(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function cue(i){return [i>>1,2+i%2]}
+function phrase(i){return cue(i).map(j=>f.w[j]).join(' ')}
+function weight(j){return f.m[j].map((v,k)=>f.counts[j]?v/f.counts[j]-f.total[k]/f.n:0)}
+function choose(words,a){let best=-Infinity,ids=[];for(let i of a){let [u,v]=features(i),score=words.reduce((s,j)=>s+weight(j)[0]*u+weight(j)[1]*v,0);if(score>best){best=score;ids=[]}if(score===best)ids.push(i)}return ids[random(ids.length)]}
+function lesson(i){if(i===3)throw Error('Reserved');tiles=layout();dest=choose(cue(i),tiles);goal=i;msg=phrase(i);features(i).forEach((v,k)=>f.total[k]+=v);for(let j of cue(i)){f.counts[j]++;features(i).forEach((v,k)=>f.m[j][k]+=v)}f.n++;return dest===i}
+function exam(){let n=[0,0,0];for(let i=0;i<100;i++){let a=layout();[cue(3),[],cue(i%3)].forEach((w,j)=>n[j]+=choose(w,a)===3)}return n}
+function refresh(){ $('count').textContent=f.n+' lessons';$('memory').textContent=f.w.map((w,j)=>{let [u,v]=weight(j).map(x=>Math.round(x*100)/100);return w+'    '+(u>0?'gold +'+u:u<0?'blue +'+(-u):'color tied')+'   /   '+(v>0?'diamond +'+v:v<0?'circle +'+(-v):'shape tied')}).join('\n');try{localStorage.setItem(K,JSON.stringify(all));$('saved').textContent='Saved in this browser.'}catch{$('saved').textContent='Session only. Storage unavailable.'}}
+function init(){clearInterval(busy);busy=0;f=all[$('student').selectedIndex];f.w.forEach((w,j)=>$('w'+j).value=w);$('target').replaceChildren(...[0,1,2].map(i=>new Option(phrase(i),i)));$('ask').value=phrase(3);$('report').textContent='';$('result').textContent='Teach three combinations, then ask for '+phrase(3)+'.';dest=goal=-1;msg='';refresh()}
+$('student').onchange=init
+$('reset').onclick=()=>{let w=f.w.map((_,i)=>$('w'+i).value.trim().toLowerCase().normalize());if(new Set(w).size<4||w.some(v=>!v||/\s/.test(v)||v.length>18))return alert('Use four different single words up to 18 characters.');if(confirm('Erase lessons for this student?')){all[$('student').selectedIndex]={...fresh(),w};init()}}
+function teach(i){$('report').textContent='';$('result').textContent=(lesson(i)?'Correct guess. ':'Miss. ')+'White ring = teacher’s answer. '+msg+' · '+f.n+' lessons';refresh()}
+$('teach').onclick=()=>{clearInterval(busy);teach(+$('target').value)}
+$('course').onclick=()=>{clearInterval(busy);let i=0;busy=setInterval(()=>{teach(i%3);if(++i===60){clearInterval(busy);$('result').textContent='Course complete. Run the blind exam.'}},175)}
+$('try').onclick=()=>{clearInterval(busy);msg=$('ask').value.trim().toLowerCase().normalize();let w=msg.split(/\s+/).map(v=>f.w.indexOf(v));if(w.includes(-1)){msg='';return $('result').textContent='Unknown label. Use the words in this student’s vocabulary.'}tiles=layout();goal=-1;dest=choose(w,tiles);$('result').textContent='Guess: '+phrase(dest)+'. No feedback was given.'}
+$('exam').onclick=()=>{clearInterval(busy);let [a,b,c]=exam();$('report').textContent='At '+f.n+' lessons · gold diamond selected out of 100 trials per condition. Correct phrase '+a+' · silence '+b+' · different phrase '+c+'.';tiles=layout();dest=choose(cue(3),tiles);goal=3;msg=phrase(3);$('result').textContent='Exam complete. Memory stayed frozen.'}
+init()
+const c=$('tank').getContext('2d')
+function paint(t){c.clearRect(0,0,720,390);c.textAlign='center';c.fillStyle='#fff';c.font='26px system-ui';c.fillText(msg||'Choose a lesson',360,46,660)
+tiles.forEach((i,j)=>{let X=90+j*180;c.save();c.translate(X,140);if(goal===i){c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(0,0,59,0,7);c.stroke()}if(i%2)c.rotate(Math.PI/4);c.beginPath();if(i%2)c.rect(-33,-33,66,66);else c.arc(0,0,40,0,7);c.fillStyle=i>1?'#ffce62':'#60adff';c.fill();if(i>1){c.clip();c.fillStyle='#976327';for(let k=-40;k<40;k+=14)c.fillRect(k,-50,4,100)}c.restore()})
+let X=dest<0?360:90+tiles.indexOf(dest)*180,Y=dest<0?298:230;x+=(X-x)*.12;y+=(Y-y)*.12;c.save();c.translate(x,y+4*Math.sin(t/350));c.fillStyle=['#77f6cf','#ff9178','#beabff'][$('student').selectedIndex];c.beginPath();c.moveTo(-19,0);c.lineTo(-54,-20+7*Math.sin(t/90));c.lineTo(-54,20);c.fill();c.beginPath();c.ellipse(0,0,35,19,0,0,7);c.fill();c.fillStyle='#071324';c.beginPath();c.arc(18,-4,4,0,7);c.fill();c.restore();if(dest>=0){c.fillStyle='white';c.fillText('Guess',X,298)}requestAnimationFrame(paint)}
+requestAnimationFrame(paint)
+</script></html>
