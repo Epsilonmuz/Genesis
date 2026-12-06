@@ -82,7 +82,14 @@ func _ready() -> void:
     get_tree().root.size_changed.connect(_fit_ui)
     _fit_ui()
     sim = Sim.new()
-    sim.generate(int(Time.get_unix_time_from_system()) % 100000)
+    # an island number can be given in the page address (?seed=123) to share or replay a world
+    var sd := int(Time.get_unix_time_from_system()) % 100000
+    if OS.has_feature("web"):
+        var q = JavaScriptBridge.eval("new URLSearchParams(location.search).get('seed') || ''", true)
+        if q is String and String(q).is_valid_int():
+            sd = int(q)
+    sim.generate(sd)
+    print("island seed %d" % sd)
     _build_env()
     _build_terrain()
     _build_water()
@@ -939,7 +946,7 @@ func _show_banner(text: String) -> void:
 
 func _update_ui() -> void:
     var ph := fmod(sim.time / Sim.DAY, 1.0)
-    var hr := int(ph * 24.0)
+    var hr := int(fmod(ph * 24.0 + 6.0, 24.0))  # the island wakes at dawn, about 6:00
     lbl_day.text = "Day %d · %02d:00" % [sim.day(), hr]
     # keep the event feed and banner just below the top bar, whatever its height
     var below := top_panel.get_rect().end.y
