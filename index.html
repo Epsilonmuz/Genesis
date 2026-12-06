@@ -189,7 +189,7 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
     <article class=card id=btCard>
       <h3><span data-t=btT>BREAKTHROUGHS</span><small id=btCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
       <div class=badges id=badges></div>
-      <h3 style="margin:16px 0 0"><span data-t=chronT>CHRONICLE</span></h3><ol id=chron></ol>
+      <h3 style="margin:16px 0 0"><span data-t=chronT>CHRONICLE</span></h3><p id=reefInfo></p><ol id=chron></ol>
     </article>
     <article class=card id=treeCard>
       <h3><span data-t=treeT>TREE OF LIFE</span><small id=treeCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
@@ -689,6 +689,8 @@ function hideBt(){let el=$('bt');clearTimeout(showBt.h);el.classList?.remove('sh
 function playUI(){
  let bk=LANG+JSON.stringify(s.bt)+found.size;if(bk!==btKey){btKey=bk;let n=0;
   $('badges').innerHTML=BT.map(([id,k])=>{let here=s.bt[id]!=null,el=found.has(id);if(here||el)n++;let tr2=TIER[id]||'';return`<div class="badge${here?' on':el?' else':''} ${tr2}" title="${esc(t('btd_'+id))}">${icon(k)}<b>${t('bt_'+id)}</b>${tr2?`<i class=tier>${t(tr2==='l'?'tierL':'tierR')}</i>`:''}<span>${here?t('btGenShort',s.bt[id]):el?t('btElse'):t('btLocked')}</span></div>`}).join('');$('btCount').textContent=t('btCount',n,BT.length);
+  const count=BT.filter(([id])=>s.bt[id]!=null).length;
+  $('reefInfo').textContent=(LANG==='es'?'Arrecife de este mundo · ':'World reef · ')+count+'/'+BT.length+(LANG==='es'?' · Cada descubrimiento añade un coral.':' · Each discovery adds a coral.');
   $('chron').innerHTML=Object.entries(s.bt).sort((a,b)=>a[1]-b[1]).map(([id,g])=>`<li class="${TIER[id]||''}"><b>G${g}</b>${t('bt_'+id)}</li>`).join('')}
  let best=lsGet('genesisStars',{}),ms=s.ms,hh=hasHome(),mk=LANG+JSON.stringify(ms||0)+s.g+JSON.stringify(best)+msArm+hh;if(mk===msKey)return;msKey=mk;
  let stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
@@ -827,6 +829,31 @@ function fitCanvas(c,w,h){let r=c.getBoundingClientRect?.(),cw=Math.round(((r&&r
 onCollect=(p,l)=>{let sp=+$('speed').value;if(fx.length<(sp<=1?40:sp<=5?24:8)&&sp<=20)fx.push({k:'burst',x:l.x,y:l.y,t:time,f:p.f});if(A.on&&sp<=20&&A.c.currentTime-A.last>(sp<=5?.07:.15)){A.last=A.c.currentTime;plink(p,l)}};
 function focusSwimmer(){let z=current();return z.p[pick]||z.p.reduce((a,b)=>score(a)>score(b)?a:b)}
 let Q={};// the focused swimmer's senses and brain this frame (shared by the tank and the brain view)
+// Decorative reef. Stable positions and colors across saves, independent of simulation RNG.
+function reef(c,records,clock){
+ if(!records)return;
+ c.save();
+ const still=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ BT.forEach(([id],i)=>{
+  if(records[id]==null)return;
+  const x=30+840*((i*.61803398875+.14)%1),h=30+i*17%37;
+  const hue=TIER[id]==='l'?43:TIER[id]==='r'?285:155+i*37%90;
+  const sway=still?0:Math.sin(clock*.65+i)*2;
+  const halo=c.createRadialGradient(x,585,1,x,585,h*1.5);
+  halo.addColorStop(0,'hsla('+hue+',85%,55%,.17)');halo.addColorStop(1,'transparent');
+  c.fillStyle=halo;c.fillRect(x-h*2,480,h*4,120);
+  c.lineCap='round';
+  function branch(a,b,len,angle,d){
+   const u=a+Math.sin(angle)*len+sway*.25,v=b-Math.cos(angle)*len;
+   c.strokeStyle='hsla('+hue+',65%,'+(70-d*13)+'%,.52)';
+   c.lineWidth=1+d*1.25;c.beginPath();c.moveTo(a,b);c.quadraticCurveTo(a,b-len*.4,u,v);c.stroke();
+   if(d){branch(u,v,len*.72,angle-.43,d-1);branch(u,v,len*.79,angle+.39,d-1)}
+   else{c.fillStyle='hsla('+hue+',90%,78%,.78)';c.beginPath();c.arc(u,v,1.7,0,7);c.fill()}
+  }
+  branch(x,604,h*.4,.16*Math.sin(i),3);
+ });
+ c.restore();
+}
 function draw(){
  let z=current(),c=$('sea'),cw=fitCanvas(c,900,600),ctx=c.getContext('2d'),k=cw/900,q=focusSwimmer(),live=z===s,qi=z.p.indexOf(q);
  load(z);HAND=live?handOf(s):null;sense(q,qi,z);Q={tb:TB,tx:TX,ty:TY,nb:NB,nx:NX,ny:NY};if(q.a){evalBrain(q.a);Object.assign(Q,{inp:[...IN],hid:[...HD],out:[O_T,O_D,O_S]})}
@@ -840,6 +867,7 @@ function draw(){
   ctx.fillStyle=`rgba(185,164,255,${al})`;ctx.beginPath();ctx.ellipse(jx,jy,r,r*.72/pu,0,Math.PI,0);ctx.quadraticCurveTo(jx+r*.5,jy+r*.22,jx,jy+r*.12);ctx.quadraticCurveTo(jx-r*.5,jy+r*.22,jx-r,jy);ctx.fill();
   ctx.strokeStyle=`rgba(185,164,255,${al*.9})`;ctx.lineWidth=1.3*j.s;for(let n=0;n<5;n++){let tx=jx-r*.6+n*r*.3;ctx.beginPath();ctx.moveTo(tx,jy+r*.1);for(let u=1;u<=6;u++)ctx.lineTo(tx+Math.sin(time*1.4+n+u*.7+j.ph)*4*j.s,jy+r*.1+u*9*j.s);ctx.stroke()}}
  for(let p of plank){let x=((p.x-(cam.x-450)*p.z*cam.z*.4+Math.sin(time*.3+p.ph)*6)%900+900)%900,y=((p.y-(cam.y-300)*p.z*cam.z*.4-time*4*p.z)%600+600)%600;ctx.fillStyle=`rgba(150,215,235,${.08+.18*p.z})`;ctx.beginPath();ctx.arc(x,y,p.r*(.6+p.z),0,7);ctx.fill()}
+ reef(ctx,live?s.bt:z.bt,time);
  // world space
  ctx.setTransform(k*cam.z,0,0,k*cam.z,cw/2-cam.x*k*cam.z,cw/3-cam.y*k*cam.z);
  if(caus){causPat??=ctx.createPattern(caus,'repeat');ctx.fillStyle=causPat;for(let[sc,vx,vy,al]of[[1.6,9,5,.09/Math.sqrt(cam.z)],[2.6,-6,7,.07/Math.sqrt(cam.z)]]){let ox=(time*vx)%(256*sc),oy=(time*vy+Math.sin(time*.5)*10)%(256*sc);ctx.save();ctx.globalAlpha=al;ctx.translate(ox,oy);ctx.scale(sc,sc);ctx.fillRect(-256,-256,(900+600)/sc,(600+600)/sc);ctx.restore()}}

@@ -11,7 +11,7 @@ function page(code,extra={}){const elements={},document={getElementById:id=>elem
  vm.createContext(ctx);vm.runInContext(SEED+code,ctx);return ctx}
 
 // ---------------------------------------------------------------- 1. old saves keep behaving exactly like the original engine
-let baseline=null;try{baseline=grab(execSync('git show main:index.html',{cwd:__dirname,encoding:'utf8',stdio:['ignore','pipe','ignore']}))}catch{}
+let baseline=null;try{baseline=grab(execSync('git show 9353c7e:index.html',{cwd:__dirname,encoding:'utf8',stdio:['ignore','pipe','ignore']}))}catch{}
 if(baseline){
  const A=page(baseline);vm.runInContext('s.m=12;for(let i=0;i<40;i++)tick();var legacy=pack();__seed=42;for(let i=0;i<550;i++)tick();var outA=JSON.stringify([s.p.map(p=>[p.x,p.y,p.d,p.k,p.u]),s.l])',A)
  const B=page(src);B.legacy=A.legacy;vm.runInContext('var was=restore(legacy);__seed=42;for(let i=0;i<550;i++)tick();var outB=JSON.stringify([s.p.map(p=>[p.x,p.y,p.d,p.k,p.u]),s.l])',B)
