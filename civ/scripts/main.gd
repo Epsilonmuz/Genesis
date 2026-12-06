@@ -89,6 +89,7 @@ func _ready() -> void:
         if q is String and String(q).is_valid_int():
             sd = int(q)
     sim.generate(sd)
+    sim.time = Sim.DAY * 0.1  # begin in the early morning light
     print("island seed %d" % sd)
     _build_env()
     _build_terrain()
@@ -551,7 +552,7 @@ func _sync_people(dt: float) -> void:
 
 func _day_night() -> void:
     var ph := fmod(sim.time / Sim.DAY, 1.0)
-    var dayk := clampf(sin(PI * (ph - 0.03) / 0.78), 0.0, 1.0)
+    var dayk := clampf(1.8 * sin(PI * (ph - 0.03) / 0.78), 0.0, 1.0)  # quick dawn, long bright day
     sun.light_energy = 0.12 + 1.15 * dayk
     sun.light_color = Color(0.55, 0.62, 1.0).lerp(Color(1.0, 0.93, 0.82), dayk)
     sun.rotation = Vector3(deg_to_rad(-12.0 - 58.0 * dayk), deg_to_rad(ph * 360.0), 0)
