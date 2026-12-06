@@ -186,6 +186,13 @@ footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;lette
       <div id=msActive></div><div class=missions id=msList></div>
       <p class=note data-t=msNote></p>
     </article>
+    <article class=card id=fieldCard>
+      <h3 id=fieldTitle></h3><p id=fieldHelp></p><div id=traitCompare></div>
+      <button id=song></button> <button id=midiOut>MIDI ↓</button><p class=note id=songInfo></p>
+      <p id=trialHelp></p><button id=plusTrial>+1</button> <button id=minusTrial>−1</button> <button id=quietTrial></button>
+      <p id=trialRead></p><h3 id=fieldArchive></h3><div id=fieldList style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <button id=liveField style="margin-top:10px"></button>
+    </article>
     <article class=card id=btCard>
       <h3><span data-t=btT>BREAKTHROUGHS</span><small id=btCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
       <div class=badges id=badges></div>
@@ -308,7 +315,8 @@ function evalBrain(a){let v=a[26];
  O_T=Math.tanh(v);let sg=a[75],ds=a[82];for(let h=0;h<6;h++){sg+=a[69+h]*HD[h];ds+=a[76+h]*HD[h]}O_S=Math.tanh(sg);O_D=Math.tanh(ds)}
 // weight from input i to hidden unit h, and from hidden unit h to each output
 const wIn=(a,h,i)=>h<4?(i<4?a[2+h*6+i]:a[27+h*5+i-4]):a[47+(h-4)*11+i],wOut=(a,h,o)=>o===0?(h<4?a[2+h*6+5]:a[47+(h-4)*11+10]):o===1?a[76+h]:a[69+h];
-function tick(){if(s.v===4)return tick4();let P=s.p,c=s.c;load(s);HAND=handOf(s);if(N>200){gridFish(N);gridLights();useGrid=true}
+function tick(){advanceFieldTick();if(trial)observeTrial()}
+function advanceFieldTick(){if(s.v===4)return tick4();let P=s.p,c=s.c;load(s);HAND=handOf(s);if(N>200){gridFish(N);gridLights();useGrid=true}
  for(let i=0;i<N;i++){let p=P[i],a=p.a;sense(p,i,s);evalBrain(a);
   p.u=O_T;p.d+=.23*p.u;p.o=O_S;p.vs=(p.vs||0)+Math.abs(O_S);if(TB>=0){c[0]++;c[1]+=O_S}else{c[2]++;c[3]+=O_S}
   let boost=O_D;BOOST[i]=boost;if(boost>0)p.e+=boost;
@@ -899,11 +907,13 @@ function draw(){
  ctx.globalCompositeOperation='source-over';
  for(let i=0;i<z.p.length;i++){let p=z.p[i],o=p.o||0,dim=dimOf(p)?.22:1,wag=Math.sin(time*(8+6*gS(p))+p.f+i)*3.5+5*p.u,b=live?BOOST[i]:0,big=N<=400;
   ctx.globalAlpha=dim;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.d);
+  const detail=p===q||(big&&cam.z>=1.6);if(detail)fins(ctx,p,wag);
   if(b>.3){ctx.strokeStyle=`rgba(220,245,255,${.35*b})`;ctx.lineWidth=1;for(let y of[-2.5,2.5]){ctx.beginPath();ctx.moveTo(-19,y);ctx.lineTo(-19-16*b,y);ctx.stroke()}}
   ctx.fillStyle=colP(p,58,.85);ctx.beginPath();ctx.moveTo(-6,0);ctx.quadraticCurveTo(-11,wag*.4,-17,-5+wag);ctx.lineTo(-15,wag*.5);ctx.lineTo(-17,5+wag);ctx.quadraticCurveTo(-11,wag*.4,-6,0);ctx.fill();
   if(big){let bgr=ctx.createLinearGradient(0,-5,0,5);bgr.addColorStop(0,colP(p,84));bgr.addColorStop(.55,colP(p,58));bgr.addColorStop(1,colP(p,40));ctx.fillStyle=bgr}else ctx.fillStyle=colP(p,64);ctx.beginPath();ctx.ellipse(0,0,9,4.3,0,0,7);ctx.fill();
   if(big){ctx.strokeStyle=colP(p,30,.5);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(-2,0,-3,3.6);ctx.stroke()}
   ctx.fillStyle=colP(p,75,.7);ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(0,-8+Math.sin(time*6+i)*.8,3,-3.8);ctx.fill();ctx.beginPath();ctx.moveTo(0,3.6);ctx.quadraticCurveTo(2,6.5,3.5,3.6);ctx.fill();
+  if(detail)markings(ctx,p);
   ctx.fillStyle='#03121e';ctx.beginPath();ctx.arc(4.6,-1,1.5,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(5,-1.4,.5,0,7);ctx.fill();
   if(Math.abs(o)>.1){ctx.strokeStyle=colP(p,70,.6);ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(6,-3);ctx.quadraticCurveTo(10,-7,12,-4);ctx.stroke();ctx.fillStyle=sigCol(o,.35+.65*Math.abs(o));ctx.beginPath();ctx.arc(12,-4,1+1.4*Math.abs(o),0,7);ctx.fill()}
   ctx.restore()}
@@ -992,7 +1002,7 @@ function ui(z,q){
  $('stamp').textContent=t(s.v===4?'g4':'classic')+' · '+t('stamp',t(view<0?'stampLive':'stampSnap'),z.g,t('w_'+z.w),z.n);
  for(let b of qa('#popSeg button'))b.classList.toggle('on',+b.dataset.n===popN());for(let b of qa('#natSeg button'))b.classList.toggle('on',+b.dataset.v===(s.nat&&s.nat.on?1:0));for(let b of qa('#colSeg button'))b.classList.toggle('on',b.dataset.c===colorBy);
  let tk=LANG+s.g+spFocus+(s.sp||[]).length+s.v+(s.p.length);if(tk!==treeKey){treeKey=tk;treeDraw();if(s.v===4)$('treeCount').textContent=t('treeCount',new Set(s.p.map(p=>p.sp)).size,s.sp.length);else $('treeCount').textContent=''}hofUI();
- playUI();checkAnswer();showBt();
+ fieldUI();playUI();checkAnswer();showBt();
  if(s.g!==shownG){if(shownG&&s.g===shownG+1&&H.length){toast(t('genDone',s.g-1,avg(H[H.length-1].p,p=>p.k).toFixed(2)));flash=time;if(A.on)chime()}shownG=s.g;dirty=true}}
 // history chart: mean haul (gold), families (mint), shared meaning (pink), interventions (lavender); click to time-travel
 let plotPts=[];
@@ -1018,6 +1028,111 @@ function graph(){let c=$('plot'),cw=fitCanvas(c,900,230),x=c.getContext('2d'),k=
  c.onclick=e=>{let{b}=idx(e);if(b<0)return;clearInterval(timer);pause(true);view=b;pick=-1;toast(t('snapT',plotPts[b].g))};}
 
 // =============================================================== STARTUP + LOOP (watchdog keeps a visible error panel; saves are never erased)
+// Field station. Observation and music never draw from the evolution RNG.
+const fieldText=(en,es)=>LANG==='es'?es:en;
+function fins(c,p,wag){
+ const speed=clamp(gS(p),0,1),span=6+7*speed;
+ c.save();c.lineWidth=.45;
+ for(const side of [-1,1]){
+  c.fillStyle=colP(p,67,.36);c.strokeStyle=colP(p,89,.65);
+  c.beginPath();c.moveTo(1,side*2);
+  c.quadraticCurveTo(-3,side*span,-11,side*(span*.72+wag*.18));
+  c.quadraticCurveTo(-6,side*3,1,side*2);c.fill();c.stroke();
+ }
+ c.restore();
+}
+function markings(c,p){
+ const n=2+Math.round(4*clamp(gV(p),0,1));
+ c.save();
+ for(let j=0;j<n;j++){
+  const x=-6+j*7/(n-1);
+  c.fillStyle=colP(p,94,.56);c.beginPath();c.arc(x,-1.6+.45*Math.sin(j+p.f),.44,0,7);c.fill();
+  c.fillStyle=sigCol(p.o||0,.12+.72*Math.abs(p.o||0));c.fillRect(x-.24,.3,.48,1.65);
+ }
+ c.restore();
+}
+// One half-beat per generation, up to eight bars at 100 BPM.
+function fieldScore(worlds){
+ return worlds.slice(-64).map(z=>{
+  const p=z.p.reduce((a,b)=>b.k>a.k?b:a);
+  return {g:z.g,n:48+[0,3,5,7,10][Math.abs(p.f)%5]+(p.o>0?12:0),
+   v:40+Math.round(76*clamp(Math.abs(p.o||0),0,1)),pan:clamp(p.x/450-1,-1,1)};
+ });
+}
+function fieldMidi(notes){
+ const tr=[0,255,81,3,9,39,192]; // 600000 microseconds per beat
+ for(const p of notes)tr.push(0,144,p.n,p.v,48,128,p.n,0);
+ tr.push(0,255,47,0);
+ return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,0,96,77,84,114,107,0,0,tr.length>>8,tr.length&255,...tr]);
+}
+let lastSong=null,fieldUntil=0,trial=null,trialWorld=null,results=[],fieldKey='';
+function fieldSong(exportFile){
+ const notes=exportFile&&lastSong?.world===s?lastSong.notes:fieldScore([...H,s]);
+ if(exportFile){
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([fieldMidi(notes)],{type:'audio/midi'}));
+  a.href=url;a.download='Genesis-G'+s.g+'.mid';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+ }
+ setSound(true);if(!A.c||!A.on||A.c.currentTime<fieldUntil)return;
+ lastSong={world:s,notes};fieldUntil=A.c.currentTime+.3*notes.length;
+ notes.forEach((p,i)=>tone(432*2**((p.n-69)/12),{at:i*.3,dur:.29,vol:p.v*.00065,pan:p.pan,type:'triangle'}));
+}
+function beginTrial(v){
+ if(view!==-1||trial||s.t>=T-120||handOf(s)){
+  toast(fieldText('Use Live and wait for a clear 120-tick window','Vuelve al presente y espera 120 pasos libres'));return;
+ }
+ clearInterval(timer);const x=450,y=300;
+ trial={v,g:s.g,start:s.t,before:near(x,y,110),hand:v?{x,y,k:tickNo(s),v}:null};
+ s.hand=trial.hand;pause(false);
+}
+function observeTrial(){
+ if(!trial)return;
+ const a=trial;
+ if(s!==trialWorld||s.g!==a.g||s.hand!==a.hand){trial=null;return}
+ if(s.t-a.start>=120){
+  results.push({v:a.v,d:near(450,300,110)-a.before});trial=null;
+ }
+}
+function fieldUI(){
+ const f=fieldText;
+ if(trialWorld!==s){lastSong=null;trialWorld=s;trial=null;results=[];fieldKey=''}
+ const key=[LANG,s.g,H.length,H[0]?.g,view,results.length,trial&&s.t,Object.keys(s.bt).length].join('/');
+ if(key===fieldKey)return;fieldKey=key;
+ $('fieldTitle').textContent=f('FIELD STATION','ESTACIÓN DE CAMPO');
+ $('fieldHelp').textContent=f('Zoom in. Long fins show speed potential. More pearls mean wider visual range. Flank lights follow the call.','Acércate. Las aletas largas indican mayor velocidad potencial. Más perlas indican mayor alcance visual. El costado refleja la señal.');
+ const first=H[0],last=H.at(-1);
+ $('traitCompare').innerHTML=first&&first!==last?
+  '<h3>'+f('Population averages','Promedios de población')+'</h3>'+[first,last].map(z=>
+   '<b>G'+z.g+'</b>'+[[gS,f('Speed','Velocidad'),'#6fe3c8'],[gV,f('Vision','Visión'),'#b9a4ff']].map(([fn,label,color])=>{
+    const value=avg(z.p,fn);
+    return '<div style="margin:5px 0 10px">'+label+' · '+value.toFixed(2)+'<div style="height:5px;background:#22384a"><div style="height:100%;background:'+color+';width:'+100*clamp(value,0,1)+'%"></div></div></div>';
+   }).join('')).join(''):f('Complete two generations to compare inherited traits.','Completa dos generaciones para comparar rasgos heredados.');
+ $('song').textContent=f('Hear generations · 432 Hz','Oír generaciones · 432 Hz');
+ $('midiOut').hidden=!!APP;
+ $('songInfo').textContent=f('One note per generation, up to 64. Family sets pitch, call sets octave and intensity. MIDI exports the last preview, or the current score before first playback. Your instrument sets tuning.','Una nota por generación, hasta 64. La familia define la nota y la señal determina octava e intensidad. MIDI exporta la última escucha o la secuencia actual antes de escuchar. Tu instrumento define la afinación.');
+ $('trialHelp').textContent=f('Compare two signals with silence at the tank center. Feed there separately to pair food with +. Tests add no food. Change in nearby fish after 120 ticks is descriptive only. Alternate conditions. Session only.','Compara dos señales con silencio en el centro. Alimenta allí por separado para asociar comida con +. La prueba no añade comida. El cambio de población cercana tras 120 pasos solo describe movimiento. Alterna condiciones. Solo esta sesión.');
+ $('quietTrial').textContent=f('Silence','Silencio');
+ $('trialRead').textContent=(trial?'⏳ '+(s.t-trial.start)+'/120 · ':'')+[1,-1,0].map(v=>{
+  const r=results.filter(a=>a.v===v);
+  return (v===1?'+':v===-1?'−':'Ø')+'  n='+r.length+'  Δ '+(r.length?(r.reduce((a,b)=>a+b.d,0)/r.length).toFixed(1):'—');
+ }).join('   /   ');
+ $('liveField').textContent=f('Return to live','Volver al presente');
+ $('fieldArchive').textContent=f('Discovery snapshots · recent history only','Instantáneas de descubrimientos · solo historial reciente');
+ const list=$('fieldList');list.textContent='';
+ for(const [id] of BT){
+  const g=s.bt[id];if(g==null)continue;
+  const i=H.findIndex(z=>z.g===g),b=document.createElement('button');
+  b.textContent='G'+g+' · '+t('bt_'+id)+(i<0?' · '+f('no snapshot','sin captura'):'');
+  b.disabled=i<0;b.onclick=()=>{clearInterval(timer);pause(true);view=i;pick=-1;dirty=true;$('sea').scrollIntoView?.({block:'center'})};
+  list.appendChild(b);
+ }
+}
+$('song').onclick=()=>fieldSong(false);
+$('midiOut').onclick=()=>fieldSong(true);
+$('plusTrial').onclick=()=>beginTrial(1);
+$('minusTrial').onclick=()=>beginTrial(-1);
+$('quietTrial').onclick=()=>beginTrial(0);
+$('liveField').onclick=()=>{pick=-1;setMode('live');dirty=true};
+
 // Load order: this page's save, else an original-format save (upgraded in memory; the original stays untouched under its old key), else a new world.
 let upgradedAtBoot=false;
 try{restore(localStorage.getItem(K))}catch{try{upgradedAtBoot=restore(localStorage.getItem(K1))}catch{fresh4(popN())}}

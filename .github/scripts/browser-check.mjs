@@ -112,6 +112,10 @@ for (let i = 0; i < 4; i++) await js('$("step").onclick()'); await js('setMode("
 // phone widths (the saved world carries over)
 for (const w of [390, 320]) { await open(w, 844); const m = await js('({sw:document.documentElement.scrollWidth,cw:innerWidth,frames})');
   check(m.sw <= m.cw + 1, `no horizontal overflow at ${w}px`, JSON.stringify(m)); check(m.frames > 20, `animates at ${w}px`); await shot(`v2_${w}`); await shot(`v2_${w}_full`, true); }
+await js('setLang("es");cam.z=3;draw();$("fieldCard").scrollIntoView()');
+check(await js('$("fieldTitle").textContent==="ESTACIÓN DE CAMPO" && fieldMidi(fieldScore([s])).length===41'), 'Field Station Spanish and MIDI');
+await shot('field_station_phone');
+await js('setLang("en");cam.z=1;window.scrollTo(0,0)');
 // rotation
 await open(844, 390); check((await js('frames')) > 20, 'landscape phone animates'); await shot('v2_landscape');
 check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
