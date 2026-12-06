@@ -1,20 +1,174 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Genesis • Epsilon</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content="#060d16"><title>Genesis • Epsilon</title>
 <style>
-*{box-sizing:border-box}button{touch-action:manipulation}body{background:#070e16;color:#e1eff4;font:16px/1.5 system-ui;margin:auto;max-width:1100px;padding:18px}header,section,nav{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}header,small,summary{color:#80dfcc}header{letter-spacing:4px;font-size:12px}h1{font:44px Georgia;margin:14px 0}article,details{background:#101e2b;border:1px solid #253846;border-radius:16px;padding:16px;margin:12px 0}button,select{background:#203346;color:white;border:1px solid #435667;border-radius:9px;font:inherit;padding:9px;cursor:pointer}button:hover,#play{background:#85efd0;color:#082323}canvas{width:100%;display:block;border-radius:13px;background:#05141d;cursor:crosshair}b{display:block;font:28px monospace;color:#ffe6a0}input{max-width:100%;accent-color:#80dfcc}main{display:grid;grid-template-columns:2.3fr 1fr;gap:16px}aside article:first-child{margin-top:0}p{color:#bfd0dc}#seek{width:100%}@media(max-width:730px){main{display:block}h1{font-size:36px}}
+:root{--bg:#060d16;--card:#0d1a27;--card2:#112334;--line:#22384a;--ink:#e3f1f6;--quiet:#9fb3c2;--faint:#62798b;--mint:#6fe3c8;--gold:#ffce71;--lav:#b9a4ff;--coral:#ff8a8a;--r:18px}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(1200px 700px at 20% -10%,#12324a 0%,transparent 60%),radial-gradient(900px 600px at 110% 10%,#1d1640 0%,transparent 55%),var(--bg);color:var(--ink);font:15px/1.5 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:1240px;margin:auto;padding:max(16px,env(safe-area-inset-top)) 18px 40px}
+button,select,input{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer;background:linear-gradient(#1b2e40,#13222f);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px;transition:border-color .15s,transform .1s,background .15s}
+button:hover{border-color:#3d5b72}button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* header */
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.brand small{display:block;color:var(--mint);letter-spacing:.32em;font-size:11.5px;font-weight:700}
+h1{font:600 46px/1.05 Georgia,"Times New Roman",serif;margin:6px 0 2px;letter-spacing:.01em;background:linear-gradient(90deg,#fff 0%,#c9f6ea 55%,var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--quiet);font-size:13.5px}
+.tr{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.22em;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:#0c1724}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint)}
+.pill.ev i{animation:pulse 1.6s infinite}.pill.pa i{background:var(--gold);box-shadow:0 0 10px var(--gold)}.pill.ar i{background:var(--lav);box-shadow:0 0 10px var(--lav)}
+@keyframes pulse{50%{opacity:.35;transform:scale(.7)}}
+.seg{display:inline-flex;background:#0b1522;border:1px solid var(--line);border-radius:14px;padding:4px;gap:3px}
+.seg button{border:0;background:none;min-height:38px;padding:7px 12px;border-radius:10px;color:var(--quiet);font-weight:600;font-size:13.5px}
+.seg button.on{background:linear-gradient(#26435a,#1a3043);color:#fff;box-shadow:inset 0 -2px 0 var(--mint)}
+/* tank */
+.tank{position:relative;border-radius:22px;overflow:hidden;border:1px solid #1f3a4d;box-shadow:0 30px 80px -30px #000,0 0 0 1px #000 inset;background:#03101a;touch-action:none;user-select:none;-webkit-user-select:none}
+#sea{display:block;width:100%;aspect-ratio:3/2;cursor:crosshair}
+.hud{position:absolute;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.hud>*{pointer-events:auto}
+.tl{left:14px;top:14px}.trh{right:14px;top:14px}.bl{left:14px;bottom:14px;right:14px;justify-content:space-between;align-items:flex-end}
+.chip{background:rgba(6,16,26,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(120,180,210,.18);border-radius:14px;padding:7px 12px;min-width:84px}
+.chip span{display:block;font-size:10px;letter-spacing:.18em;color:var(--quiet);font-weight:700;text-transform:uppercase}
+.chip b{font:600 20px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--gold)}
+.chip.cyc{display:flex;align-items:center;gap:9px}.chip.cyc svg{width:30px;height:30px}
+.ibtn{background:rgba(6,16,26,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(120,180,210,.2);min-width:44px;min-height:44px;padding:0 12px;border-radius:13px;font-weight:700}
+.ibtn.on{border-color:var(--mint);color:var(--mint)}
+.hint{font-size:12.5px;color:#cfe3ec;background:rgba(6,16,26,.55);backdrop-filter:blur(8px);padding:7px 12px;border-radius:12px;border:1px solid rgba(120,180,210,.15);transition:opacity .4s}
+#toast{position:absolute;left:50%;top:16px;transform:translate(-50%,-140%);transition:transform .45s cubic-bezier(.2,.9,.3,1.2),opacity .45s;opacity:0;background:rgba(9,22,34,.85);backdrop-filter:blur(10px);border:1px solid rgba(111,227,200,.45);border-radius:14px;padding:9px 16px;font-weight:600;font-size:14px;white-space:nowrap;pointer-events:none;box-shadow:0 10px 30px -10px #000}
+#toast.show{transform:translate(-50%,0);opacity:1}
+/* transport */
+.transport{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 4px}
+#play{min-width:132px;font-weight:700;background:linear-gradient(#8ff3d9,#5fd6ba);color:#062621;border:0;display:inline-flex;align-items:center;gap:8px;justify-content:center;box-shadow:0 8px 24px -8px rgba(111,227,200,.6)}
+#play.paused{background:linear-gradient(#ffe2a0,#ffc35c);color:#2b1a02;box-shadow:0 8px 24px -8px rgba(255,206,113,.6)}
+.spacer{flex:1}
+.kbd{font-size:11.5px;color:var(--faint)}
+/* grid */
+main{display:grid;grid-template-columns:1.55fr 1fr;gap:16px;margin-top:12px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:16px;position:relative}
+.card h3{margin:0 0 10px;font-size:11.5px;letter-spacing:.24em;color:var(--mint);font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 .tr{gap:6px}
+.card h3 button{min-height:36px;padding:6px 11px;font-size:12.5px;letter-spacing:0;color:var(--ink)}
+.plotwrap{position:relative}
+#plot{width:100%;aspect-ratio:900/230;display:block;cursor:pointer;border-radius:12px;background:#07131e}
+#tip{position:absolute;pointer-events:none;background:rgba(8,20,31,.92);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12.5px;white-space:nowrap;opacity:0;transform:translate(-50%,-110%);transition:opacity .12s}
+input[type=range]{width:100%;accent-color:var(--mint);height:28px}
+#stamp{color:var(--quiet);font-size:12.5px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--quiet);margin-top:6px}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+/* families */
+#famStrip{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:4px 0 12px;background:#0a1520}
+#famStrip div{height:100%;transition:width .4s}
+.fam{display:grid;grid-template-columns:16px 1fr auto;align-items:center;gap:10px;width:100%;text-align:left;min-height:40px;padding:6px 10px;margin-bottom:6px;background:#0d1b28}
+.fam i{width:14px;height:14px;border-radius:50%}
+.fam .bar{height:5px;border-radius:3px;background:#17293a;margin-top:4px;overflow:hidden}.fam .bar div{height:100%}
+.fam.on{border-color:var(--mint);background:#10283a}
+.fam small{color:var(--quiet)}
+/* inspector */
+.ins-head{display:flex;align-items:center;gap:12px}
+.ins-head .sw{width:38px;height:38px;border-radius:12px;box-shadow:0 0 22px currentColor}
+.ins-head h2{margin:0;font:600 24px/1.1 Georgia,serif}.ins-head small{color:var(--quiet)}
+#brain{width:100%;aspect-ratio:300/150;display:block;margin:10px 0;border-radius:12px;background:#07131e}
+.traits{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}
+.trait span{font-size:11px;letter-spacing:.14em;color:var(--quiet);font-weight:700}.trait b{display:block;font:600 16px ui-monospace,Menlo,monospace}
+.trait .bar{height:5px;border-radius:3px;background:#17293a;margin-top:4px;overflow:hidden}.trait .bar div{height:100%;border-radius:3px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row button{flex:1;min-width:120px}
+/* world controls */
+.maps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.maps button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px;font-size:12.5px;font-weight:600;color:var(--quiet)}
+.maps button svg{width:100%;height:46px}
+.maps button.on{border-color:var(--gold);color:#fff;background:linear-gradient(#2a2a1e,#17202a)}
+.lbl{display:flex;justify-content:space-between;margin:14px 0 2px;font-size:13.5px}.lbl output{font:600 14px ui-monospace,Menlo,monospace;color:var(--gold)}
+.note{color:var(--faint);font-size:12.5px;margin:8px 0 0}
+#notes{list-style:none;margin:0;padding:0;font-size:13.5px}#notes li{padding:7px 0;border-bottom:1px solid #182c3c;color:#cfdeea}#notes li b{color:var(--lav);font-weight:700;margin-right:6px}
+#msg{color:var(--quiet);font-size:13px;margin:10px 0 0}
+.file{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(#1b2e40,#13222f);cursor:pointer}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+details{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-top:16px}details p{color:#bfd0dc}summary{color:var(--mint);font-weight:600;cursor:pointer}
+/* boot / error panel */
+#boot{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;max-width:min(560px,92vw);background:#1d0f14;border:1px solid #ff8a8a;color:#ffe3e3;border-radius:16px;padding:14px 16px;box-shadow:0 20px 60px -20px #000;font-size:14px}
+#boot[hidden]{display:none}#boot button{margin-top:10px;background:#ff8a8a;color:#2a0b0b;border:0;font-weight:700}
+#boot pre{white-space:pre-wrap;font-size:12px;color:#ffc9c9;margin:8px 0 0}
+footer{color:var(--faint);font-size:12px;text-align:center;margin-top:26px;letter-spacing:.18em}
+@media(max-width:900px){main{grid-template-columns:1fr}h1{font-size:38px}}
+@media(max-width:520px){.trh{top:auto;bottom:8px}.fl{display:none}.chip.fm{display:none}#toast{top:auto;bottom:62px;transform:translate(-50%,40%);font-size:12.5px;white-space:normal;text-align:center;width:max-content;max-width:86%}#toast.show{transform:translate(-50%,0)}.wrap{padding-left:12px;padding-right:12px}.tank{border-radius:16px}.chip{min-width:0;padding:5px 9px}.chip b{font-size:15px}.chip span{font-size:8.5px}.tl{left:8px;top:8px;gap:5px}.trh{right:8px;align-items:flex-end}.bl{left:8px;right:8px;bottom:8px}.hint{display:none}.chip.cyc svg{width:22px;height:22px}#play{flex:1}.transport .seg{order:3;width:100%;justify-content:space-between}.transport .seg button{flex:1}.kbd{display:none}}
+@media(max-width:350px){h1{font-size:32px}.ibtn{min-width:40px;min-height:40px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<header>EPSILON / 001 <span id=status>LOCAL</span></header><h1>Genesis</h1>
-<p id="boot" role="alert">Starting Genesis… If this stays visible, open this page in Safari or Chrome with JavaScript enabled.</p><script>window.addEventListener("error",function(e){let b=document.getElementById("boot");b.hidden=false;b.textContent="Genesis stopped at line "+e.lineno+" · "+e.message})</script><nav><button id=play>Pause</button><label>Speed <select id=speed><option>1</option><option selected>5</option><option>20</option><option>80</option></select> ×</label><button id=step>Next generation</button><button id=reset>New world</button></nav>
-<article><section id=stats></section></article>
-<main><div><canvas id=sea width=900 height=600></canvas><p>Tap a swimmer to inspect it. Tap open water to drop a cluster of gold lights. Color tracks founding family.</p>
-<article><section><strong>Time machine</strong><button id=replay>Replay snapshots</button><button id=live>Return to live</button></section><input type=range id=seek min=0 max=0 value=0><small id=stamp></small><canvas id=plot width=900 height=170></canvas><small>Gold · average lights collected per swimmer in each completed generation</small></article></div>
-<aside><article><small>WORLD CONTROLS</small><p>Light distribution</p><select id=world><option>Scattered</option><option>Two islands</option><option>Moving oasis</option></select><p>Available lights <output id=count></output></p><input id=food type=range min=15 max=160 value=90><p>Mutation chance <output id=chance></output></p><input id=mut type=range min=0 max=50 value=12><p>Distribution and density apply immediately. Mutation applies at inheritance.</p></article><article id=inspect></article><article><small>FIELD NOTES</small><div id=notes></div></article></aside></main>
-<details open><summary>Your first experiment</summary><p>Watch at 5× for ten generations. Inspect the leading swimmer. Switch to Two islands. Do descendants turn tighter, move faster or simply converge on the lights? Drag the timeline backward to compare. Try setting mutation to zero. Existing differences can still change in frequency.</p></details>
+<div class=wrap>
+<header class=top>
+  <div class=brand><small>EPSILON / 001</small><h1>Genesis</h1><div class=sub>An evolving aquarium · 160 swimmers with tiny neural brains</div></div>
+  <div class=tr>
+    <span class="pill ev" id=pill><i></i><span id=status>LOCAL</span></span>
+    <div class=seg id=mode role=tablist aria-label="View mode"><button data-m=live class=on>Live</button><button data-m=paused>Paused</button><button data-m=history>History</button></div>
+  </div>
+</header>
+<p id="boot" role="alert" hidden>Starting Genesis… If this stays visible, open this page in Safari or Chrome with JavaScript enabled.</p><script>window.addEventListener("error",function(e){var b=document.getElementById("boot");if(!b)return;window.__genesisError=1;b.hidden=false;b.innerHTML="<b>Genesis stopped.</b> Your saved world is safe.<pre>"+(e.message||"Unknown error")+(e.lineno?"  (line "+e.lineno+")":"")+"\n"+navigator.userAgent+"</pre><button onclick='location.reload()'>Retry</button>"})</script>
+<section>
+  <div class=tank id=tank>
+    <canvas id=sea width=900 height=600 aria-label="Aquarium. Tap a swimmer to inspect it, tap open water to drop lights."></canvas>
+    <div class="hud tl" id=stats></div>
+    <div class="hud trh"><button class=ibtn id=follow title="Follow the selected swimmer (F)">◎<span class=fl> Follow</span></button><button class=ibtn id=zin title="Zoom in (+)">+</button><button class=ibtn id=zout title="Zoom out (−)">−</button></div>
+    <div class="hud bl"><span class=hint id=hint>Tap a swimmer to inspect · tap water to drop lights · pinch or scroll to zoom · drag to pan</span></div>
+    <div id=toast></div>
+  </div>
+  <nav class=transport>
+    <button id=play>Pause</button>
+    <div class=seg id=speedSeg aria-label=Speed><button data-v=1>1×</button><button data-v=5 class=on>5×</button><button data-v=20>20×</button><button data-v=80>80×</button></div>
+    <select id=speed class=sr aria-hidden=true tabindex=-1><option>1</option><option selected>5</option><option>20</option><option>80</option></select>
+    <button id=step>Next generation</button><button id=reset>New world</button>
+    <span class=spacer></span><span class=kbd>Space pause · N next · 1–4 speed · F follow · H history · ← → snapshots</span>
+  </nav>
+</section>
+<main>
+  <div class=col>
+    <article class=card>
+      <h3><span>TIME MACHINE</span><span class=tr><button id=replay>▶ Replay</button><button id=live>Return to live</button></span></h3>
+      <div class=plotwrap><canvas id=plot width=900 height=230 aria-label="History chart"></canvas><div id=tip></div></div>
+      <input type=range id=seek min=0 max=0 value=0 aria-label="Snapshot"><small id=stamp></small>
+      <div class=legend><span><i style="background:var(--gold)"></i>Mean lights per swimmer</span><span><i style="background:var(--mint)"></i>Founding families</span><span><i style="background:var(--lav)"></i>You changed the world</span></div>
+    </article>
+    <article class=card>
+      <h3><span>FAMILIES</span><small id=famCount style="letter-spacing:0;color:var(--quiet)"></small></h3>
+      <div id=famStrip></div><div id=famList></div>
+      <p class=note>Tap a family to spotlight it in the tank. Colour marks founding ancestry, not skill.</p>
+    </article>
+  </div>
+  <aside class=col>
+    <article class=card id=inspect>
+      <h3><span id=insKind>CURRENT LEADER</span></h3>
+      <div class=ins-head><div class=sw id=insSw></div><div><h2 id=insName>Family</h2><small id=insSub></small></div></div>
+      <canvas id=brain width=600 height=300 aria-label="Neural controller"></canvas>
+      <div class=traits id=traits></div>
+      <div class=row><button id=insFam>Spotlight family</button><button id=insClear>Back to leader</button></div>
+    </article>
+    <article class=card>
+      <h3><span>WORLD CONTROLS</span></h3>
+      <div class=maps id=worldSeg>
+        <button data-w="Scattered"><svg viewBox="0 0 90 46"><g fill="#ffce71"><circle cx=12 cy=10 r=2.2 /><circle cx=30 cy=30 r=2.2 /><circle cx=48 cy=14 r=2.2 /><circle cx=70 cy=34 r=2.2 /><circle cx=80 cy=12 r=2.2 /><circle cx=20 cy=38 r=2.2 /><circle cx=58 cy=26 r=2.2 /></g></svg>Scattered</button>
+        <button data-w="Two islands"><svg viewBox="0 0 90 46"><g fill="#ffce71"><circle cx=20 cy=20 r=2.2 /><circle cx=26 cy=26 r=2.2 /><circle cx=16 cy=28 r=2.2 /><circle cx=24 cy=16 r=2.2 /><circle cx=66 cy=20 r=2.2 /><circle cx=72 cy=26 r=2.2 /><circle cx=62 cy=28 r=2.2 /><circle cx=70 cy=15 r=2.2 /></g></svg>Two islands</button>
+        <button data-w="Moving oasis"><svg viewBox="0 0 90 46"><path d="M10 34 Q45 4 80 30" stroke="#b9a4ff" stroke-dasharray="3 3" fill="none"/><g fill="#ffce71"><circle cx=62 cy=20 r=2.2 /><circle cx=68 cy=25 r=2.2 /><circle cx=58 cy=26 r=2.2 /><circle cx=66 cy=16 r=2.2 /><circle cx=72 cy=19 r=2.2 /></g></svg>Moving oasis</button>
+      </div>
+      <select id=world class=sr aria-hidden=true tabindex=-1><option>Scattered</option><option>Two islands</option><option>Moving oasis</option></select>
+      <label class=lbl for=food>Available lights <output id=count></output></label><input id=food type=range min=15 max=160 value=90>
+      <label class=lbl for=mut>Mutation chance <output id=chance></output></label><input id=mut type=range min=0 max=50 value=12>
+      <p class=note>Map and density apply immediately and are marked on the chart. Mutation applies at the next generation.</p>
+    </article>
+    <article class=card><h3><span>FIELD NOTES</span></h3><ul id=notes></ul></article>
+    <article class=card><h3><span>KEEP THIS WORLD</span></h3>
+      <div class=tr><button id=save>⤓ Download world</button><label class=file>⤒ Resume from file<input id=load type=file accept=".json,application/json"></label></div>
+      <p id=msg>Automatic checkpoints every 30 s keep the latest 12 snapshots in this browser.</p></article>
+  </aside>
+</main>
+<details><summary>Your first experiment</summary><p>Watch at 5× for ten generations. Inspect the leading swimmer and watch its brain light up as it senses food. Switch to Two islands. Do descendants turn tighter, move faster or simply converge on the lights? Click the chart to jump back and compare. Try setting mutation to zero. Existing differences can still change in frequency.</p></details>
 <details><summary>Inside the simulation</summary><p>Each of 160 digital swimmers has a tiny neural controller. Four tanh units read the direction and proximity of the nearest light plus the previous turn. Their weighted output steers the swimmer. Speed, sensing range and steering weights are inherited. Faster movement costs more points. Edges wrap around.</p><p>After 600 ticks, each new swimmer inherits from the highest scoring of four randomly drawn candidates. Score equals lights collected minus a speed penalty. Each inherited number has the selected chance of a random change. Families can disappear through competition or chance. The population stays fixed. This is an artificial selection game with no claim of consciousness or open-ended intelligence.</p><p>History holds the last 120 generation-end snapshots, not continuous video. The graph rescales to its peak. Changing light density changes the difficulty, so compare similar conditions. One run cannot establish cause.</p></details>
-<article><button id=save>Download world</button> <label>Resume from file <input id=load type=file accept=".json"></label><p id=msg></p>Keep the tab visible and your Mac awake for overnight runs. Browsers may suspend background tabs. Automatic checkpoints retain the latest 12 snapshots. Downloads include up to 120. Checkpoints stay in this browser when available. Download a backup before closing.</article>
+<footer>EPSILON SOUNDS · GENESIS</footer>
+</div>
 <script>
 'use strict';
+// =============================================================== ENGINE (unchanged from the baseline: same equations, saves and storage key)
 const $=id=>document.getElementById(id),N=160,T=600,K='epsilonGenesis01',R=Math.random,clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),wrap=(x,w)=>x>w/2?x-w:x< -w/2?x+w:x,rand=n=>Math.floor(R()*n);
-let s,H=[],run=true,view=-1,pick=-1,dirty=true;
+let s,H=[],run=true,view=-1,pick=-1,dirty=true,onCollect=null;
 function child(p,i){let a=p?p.a.map((v,j)=>clamp(v+(R()*100<s.m?(R()+R()-1)*(j<2?.23:.7):0),j<2?0:-4,j<2?1:4)):Array.from({length:27},(_,j)=>j<2?R():R()*3-1.5);return {a,f:p?p.f:i,x:R()*900,y:R()*600,d:R()*6,u:0,k:0}}
 function light(){let x=R()*900,y=R()*600;if(s.w!=='Scattered'){let t=(s.g*T+s.t)/450;x=(s.w==='Two islands'?(R()<.5?225:675):450+290*Math.cos(t))+160*(R()+R()-1);y=(s.w==='Two islands'?300:300+150*Math.sin(t))+130*(R()+R()-1)}return {x,y}}
 function scatter(){s.l=Array.from({length:s.n},light)}
@@ -24,29 +178,194 @@ const score=p=>p.k-1.6*p.a[0]**2,avg=(a,f)=>a.reduce((v,p)=>v+f(p),0)/a.length,f
 function note(t){s.notes.unshift('G'+s.g+' · '+t);s.notes.length=Math.min(6,s.notes.length)}
 function next(){let f=fams(s);H.push(JSON.parse(JSON.stringify(s)));if(H.length>120)H.shift();s.p=s.p.map(()=>{let p=s.p[rand(N)];for(let i=0;i<3;i++){let q=s.p[rand(N)];if(score(q)>score(p))p=q}return child(p)});s.g++;s.t=0;scatter();if(fams(s)<f)note(fams(s)+' founding families remain');dirty=true;pick=-1}
 function tick(){for(let p of s.p){let a=p.a,r=35+200*a[1],best=r*r,b=-1,X=0,Y=0;for(let j=0;j<s.l.length;j++){let q=s.l[j],x=wrap(q.x-p.x,900),y=wrap(q.y-p.y,600),d=x*x+y*y;if(d<best){best=d;b=j;X=x;Y=y}}
-let angle=Math.atan2(Y,X)-p.d,L=b<0?0:Math.sin(angle),F=b<0?0:Math.cos(angle),D=1-Math.sqrt(best)/r,v=a[26];for(let j=2;j<26;j+=6)v+=a[j+5]*Math.tanh(a[j]*L+a[j+1]*F+a[j+2]*D+a[j+3]*p.u+a[j+4]);p.u=Math.tanh(v);p.d+=.23*p.u;let speed=.65+2.1*a[0];p.x=(p.x+speed*Math.cos(p.d)+900)%900;p.y=(p.y+speed*Math.sin(p.d)+600)%600;if(best<64&&b>=0){p.k++;s.l[b]=light()}}
+let angle=Math.atan2(Y,X)-p.d,L=b<0?0:Math.sin(angle),F=b<0?0:Math.cos(angle),D=1-Math.sqrt(best)/r,v=a[26];for(let j=2;j<26;j+=6)v+=a[j+5]*Math.tanh(a[j]*L+a[j+1]*F+a[j+2]*D+a[j+3]*p.u+a[j+4]);p.u=Math.tanh(v);p.d+=.23*p.u;let speed=.65+2.1*a[0];p.x=(p.x+speed*Math.cos(p.d)+900)%900;p.y=(p.y+speed*Math.sin(p.d)+600)%600;if(best<64&&b>=0){p.k++;if(onCollect)onCollect(p,s.l[b]);s.l[b]=light()}}
 if(++s.t>=T)next()}
-function pause(v){run=!v;$('play').textContent=run?'Pause':'Resume'}
-$('play').onclick=()=>{view=-1;pause(run)};$('step').onclick=()=>{pause(true);view=-1;let g=s.g;while(s.g===g)tick()};$('reset').onclick=()=>{if(confirm('Replace this world? Download it first to keep it.')){fresh();pause(false);checkpoint()}};
-for(let id of ['world','food','mut'])$(id).oninput=()=>{view=-1;s.w=$('world').value;s.n=+$('food').value;s.m=+$('mut').value;if(id!=='mut')scatter();note(s.w+', '+s.n+' lights, '+s.m+'% mutation')};
-$('seek').oninput=()=>{pause(true);view=+$('seek').value;pick=-1;if(view>=H.length)view=-1};$('live').onclick=()=>{view=pick=-1;pause(false)};
-let timer;
-$('replay').onclick=()=>{if(!H.length){alert('Finish a generation first.');return}clearInterval(timer);pause(true);pick=-1;view=0;timer=setInterval(()=>{if(run||view<0||view>=H.length-1){clearInterval(timer);return}view++},800)};
-const current=()=>H[view]||s;
-$('sea').onclick=e=>{let z=current(),r=e.target.getBoundingClientRect(),x=(e.clientX-r.left)*900/r.width,y=(e.clientY-r.top)*600/r.height,d=22;pick=-1;z.p.forEach((p,i)=>{let h=Math.hypot(x-p.x,y-p.y);if(h<d){d=h;pick=i}});if(pick<0&&z===s)for(let j=0;j<15;j++)s.l[j]={x:(x+R()*60+870)%900,y:(y+R()*60+570)%600}};
-function dot(c,x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
-function graph(){let c=$('plot').getContext('2d'),a=H.map(z=>avg(z.p,p=>p.k)),m=Math.max(1,...a);c.clearRect(0,0,900,170);c.strokeStyle='#ffce71';c.lineWidth=4;c.beginPath();a.forEach((v,i)=>{let x=20+i*860/Math.max(1,a.length-1),y=148-v*126/m;c.lineTo(x,y);dotPoint(x,y)});c.stroke();function dotPoint(x,y){c.fillStyle='#ffce71';c.fillRect(x-2,y-2,4,4)}c.fillStyle='white';c.font='21px system-ui';c.fillText(a.length?'Peak '+Math.max(...a).toFixed(1):'Waiting for generation 1',15,164);dirty=false}
-function draw(){let z=current(),c=$('sea').getContext('2d'),q=z.p[pick]||z.p.reduce((a,b)=>score(a)>score(b)?a:b);c.clearRect(0,0,900,600);for(let i=0;i<450;i++)dot(c,i*137%899,i*i*43%599,1,'#254356');for(let p of z.l){dot(c,p.x,p.y,9,'#ffb64022');dot(c,p.x,p.y,3,'#ffda78')}
-for(let p of z.p){let col='hsl('+p.f*137.508+' 78% 67%)';c.save();c.translate(p.x,p.y);c.rotate(p.d);c.strokeStyle=col;c.lineWidth=2;c.beginPath();c.moveTo(-4,0);c.quadraticCurveTo(-11,6*p.u,-18,4*Math.sin(z.t*.4+p.f));c.stroke();c.fillStyle=col;c.beginPath();c.ellipse(0,0,8,4,0,0,7);c.fill();dot(c,4,0,1.7,'#031323');c.restore()}
-c.strokeStyle='#8be9ff44';c.beginPath();c.arc(q.x,q.y,35+200*q.a[1],0,7);c.stroke();c.strokeStyle='white';c.beginPath();c.arc(q.x,q.y,15,0,7);c.stroke();
-$('stats').innerHTML=[['Generation',z.g],['Cycle',Math.floor(z.t/6)+'%'],['Families',fams(z)],['Mean haul',avg(z.p,p=>p.k).toFixed(2)]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('');
-$('inspect').innerHTML='<small>'+(pick<0?'CURRENT LEADER':'SELECTED SWIMMER')+'</small><h2>Family '+(q.f+1)+'</h2>Lights collected · '+q.k+'<br>Speed · '+(.65+2.1*q.a[0]).toFixed(2)+'<br>Vision radius · '+Math.round(35+200*q.a[1])+'<br>Selection score · '+score(q).toFixed(2);
-$('notes').textContent=z.notes.join('  /  ')||'A new world with 160 founding families.';$('count').value=s.n;$('chance').value=s.m+'%';$('seek').max=H.length;$('seek').value=view<0?H.length:view;$('stamp').textContent=(view<0?'Live world':'Snapshot')+' · Generation '+z.g+' · '+z.w+' · '+z.n+' lights';$('status').textContent=view>=0?'ARCHIVE':run?'EVOLVING':'PAUSED';if(dirty)graph()}
 function pack(){return JSON.stringify({s,H})}
-function checkpoint(){try{localStorage.setItem(K,JSON.stringify({s,H:H.slice(-12)}));$('msg').textContent='Checkpoint saved '+new Date().toLocaleTimeString()}catch{$('msg').textContent='Automatic storage unavailable or full. Download your world.'}}
+function checkpoint(){try{localStorage.setItem(K,JSON.stringify({s,H:H.slice(-12)}));saved=new Date();$('msg').textContent='Checkpoint saved '+saved.toLocaleTimeString()+' · latest 12 snapshots kept in this browser.'}catch{$('msg').textContent='Automatic storage unavailable or full. Download your world.'}}
 function restore(t){let b=JSON.parse(t),num=Number.isFinite;if(!Array.isArray(b.H)||b.H.length>120||![b.s,...b.H].every(z=>num(z.g)&&Number.isInteger(z.t)&&z.t>=0&&z.t<=(z===b.s?599:600)&&Array.isArray(z.notes)&&z.l.length>=15&&z.l.every(p=>num(p.x)&&num(p.y))&&z.p.length===N&&z.p.every(p=>[p.f,p.x,p.y,p.d,p.k,p.u].every(num)&&p.a.length===27&&p.a.every(num))))throw Error();s=b.s;H=b.H;sync()}
-$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pack()],{type:'application/json'}));a.download='Genesis-G'+s.g+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-$('load').onchange=async e=>{try{restore(await e.target.files[0].text());pause(true);checkpoint()}catch{alert('Cannot read this world.')}};
+
+// =============================================================== UI STATE
+const G=globalThis,DPR=()=>Math.min(2,G.devicePixelRatio||1),qa=sel=>Array.from(document.querySelectorAll?.(sel)??[]);
+let saved=null,famFocus=-1,cam={z:1,x:450,y:300,follow:false},fx=[],trails=[],frames=0,lastUI=0,shownG=0,time=0,timer=null,hover=-1;
+const hue=f=>(f*137.508)%360,col=(f,l=67,a=1)=>`hsla(${hue(f)},78%,${l}%,${a})`;
+function pause(v){run=!v;let b=$('play');b.innerHTML=run?'<span>❚❚</span> Pause':'<span>▶</span> Resume';b.classList?.toggle('paused',!run)}
+function setMode(m){if(m==='live'){view=-1;clearInterval(timer);pause(false)}else if(m==='paused'){view=-1;pause(true)}else{if(!H.length){toast('History starts after generation 1');return}pause(true);view=H.length-1;pick=-1}}
+function toast(t){let e=$('toast');e.textContent=t;e.classList?.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList?.remove('show'),2200)}
+
+// =============================================================== CONTROLS
+$('play').onclick=()=>{view=-1;pause(run)};
+$('step').onclick=()=>{pause(true);view=-1;let g=s.g;while(s.g===g)tick()};
+$('reset').onclick=()=>{if(confirm('Replace this world? Download it first to keep it.')){fresh();pause(false);checkpoint();trails=[];toast('A new world with 160 founding families')}};
+for(let id of ['world','food','mut'])$(id).oninput=()=>{view=-1;s.w=$('world').value;s.n=+$('food').value;s.m=+$('mut').value;if(id!=='mut')scatter();note(s.w+', '+s.n+' lights, '+s.m+'% mutation');dirty=true};
+$('seek').oninput=()=>{pause(true);view=+$('seek').value;pick=-1;if(view>=H.length)view=-1};
+$('live').onclick=()=>{clearInterval(timer);view=pick=-1;pause(false)};
+$('replay').onclick=()=>{if(!H.length){toast('Finish a generation first');return}clearInterval(timer);pause(true);pick=-1;view=0;timer=setInterval(()=>{if(run||view<0||view>=H.length-1){clearInterval(timer);return}view++},800)};
+for(let b of qa('#mode button'))b.onclick=()=>setMode(b.dataset.m);
+for(let b of qa('#speedSeg button'))b.onclick=()=>{$('speed').value=b.dataset.v;for(let o of qa('#speedSeg button'))o.classList.toggle('on',o===b)};
+for(let b of qa('#worldSeg button'))b.onclick=()=>{$('world').value=b.dataset.w;$('world').oninput();toast(b.dataset.w)};
+$('follow').onclick=()=>{cam.follow=!cam.follow;if(cam.follow&&cam.z<2)cam.z=2.2;toast(cam.follow?'Following '+(pick<0?'the leader':'your swimmer'):'Free camera')};
+$('zin').onclick=()=>zoomAt(cam.x,cam.y,1.4);$('zout').onclick=()=>zoomAt(cam.x,cam.y,1/1.4);
+$('insFam').onclick=()=>{let q=focusSwimmer();famFocus=famFocus===q.f?-1:q.f};
+$('insClear').onclick=()=>{pick=-1;famFocus=-1};
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pack()],{type:'application/json'}));a.download='Genesis-G'+s.g+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('World downloaded')};
+$('load').onchange=async e=>{try{restore(await e.target.files[0].text());pause(true);checkpoint();trails=[];toast('World restored · press Resume')}catch{alert('Cannot read this world. Nothing was changed.')}};
+addEventListener('keydown',e=>{if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;let k=e.key;
+ if(k===' '){e.preventDefault();$('play').onclick()}else if(k==='n'||k==='N')$('step').onclick();else if('1234'.includes(k)&&k.length===1)qa('#speedSeg button')[+k-1]?.onclick();
+ else if(k==='f'||k==='F')$('follow').onclick();else if(k==='h'||k==='H')setMode('history');else if(k==='l'||k==='L')$('live').onclick();
+ else if(k==='+'||k==='=')$('zin').onclick();else if(k==='-')$('zout').onclick();else if(k==='Escape'){pick=-1;famFocus=-1}
+ else if((k==='ArrowLeft'||k==='ArrowRight')&&H.length){pause(true);view=view<0?H.length-1:clamp(view+(k==='ArrowLeft'?-1:1),0,H.length-1);pick=-1}});
+
+// =============================================================== CAMERA + POINTER (tap, drag, pinch, wheel)
+function camClamp(){cam.z=clamp(cam.z,1,6);let hw=450/cam.z,hh=300/cam.z;cam.x=clamp(cam.x,hw,900-hw);cam.y=clamp(cam.y,hh,600-hh)}
+function zoomAt(wx,wy,f){let z0=cam.z;cam.z=clamp(cam.z*f,1,6);cam.x=wx-(wx-cam.x)*z0/cam.z;cam.y=wy-(wy-cam.y)*z0/cam.z;camClamp()}
+function toWorld(e){let c=$('sea'),r=c.getBoundingClientRect(),sx=(e.clientX-r.left)/r.width*900,sy=(e.clientY-r.top)/r.height*600;return{x:cam.x+(sx-450)/cam.z,y:cam.y+(sy-300)/cam.z,sx,sy}}
+const ptr=new Map();let gest=null;
+function tap(x,y){let z=current(),d=22/Math.sqrt(cam.z)+4;pick=-1;z.p.forEach((p,i)=>{let h=Math.hypot(x-p.x,y-p.y);if(h<d){d=h;pick=i}});
+ if(pick>=0){toast('Family '+(z.p[pick].f+1)+' · swimmer selected');return}
+ if(z===s){for(let j=0;j<15;j++)s.l[j]={x:(x+R()*60+870)%900,y:(y+R()*60+570)%600};fx.push({k:'ripple',x,y,t:time});note('dropped 15 lights at '+Math.round(x)+', '+Math.round(y))}}
+{let c=$('sea');
+ c.onpointerdown=e=>{try{c.setPointerCapture(e.pointerId)}catch{}ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});let w=toWorld(e);gest={moved:0,x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,w,d:0,z:cam.z};if(ptr.size===2){let[a,b]=[...ptr.values()];gest.d=Math.hypot(a.x-b.x,a.y-b.y);gest.z=cam.z;gest.moved=99}};
+ c.onpointermove=e=>{if(!ptr.has(e.pointerId)||!gest)return;ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});let r=c.getBoundingClientRect(),k=900/r.width;
+  if(ptr.size>=2){let[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(gest.d>0){let mid=toWorld({clientX:(a.x+b.x)/2,clientY:(a.y+b.y)/2});zoomAt(mid.x,mid.y,(gest.z*d/gest.d)/cam.z)}cam.follow=false;return}
+  let dx=e.clientX-gest.x,dy=e.clientY-gest.y;gest.moved=Math.max(gest.moved,Math.hypot(dx,dy));if(gest.moved>6&&cam.z>1){cam.follow=false;cam.x=gest.cx-dx*k/cam.z;cam.y=gest.cy-dy*k/cam.z;camClamp()}};
+ const up=e=>{if(gest&&gest.moved<=6&&ptr.size===1)tap(gest.w.x,gest.w.y);ptr.delete(e.pointerId);if(!ptr.size)gest=null};
+ c.onpointerup=up;c.onpointercancel=e=>{ptr.delete(e.pointerId);gest=null};
+ c.onwheel=e=>{e.preventDefault();let w=toWorld(e);zoomAt(w.x,w.y,Math.exp(-e.deltaY*.0015))};}
+
+// =============================================================== RENDERING
+const current=()=>H[view]||s;
+function mk(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const sprites=new Map();
+function glow(key,rgb,size=64){let s2=sprites.get(key);if(s2)return s2;s2=mk(size,size);let x=s2.getContext('2d'),g=x.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);g.addColorStop(0,`rgba(${rgb},.9)`);g.addColorStop(.25,`rgba(${rgb},.35)`);g.addColorStop(1,`rgba(${rgb},0)`);x.fillStyle=g;x.fillRect(0,0,size,size);sprites.set(key,s2);return s2}
+function hslRgb(h,s1,l){s1/=100;l/=100;let k=n=>(n+h/30)%12,a=s1*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return[f(0),f(8),f(4)].map(v=>Math.round(v*255)).join(',')}
+const famGlow=f=>glow('f'+f,hslRgb(hue(f),85,62)),goldGlow=()=>glow('gold','255,206,113',72);
+// plankton (screen space, parallax)
+const plank=Array.from({length:150},(_,i)=>({x:(i*137.5)%900,y:(i*i*43.7)%600,r:.4+((i*7)%10)/10,z:.3+((i*13)%10)/14,ph:i}));
+function fitCanvas(c,w,h){let r=c.getBoundingClientRect?.(),cw=Math.round(((r&&r.width)||w)*DPR()),ch=Math.round(cw*h/w);if(cw>0&&(c.width!==cw||c.height!==ch)){c.width=cw;c.height=ch}return c.width||w}
+onCollect=(p,l)=>{let sp=+$('speed').value;if(fx.length<(sp<=1?40:sp<=5?24:8)&&sp<=20)fx.push({k:'burst',x:l.x,y:l.y,t:time,f:p.f})};
+function focusSwimmer(){let z=current();return z.p[pick]||z.p.reduce((a,b)=>score(a)>score(b)?a:b)}
+function draw(){
+ let z=current(),c=$('sea'),cw=fitCanvas(c,900,600),ctx=c.getContext('2d'),k=cw/900,q=focusSwimmer(),live=z===s;
+ if(cam.follow){cam.x+=(wrap(q.x-cam.x,900))*.12;cam.y+=(wrap(q.y-cam.y,600))*.12;camClamp()}
+ // backdrop (screen space)
+ ctx.setTransform(k,0,0,k,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+ let bg=ctx.createLinearGradient(0,0,0,600);bg.addColorStop(0,'#0b2a3c');bg.addColorStop(.55,'#061723');bg.addColorStop(1,'#030b13');ctx.fillStyle=bg;ctx.fillRect(0,0,900,600);
+ ctx.globalCompositeOperation='lighter';
+ for(let i=0;i<6;i++){let x0=120+i*150+Math.sin(time*.13+i*1.7)*60,w=40+((i*37)%50),g2=ctx.createLinearGradient(0,0,0,600);g2.addColorStop(0,'rgba(140,230,255,.075)');g2.addColorStop(1,'rgba(140,230,255,0)');ctx.fillStyle=g2;ctx.beginPath();ctx.moveTo(x0-w*.3,0);ctx.lineTo(x0+w*.3,0);ctx.lineTo(x0+w*1.6-120,600);ctx.lineTo(x0-w*1.6-120,600);ctx.closePath();ctx.fill()}
+ for(let p of plank){let x=((p.x-(cam.x-450)*p.z*cam.z*.4+Math.sin(time*.3+p.ph)*6)%900+900)%900,y=((p.y-(cam.y-300)*p.z*cam.z*.4-time*4*p.z)%600+600)%600;ctx.fillStyle=`rgba(150,215,235,${.08+.18*p.z})`;ctx.beginPath();ctx.arc(x,y,p.r*(.6+p.z),0,7);ctx.fill()}
+ // world space
+ ctx.globalCompositeOperation='source-over';
+ ctx.setTransform(k*cam.z,0,0,k*cam.z,cw/2-cam.x*k*cam.z,cw/3-cam.y*k*cam.z);
+ // vision field + target line of the focused swimmer
+ let vr=35+200*q.a[1],vg=ctx.createRadialGradient(q.x,q.y,10,q.x,q.y,vr);vg.addColorStop(0,col(q.f,70,.10));vg.addColorStop(1,col(q.f,70,0));ctx.fillStyle=vg;ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.fill();
+ ctx.strokeStyle=col(q.f,75,.35);ctx.lineWidth=1.2/cam.z;ctx.setLineDash?.([6/cam.z,6/cam.z]);ctx.beginPath();ctx.arc(q.x,q.y,vr,0,7);ctx.stroke();ctx.setLineDash?.([]);
+ let tgt=nearest(z,q);if(tgt){ctx.strokeStyle='rgba(255,206,113,.55)';ctx.lineWidth=1.4/cam.z;ctx.beginPath();ctx.moveTo(q.x,q.y);ctx.lineTo(q.x+tgt.X,q.y+tgt.Y);ctx.stroke()}
+ // lights
+ ctx.globalCompositeOperation='lighter';let gs=goldGlow();
+ for(let i=0;i<z.l.length;i++){let l=z.l[i],pu=1+.18*Math.sin(time*3+i*1.3);ctx.globalAlpha=.85;ctx.drawImage(gs,l.x-14*pu,l.y-14*pu,28*pu,28*pu)}
+ ctx.globalAlpha=1;ctx.fillStyle='#fff3cf';for(let l of z.l){ctx.beginPath();ctx.arc(l.x,l.y,2.3,0,7);ctx.fill()}
+ // trails (live only)
+ let sp=+$('speed').value||5;
+ if(live&&sp<=20){for(let i=0;i<z.p.length;i++){let p=z.p[i],tr=trails[i]||(trails[i]=[]);let L=tr[tr.length-1];if(L&&(Math.abs(L[0]-p.x)>60||Math.abs(L[1]-p.y)>60))tr.length=0;if(!L||Math.hypot(L[0]-p.x,L[1]-p.y)>2.5){tr.push([p.x,p.y]);if(tr.length>10)tr.shift()}}
+  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  for(let i=0;i<z.p.length;i++){let tr=trails[i],p=z.p[i];if(!tr||tr.length<3)continue;let dim=famFocus>=0&&p.f!==famFocus?.15:1;ctx.strokeStyle=col(p.f,62,.12*dim);ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(tr[0][0],tr[0][1]);for(let j=1;j<tr.length;j++)ctx.lineTo(tr[j][0],tr[j][1]);ctx.stroke()}}
+ else trails=[];
+ // swimmers: glow pass, then bodies
+ for(let p of z.p){let dim=famFocus>=0&&p.f!==famFocus?.12:1;ctx.globalAlpha=.75*dim;ctx.drawImage(famGlow(p.f),p.x-17,p.y-17,34,34)}
+ ctx.globalCompositeOperation='source-over';
+ for(let i=0;i<z.p.length;i++){let p=z.p[i],dim=famFocus>=0&&p.f!==famFocus?.22:1,wag=Math.sin(time*(8+6*p.a[0])+p.f+i)*3.5+5*p.u;
+  ctx.globalAlpha=dim;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.d);
+  ctx.fillStyle=col(p.f,58,.85);ctx.beginPath();ctx.moveTo(-6,0);ctx.quadraticCurveTo(-11,wag*.4,-17,-5+wag);ctx.lineTo(-15,wag*.5);ctx.lineTo(-17,5+wag);ctx.quadraticCurveTo(-11,wag*.4,-6,0);ctx.fill();
+  let bgr=ctx.createLinearGradient(0,-5,0,5);bgr.addColorStop(0,col(p.f,82));bgr.addColorStop(1,col(p.f,48));ctx.fillStyle=bgr;ctx.beginPath();ctx.ellipse(0,0,9,4.3,0,0,7);ctx.fill();
+  ctx.fillStyle=col(p.f,75,.7);ctx.beginPath();ctx.moveTo(-3,-3.6);ctx.quadraticCurveTo(0,-8,3,-3.8);ctx.fill();
+  ctx.fillStyle='#03121e';ctx.beginPath();ctx.arc(4.6,-1,1.5,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.8)';ctx.beginPath();ctx.arc(5,-1.4,.5,0,7);ctx.fill();ctx.restore()}
+ ctx.globalAlpha=1;
+ // selection reticle
+ ctx.save();ctx.translate(q.x,q.y);ctx.rotate(time*.8);ctx.strokeStyle=pick>=0?'#fff':'rgba(255,255,255,.75)';ctx.lineWidth=2/cam.z;for(let a=0;a<4;a++){ctx.beginPath();ctx.arc(0,0,16,a*Math.PI/2+.2,a*Math.PI/2+1.25);ctx.stroke()}ctx.restore();
+ // effects
+ ctx.globalCompositeOperation='lighter';
+ fx=fx.filter(e=>time-e.t<(e.k==='ripple'?1.4:.45));
+ for(let e of fx){let u=(time-e.t)/(e.k==='ripple'?1.4:.45);
+  if(e.k==='burst'){ctx.strokeStyle=`rgba(255,226,150,${.55*(1-u)})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(e.x,e.y,3+9*u,0,7);ctx.stroke();for(let j=0;j<5;j++){let an=j*1.256+e.f,r=4+10*u;ctx.fillStyle=col(e.f,75,1-u);ctx.beginPath();ctx.arc(e.x+Math.cos(an)*r,e.y+Math.sin(an)*r,1.6*(1-u)+.4,0,7);ctx.fill()}}
+  else{for(let j=0;j<3;j++){let v=clamp(u-j*.15,0,1);ctx.strokeStyle=`rgba(255,206,113,${.7*(1-v)})`;ctx.lineWidth=2;ctx.beginPath();ctx.arc(e.x,e.y,10+70*v,0,7);ctx.stroke()}}}
+ ctx.globalCompositeOperation='source-over';
+ // vignette + archive tint (screen space)
+ ctx.setTransform(k,0,0,k,0,0);let vg2=ctx.createRadialGradient(450,300,200,450,300,560);vg2.addColorStop(0,'rgba(0,0,0,0)');vg2.addColorStop(1,'rgba(0,4,10,.55)');ctx.fillStyle=vg2;ctx.fillRect(0,0,900,600);
+ if(!live){ctx.fillStyle='rgba(120,90,220,.08)';ctx.fillRect(0,0,900,600);ctx.fillStyle='rgba(225,215,255,.9)';ctx.font='600 16px system-ui';ctx.textAlign='right';ctx.fillText('SNAPSHOT · GENERATION '+z.g,885,585);ctx.textAlign='left'}
+ if(cam.z>1.01){ctx.fillStyle='rgba(200,230,240,.75)';ctx.font='600 13px system-ui';ctx.fillText(cam.z.toFixed(1)+'×',16,585)}
+ brain(q,z);
+ let now=G.performance?performance.now():0;if(now-lastUI>140||!run||dirty){lastUI=now;ui(z,q)}
+ if(dirty)graph()}
+function nearest(z,p){let r=35+200*p.a[1],best=r*r,X=0,Y=0,b=-1;for(let j=0;j<z.l.length;j++){let q2=z.l[j],x=wrap(q2.x-p.x,900),y=wrap(q2.y-p.y,600),d=x*x+y*y;if(d<best){best=d;b=j;X=x;Y=y}}return b<0?null:{X,Y,best,r}}
+// the swimmer's brain: inputs -> 4 tanh units -> turn
+function brain(q,z){let c=$('brain'),cw=fitCanvas(c,300,150),x=c.getContext('2d'),k=cw/300,a=q.a,t=nearest(z,q);
+ let L=0,F=0,D=0;if(t){let an=Math.atan2(t.Y,t.X)-q.d;L=Math.sin(an);F=Math.cos(an);D=1-Math.sqrt(t.best)/t.r}
+ let inp=[L,F,D,q.u],hid=[],out=a[26];for(let j=2,h=0;j<26;j+=6,h++){hid[h]=Math.tanh(a[j]*L+a[j+1]*F+a[j+2]*D+a[j+3]*q.u+a[j+4]);out+=a[j+5]*hid[h]}out=Math.tanh(out);
+ x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,300,150);
+ let ix=46,hx=150,ox=256,iy=i=>24+i*34,hy=i=>24+i*34,oy=75,names=['SIDE','AHEAD','NEAR','TURN'];
+ x.lineCap='round';
+ for(let h=0;h<4;h++)for(let i=0;i<4;i++){let w=a[2+h*6+i],act=Math.abs(inp[i]);x.strokeStyle=w>=0?`rgba(111,227,200,${.12+.6*act})`:`rgba(255,138,138,${.12+.6*act})`;x.lineWidth=.6+Math.min(3.2,Math.abs(w)*.9);x.beginPath();x.moveTo(ix,iy(i));x.bezierCurveTo(ix+50,iy(i),hx-50,hy(h),hx,hy(h));x.stroke()}
+ for(let h=0;h<4;h++){let w=a[2+h*6+5];x.strokeStyle=w>=0?`rgba(111,227,200,${.15+.6*Math.abs(hid[h])})`:`rgba(255,138,138,${.15+.6*Math.abs(hid[h])})`;x.lineWidth=.6+Math.min(3.2,Math.abs(w)*.9);x.beginPath();x.moveTo(hx,hy(h));x.bezierCurveTo(hx+45,hy(h),ox-45,oy,ox,oy);x.stroke()}
+ const node=(px,py,v,r,lab,al)=>{let g=x.createRadialGradient(px,py,0,px,py,r*2.4);g.addColorStop(0,v>=0?`rgba(111,227,200,${.25+.6*Math.abs(v)})`:`rgba(255,138,138,${.25+.6*Math.abs(v)})`);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.beginPath();x.arc(px,py,r*2.4,0,7);x.fill();x.fillStyle='#0b1a27';x.strokeStyle=v>=0?'#6fe3c8':'#ff8a8a';x.lineWidth=1.5;x.beginPath();x.arc(px,py,r,0,7);x.fill();x.stroke();if(lab){x.fillStyle='#9fb3c2';x.font='600 9px system-ui';x.textAlign=al;x.fillText(lab,al==='right'?px-r-5:px+r+5,py+3)}};
+ inp.forEach((v,i)=>node(ix,iy(i),v,7,names[i],'right'));hid.forEach((v,h)=>node(hx,hy(h),v,8,''));node(ox,oy,out,10,out>.05?'TURN →':out<-.05?'← TURN':'STRAIGHT','left');
+ x.fillStyle='#62798b';x.font='600 8.5px system-ui';x.textAlign='center';x.fillText('SENSES',ix,146);x.fillText('4 NEURONS',hx,146);x.fillText('STEER',ox,146);x.textAlign='left'}
+function ui(z,q){
+ let cyc=z.t/T,R2=12,C=2*Math.PI*R2;
+ $('stats').innerHTML=`<div class=chip><span>Generation</span><b>${z.g}</b></div><div class="chip cyc"><svg viewBox="0 0 30 30"><circle cx=15 cy=15 r=${R2} fill=none stroke="#1d3446" stroke-width=4 /><circle cx=15 cy=15 r=${R2} fill=none stroke="#6fe3c8" stroke-width=4 stroke-linecap=round stroke-dasharray="${C*cyc} ${C}" transform="rotate(-90 15 15)"/></svg><div><span>Cycle</span><b>${Math.floor(z.t/6)}%</b></div></div><div class="chip fm"><span>Families</span><b>${fams(z)}</b></div><div class=chip><span>Mean haul</span><b>${avg(z.p,p=>p.k).toFixed(2)}</b></div>`;
+ let st=view>=0?'ARCHIVE':run?'EVOLVING':'PAUSED';$('status').textContent=st;let pl=$('pill');if(pl.className!==undefined)pl.className='pill '+(st==='ARCHIVE'?'ar':st==='EVOLVING'?'ev':'pa');
+ let m=view>=0?'history':run?'live':'paused';for(let b of qa('#mode button'))b.classList.toggle('on',b.dataset.m===m);
+ for(let b of qa('#worldSeg button'))b.classList.toggle('on',b.dataset.w===s.w);
+ $('follow').classList?.toggle('on',cam.follow);
+ // inspector
+ $('insKind').textContent=pick<0?'CURRENT LEADER':'SELECTED SWIMMER';$('insName').textContent='Family '+(q.f+1);
+ $('insSub').textContent=pick<0?'Highest selection score right now':'Tap empty water to drop lights near it';
+ let sw=$('insSw');if(sw.style){sw.style.background=`linear-gradient(135deg,${col(q.f,80)},${col(q.f,50)})`;sw.style.color=col(q.f,60)}
+ let sp=.65+2.1*q.a[0],vr=35+200*q.a[1],tr=(n,v,frac,c)=>`<div class=trait><span>${n}</span><b>${v}</b><div class=bar><div style="width:${clamp(frac,0,1)*100}%;background:${c}"></div></div></div>`;
+ $('traits').innerHTML=tr('LIGHTS',q.k,q.k/Math.max(1,...z.p.map(p=>p.k)),'#ffce71')+tr('SPEED',sp.toFixed(2),q.a[0],'#6fe3c8')+tr('VISION',Math.round(vr),q.a[1],'#b9a4ff')+tr('SCORE',score(q).toFixed(2),(score(q)+2)/Math.max(3,...z.p.map(p=>score(p)+2)),'#ff8a8a');
+ $('insFam').textContent=famFocus===q.f?'Clear spotlight':'Spotlight family '+(q.f+1);
+ // families
+ let cnt=new Map();for(let p of z.p)cnt.set(p.f,(cnt.get(p.f)||0)+1);let fl=[...cnt].sort((a,b)=>b[1]-a[1]);
+ $('famCount').textContent=fl.length+' of 160 lines alive';
+ $('famStrip').innerHTML=fl.map(([f,n])=>`<div title="Family ${f+1}: ${n}" style="width:${n/N*100}%;background:${col(f,62)};opacity:${famFocus<0||famFocus===f?1:.25}"></div>`).join('');
+ $('famList').innerHTML=fl.slice(0,6).map(([f,n])=>`<button class="fam${famFocus===f?' on':''}" data-f=${f}><i style="background:${col(f,65)};box-shadow:0 0 10px ${col(f,60)}"></i><div><b>Family ${f+1}</b> <small>${n} swimmers</small><div class=bar><div style="width:${n/fl[0][1]*100}%;background:${col(f,62)}"></div></div></div><small>${(n/N*100).toFixed(0)}%</small></button>`).join('');
+ for(let b of qa('#famList .fam'))b.onclick=()=>{let f=+b.dataset.f;famFocus=famFocus===f?-1:f;toast(famFocus<0?'Spotlight off':'Spotlight on family '+(f+1))};
+ // notes, sliders, timeline
+ $('notes').innerHTML=(z.notes.length?z.notes:['G1 · A new world with 160 founding families.']).map(n=>{let i=n.indexOf(' · ');return `<li><b>${n.slice(0,i)}</b>${n.slice(i+3)}</li>`}).join('');
+ $('count').value=s.n;$('chance').value=s.m+'%';$('seek').max=H.length;$('seek').value=view<0?H.length:view;
+ $('stamp').textContent=(view<0?'Live world':'Snapshot')+' · Generation '+z.g+' · '+z.w+' · '+z.n+' lights';
+ if(s.g!==shownG){if(shownG&&s.g===shownG+1&&H.length)toast('Generation '+(s.g-1)+' complete · mean haul '+avg(H[H.length-1].p,p=>p.k).toFixed(2));shownG=s.g;dirty=true}}
+// history chart: mean haul (gold), families (mint), interventions (lavender), click to time-travel
+let plotPts=[];
+function graph(){let c=$('plot'),cw=fitCanvas(c,900,230),x=c.getContext('2d'),k=cw/900,css=(c.getBoundingClientRect?.().width)||900,u=clamp(560/css,1,2.4),a=H.map(z=>avg(z.p,p=>p.k)),fa=H.map(fams),m=Math.max(1,...a),P={l:40+12*u,r:32+12*u,t:18*u,b:22+14*u},W2=900-P.l-P.r,H2=230-P.t-P.b;
+ x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,900,230);x.font=`600 ${11*u}px system-ui`;x.fillStyle='#62798b';x.strokeStyle='rgba(98,121,139,.25)';x.lineWidth=1;
+ for(let i=0;i<=4;i++){let y=P.t+H2*i/4;x.beginPath();x.moveTo(P.l,y);x.lineTo(900-P.r,y);x.stroke();x.textAlign='right';x.fillText((m*(1-i/4)).toFixed(1),P.l-8,y+4);x.textAlign='left';x.fillStyle='#4f8f80';x.fillText(Math.round(160*(1-i/4)),900-P.r+8,y+4);x.fillStyle='#62798b'}
+ if(u<1.5){x.save();x.translate(14,P.t+H2/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillStyle='#c9a85a';x.fillText('MEAN LIGHTS',0,0);x.restore()}
+ if(!a.length){x.textAlign='center';x.fillStyle='#9fb3c2';x.font='600 14px system-ui';x.fillText('The chart starts when generation 1 completes',450,120);x.textAlign='left';dirty=false;plotPts=[];return}
+ let X=i=>P.l+(a.length<2?W2/2:i*W2/(a.length-1)),Y=v=>P.t+H2-v*H2/m,Yf=v=>P.t+H2-v*H2/160;
+ // generation labels
+ x.textAlign='center';let stepL=Math.max(1,Math.ceil(a.length/(u>1.5?5:10)));for(let i=0;i<a.length;i+=stepL)x.fillText('G'+H[i].g,X(i),230-P.b+14*u);if(u<1.5)x.fillText('COMPLETED GENERATION',450,230-1);x.textAlign='left';
+ // interventions (from field notes)
+ let marks=new Set();for(let z of [s,...H])for(let n of z.notes){let g=+n.slice(1,n.indexOf(' '));if(!/founding families remain/.test(n))marks.add(g)}
+ x.strokeStyle='rgba(185,164,255,.55)';x.setLineDash?.([3,4]);for(let g of marks){let i=H.findIndex(z=>z.g===g);if(i>=0){x.beginPath();x.moveTo(X(i),P.t);x.lineTo(X(i),P.t+H2);x.stroke()}}x.setLineDash?.([]);
+ // families line
+ x.strokeStyle='rgba(111,227,200,.8)';x.lineWidth=2;x.beginPath();fa.forEach((v,i)=>i?x.lineTo(X(i),Yf(v)):x.moveTo(X(i),Yf(v)));x.stroke();
+ // gold area + line
+ let gr=x.createLinearGradient(0,P.t,0,P.t+H2);gr.addColorStop(0,'rgba(255,206,113,.35)');gr.addColorStop(1,'rgba(255,206,113,0)');x.fillStyle=gr;x.beginPath();x.moveTo(X(0),P.t+H2);a.forEach((v,i)=>x.lineTo(X(i),Y(v)));x.lineTo(X(a.length-1),P.t+H2);x.closePath();x.fill();
+ x.strokeStyle='#ffce71';x.lineWidth=3;x.lineJoin='round';x.beginPath();a.forEach((v,i)=>i?x.lineTo(X(i),Y(v)):x.moveTo(X(i),Y(v)));x.stroke();
+ plotPts=a.map((v,i)=>({x:X(i),y:Y(v),v,f:fa[i],g:H[i].g}));
+ plotPts.forEach((p,i)=>{let on=i===view,hv=i===hover;x.fillStyle=on?'#b9a4ff':'#ffce71';x.beginPath();x.arc(p.x,p.y,(on||hv?6:2.8)*Math.sqrt(u),0,7);x.fill();if(on){x.strokeStyle='#fff';x.lineWidth=2;x.stroke()}});
+ x.fillStyle='#fff';x.font=`600 ${12*u}px system-ui`;x.fillText('Peak '+m.toFixed(2),P.l+6,P.t+12*u);dirty=false}
+{let c=$('plot');const idx=e=>{let r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*900;let b=-1,d=1e9;plotPts.forEach((p,i)=>{let dd=Math.abs(p.x-px);if(dd<d){d=dd;b=i}});return{b,r}};
+ c.onpointermove=e=>{let{b,r}=idx(e),t=$('tip');if(b<0){t.style.opacity=0;return}let p=plotPts[b];hover=b;dirty=true;t.style.opacity=1;t.style.left=p.x/900*r.width+'px';t.style.top=p.y/230*r.height+'px';t.innerHTML=`<b>Generation ${p.g}</b> · ${p.v.toFixed(2)} lights · ${p.f} families`};
+ c.onpointerleave=()=>{hover=-1;dirty=true;$('tip').style.opacity=0};
+ c.onclick=e=>{let{b}=idx(e);if(b<0)return;clearInterval(timer);pause(true);view=b;pick=-1;toast('Snapshot · generation '+plotPts[b].g)};}
+
+// =============================================================== STARTUP + LOOP (watchdog keeps a visible error panel; saves are never erased)
 try{restore(localStorage.getItem(K))}catch{fresh()}
-setInterval(checkpoint,30000);addEventListener('pagehide',checkpoint);let last=performance.now(),credit=0;function frame(t){credit+=Math.min(100,t-last)*.03*+$('speed').value;last=t;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--}credit=run?Math.min(credit,100):0;draw();$("boot").hidden=true;requestAnimationFrame(frame)}draw();requestAnimationFrame(frame)
+pause(false);
+setInterval(checkpoint,30000);addEventListener('pagehide',checkpoint);
+let last=G.performance?performance.now():0,credit=0;
+function frame(t){credit+=Math.min(100,t-last)*.03*+$('speed').value;time+=Math.min(100,t-last)/1000;last=t;let end=performance.now()+14;while(run&&credit>=1&&performance.now()<end){tick();credit--}credit=run?Math.min(credit,100):0;draw();frames++;requestAnimationFrame(frame)}
+draw();requestAnimationFrame(frame);
+setTimeout(()=>{if(frames<3&&!G.__genesisError){let b=$('boot');b.hidden=false;b.innerHTML='<b>The aquarium has not started.</b> Your saved world is safe.<pre>Frames drawn: '+frames+' · canvas '+$('sea').width+'×'+$('sea').height+' · tick '+s.t+'</pre><button onclick="location.reload()">Retry</button>'}},3000);
 </script></html>
