@@ -1,11 +1,12 @@
 name: Genesis Tribes (Godot)
 on:
   push:
-    branches: [civ]
+    branches: [civ, main]
     paths: ['civ/**', '.github/workflows/civ.yml']
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 env:
   GODOT: 4.4.1
 jobs:
@@ -53,6 +54,11 @@ jobs:
           git config user.name "genesis-ci" && git config user.email "ci@users.noreply.github.com"
           git add -A && git commit -qm "Web build of ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" civ-web
+      - name: Republish the website with the new build
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run web-lab.yml --ref main -R "$GITHUB_REPOSITORY"
   ios:
     runs-on: macos-15
     timeout-minutes: 40
