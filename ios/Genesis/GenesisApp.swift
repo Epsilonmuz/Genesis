@@ -7,7 +7,7 @@ struct GenesisApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootView()
                 .environmentObject(sim)
                 .preferredColorScheme(.dark)
                 .tint(.gMint)

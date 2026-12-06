@@ -1,6 +1,11 @@
 # Genesis for iPhone
 
-A native iPhone version of Genesis (Epsilonmuz/Genesis): the same evolving swimmers, rebuilt to use the phone's CPU cores and GPU.
+A native iPhone version of Genesis (Epsilonmuz/Genesis), with two modes:
+
+- **Aquarium** (opens first): the repo's own `index.html` (Genesis 4: growing brains, species, language, sound, voice, breakthroughs, missions) bundled into the app and run in WebKit. The project references `../index.html` directly, so every change to the web page ships in the next app build. A small bridge (`UI/AquariumView.swift`) adds iPhone speech voices, sound with the silent switch on, haptics for breakthroughs, and saving worlds to Files. The page only uses the bridge when `window.webkit.messageHandlers.genesis` exists; in browsers nothing changes.
+- **⚡ Swarm**: the native Swift + Metal engine below, for giant classic swarms. Switch with the ⚡ Swarm button in the tank and the lavender fish button beside the speeds. The swarm pauses while the aquarium plays.
+
+Player manual with screenshots: [docs/MANUAL.md](../docs/MANUAL.md).
 
 ## Open it
 1. Unzip, then double-click **Genesis.xcodeproj**. Xcode opens with all the code in place.

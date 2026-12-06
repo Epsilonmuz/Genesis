@@ -21,6 +21,8 @@ Branch `ios-app`. Native Swift + Metal app in `ios/`. Owner: Edison (Epsilon Sou
 | `Engine/Simulation.swift` | Sim thread (8 ms timer), speed/credit, MAX, thermal back-off, UI publishing, saves, smoke mode |
 | `Engine/SaveFile.swift` | `.genesis` binary saves; also reads older JSON and web-page downloads (`WebImport.swift`) |
 | `Render/Renderer.swift` + `Render/Shaders.metal` | MTKView renderer: background, trails, lights, swimmers, rings; draws GPU worlds straight from sim buffers |
+| `UI/RootView.swift` | Chooses Aquarium (default) or Swarm; smoke tests always open Swarm |
+| `UI/AquariumView.swift` | WKWebView running the bundled repo `index.html`; bridge messages `say`, `hush`, `buzz`, `save`, `swarm` from `window.webkit.messageHandlers.genesis` |
 | `UI/*` | SwiftUI: top bar, controls, inspector + brain view, Lab, Insights |
 
 Struct layouts shared between Swift and Metal (`FishInstance` 40 B, `LightInstance` 16 B, `RingInstance` 32 B, `Uniforms` 48 B, `SimParams` 80 B) must change together on both sides.
@@ -35,3 +37,4 @@ Struct layouts shared between Swift and Metal (`FishInstance` 40 B, `LightInstan
 | Date | Who | Branch | Claim | Result |
 |---|---|---|---|---|
 | 2026-12-05 | Claude | `ios-app` | Native app, CPU engine, Metal renderer, GPU engine (65k–1M), CI build + simulator smoke test | Builds clean with Xcode 26.3 (0 errors). Not yet run on a physical iPhone. |
+| 2026-12-06 | Claude | `genesis-all` | Genesis 4 aquarium in the app (bundled `index.html` + native voice, haptics, Files saving), Swarm/Aquarium switch, CI aquarium screenshot and trace | See the CI run on `genesis-all`. Not yet run on a physical iPhone. |

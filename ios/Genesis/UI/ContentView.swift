@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var sim: Simulation
+    var openAquarium: () -> Void = {}
     @State private var camera = Camera()
     @State private var following = false
     @State private var showLab = false
@@ -27,7 +28,7 @@ struct ContentView: View {
                     InspectorCard(card: card, following: $following, camera: camera)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                ControlBar(showLab: $showLab, showInsights: $showInsights, following: $following, camera: camera)
+                ControlBar(showLab: $showLab, showInsights: $showInsights, following: $following, camera: camera, openAquarium: openAquarium)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 4)
@@ -136,6 +137,7 @@ struct ControlBar: View {
     @Binding var showInsights: Bool
     @Binding var following: Bool
     let camera: Camera
+    var openAquarium: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 10) {
@@ -151,6 +153,14 @@ struct ControlBar: View {
                     }
                     .accessibilityLabel(s == .max ? "Maximum speed" : "Speed \(s.rawValue) times")
                 }
+                Button(action: openAquarium) {
+                    Image(systemName: "fish.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .frame(width: 44, height: 34)
+                        .foregroundStyle(Color.gBg)
+                        .background(Color.gLav, in: Capsule())
+                }
+                .accessibilityLabel("Back to the talking aquarium")
             }
             HStack(spacing: 10) {
                 Button { sim.running.toggle() } label: {

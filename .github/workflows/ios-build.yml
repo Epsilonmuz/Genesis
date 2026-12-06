@@ -4,8 +4,8 @@ name: iOS build
 # Unsigned: this proves the code builds. Installing on a phone still needs signing (see ios/README.md).
 on:
   push:
-    branches: [ios-app]
-    paths: ['ios/**', '.github/workflows/ios-build.yml']
+    branches: [ios-app, genesis-all]
+    paths: ['ios/**', 'index.html', '.github/workflows/ios-build.yml']
   workflow_dispatch:
 
 jobs:
@@ -46,6 +46,7 @@ jobs:
           fi
           W=$(grep -c ": warning: " build.log || true)
           echo "::notice title=Result::exit $STATUS, $COUNT errors, $W warnings"
+          [ $STATUS -eq 0 ] && { test -f build/Build/Products/Release-iphoneos/Genesis.app/index.html && echo "::notice title=Aquarium page::bundled ($(wc -c < build/Build/Products/Release-iphoneos/Genesis.app/index.html) bytes)" || { echo "::error::index.html is missing from the app bundle"; exit 1; }; }
           exit $STATUS
 
       - name: Keep the unsigned app
@@ -116,6 +117,15 @@ jobs:
             limit 20 xcrun simctl terminate "$UDID" $BUNDLE > /dev/null 2>&1
             echo "::notice title=Smoke $POP::$(tr -d '\n' < results/smoke-$POP.json 2>/dev/null) || trace: $(tail -c 700 results/trace-$POP.txt 2>/dev/null | tr '\n' ' ')"
           }
+          # The talking aquarium (default mode, no smoke flag): screenshot it and read its trace.
+          step "launch aquarium"
+          limit 40 xcrun simctl launch --terminate-running-process "$UDID" $BUNDLE > /dev/null 2>&1
+          sleep 20
+          limit 30 xcrun simctl io "$UDID" screenshot results/aquarium.png > /dev/null 2>&1 || step "aquarium screenshot failed"
+          DATA=$(limit 30 xcrun simctl get_app_container "$UDID" $BUNDLE data 2>/dev/null)
+          [ -n "$DATA" ] && { cp "$DATA/Documents/trace.txt" results/trace-aquarium.txt 2>/dev/null; rm -f "$DATA/Documents/trace.txt"; }
+          limit 20 xcrun simctl terminate "$UDID" $BUNDLE > /dev/null 2>&1
+          echo "::notice title=Aquarium::$(grep aquarium results/trace-aquarium.txt 2>/dev/null | tr '\n' ' ' | tail -c 600)"
           run_one 160 45      # warm-up: first launch compiles shaders and fills caches
           for POP in 1024 16384 262144 1048576; do run_one $POP 27; done
           find ~/Library/Logs/DiagnosticReports -maxdepth 2 -name 'Genesis*' -mmin -30 -exec cp {} results/ \; 2>/dev/null
