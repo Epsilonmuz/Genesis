@@ -30,9 +30,9 @@ jobs:
           ! grep -qE "SCRIPT ERROR|Parse Error" import.log
       - name: Simulation tests
         run: |
-          set -o pipefail
-          timeout 600 ./godot --headless --path civ -s res://tests/run_tests.gd 2>&1 | tee test.log
-          grep -E "STAT|PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error" test.log | head -60 | while IFS= read -r l; do echo "::notice title=test::$l"; done
+          timeout 600 ./godot --headless --path civ -s res://tests/run_tests.gd > test.log 2>&1 || true
+          cat test.log | tail -80
+          grep -E "STAT|PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error|ERROR|at:" test.log | head -45 | while IFS= read -r l; do echo "::notice title=test::$l"; done
           grep -q "RESULT ALL PASSED" test.log
       - name: Load the game scene headless (runtime errors show here)
         run: |
