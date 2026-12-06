@@ -1,5 +1,9 @@
 # Genesis
 
+## [Launch Genesis Minds](https://epsilonmuz.github.io/Genesis/minds.html)
+
+Watch abstract agents evolve a shared code, test their coordination and teach a symbol. [Experiment guide and research](docs/MINDS.md)
+
 ## [▶ Open Genesis Web Lab](https://epsilonmuz.github.io/Genesis/)
 
 [Jump to Field Station](https://epsilonmuz.github.io/Genesis/#fieldCard) · [Download the standalone aquarium](https://raw.githubusercontent.com/Epsilonmuz/Genesis/main/index.html) · [Deployment status](https://github.com/Epsilonmuz/Genesis/actions/workflows/web-lab.yml)
