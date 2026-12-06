@@ -113,7 +113,7 @@ final class Simulation: ObservableObject {
 
     /// `-GenesisSmokeTest <population>`: start a fresh seeded world at MAX speed and write
     /// Documents/smoke.json after 20 s. Used by the GitHub simulator check.
-    private static var smokePopulation: Int? {
+    static var smokePopulation: Int? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-GenesisSmokeTest"), i + 1 < args.count else { return nil }
         return Int(args[i + 1])
