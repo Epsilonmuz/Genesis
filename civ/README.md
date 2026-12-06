@@ -19,7 +19,7 @@ To open it yourself: install Godot 4.4, open `civ/project.godot`.
 ## Play
 
 - **On a Mac:** install Godot 4.4.1, open `civ/project.godot`, press Play (F5).
-- **In a browser:** the `civ-web` branch holds the exported page. It must be served over HTTPS (or `localhost`); opening `index.html` from disk does not work. Add `?seed=1234` to the address to pick an island.
+- **In a browser or on iPhone Safari:** https://epsilonmuz.github.io/Genesis/tribes/ (add it to the Home Screen for full screen). The site is rebuilt whenever the game changes on main. The `civ-web` branch holds the exported page. It must be served over HTTPS (or `localhost`); opening `index.html` from disk does not work. Add `?seed=1234` to the address to pick an island.
 - **On iPhone:** download the `GenesisTribes-ios-xcode-project` artifact from the latest Actions run, open `GenesisTribes.xcodeproj` in Xcode, choose your Apple ID team under Signing, plug in the phone and press Run.
 
 ## Controls
