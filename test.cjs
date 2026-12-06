@@ -10,6 +10,19 @@ function page(code,extra={}){const elements={},document={getElementById:id=>elem
  const ctx={assert,performance,document,localStorage:{},addEventListener:noop,setInterval:noop,clearInterval:noop,setTimeout:noop,clearTimeout:noop,requestAnimationFrame:noop,confirm:()=>true,alert:noop,console,URL,Blob,...extra}
  vm.createContext(ctx);vm.runInContext(SEED+code,ctx);return ctx}
 
+// Paired untrained baseline. Each condition starts from the same seed.
+if(process.argv.includes('--cue-baseline')){
+ console.log('seed,positive,negative,silent');
+ for(let seed=1;seed<=12;seed++){
+  const counts=[1,-1,0].map(v=>vm.runInContext(`
+   __seed=${seed};fresh4(40);sync();fieldUI();beginTrial(${v});
+   for(let i=0;i<120;i++)tick();
+   results[0].d`,page(src)));
+  console.log([seed,...counts].join(','));
+ }
+ process.exit(0);
+}
+
 // ---------------------------------------------------------------- 1. old saves keep behaving exactly like the original engine
 let baseline=null;try{baseline=grab(execSync('git show 9353c7e:index.html',{cwd:__dirname,encoding:'utf8',stdio:['ignore','pipe','ignore']}))}catch{}
 if(baseline){
@@ -148,3 +161,26 @@ setLang('es');lastUI=0;btKey=msKey='';draw();setLang('en')
  lastUI=0;btKey=msKey=treeKey=hofKey=wordsKey='';draw();setLang('es');draw();setLang('en');fresh()}
 console.log('PASS: classic engine (identical to the original), Genesis 4 engine, saves, languages and UI paths with a stubbed DOM. Real browser checks still required.')
 `,C)
+
+// Field station regression checks.
+{
+ const ctx=page(src);
+ vm.runInContext(`fieldUI();
+ const seedBefore=__seed;
+ const seq=fieldScore(Array(70).fill(s)),bytes=fieldMidi(seq);
+ assert.equal(seq.length,64);
+ assert.equal(bytes[12]*256+bytes[13],96);
+ assert.equal(bytes[20]*256+bytes[21],bytes.length-22);
+ assert.equal(bytes[bytes.length-2],47);
+ assert.equal(__seed,seedBefore);
+ beginTrial(-1);assert.equal(s.hand.v,-1);
+ for(let i=0;i<120;i++)tick();
+ assert.equal(results.length,1);assert.equal(results[0].v,-1);
+ beginTrial(0);assert.equal(s.hand,null);
+ for(let i=0;i<120;i++)tick();
+ assert.equal(results.length,2);
+ beginTrial(1);s.hand=null;tick();assert.equal(trial,null);assert.equal(results.length,2);
+ setLang('es');fieldUI();assert.equal($('fieldTitle').textContent,'ESTACIÓN DE CAMPO');
+ cam.z=3;draw();`,ctx);
+ console.log('ok   field station, cues, interruption, MIDI, language and zoom');
+}
