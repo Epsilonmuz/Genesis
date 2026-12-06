@@ -1,0 +1,26 @@
+; Genesis Tribes: a learning civilization on a low-poly island (Godot 4.4)
+
+config_version=5
+
+[application]
+
+config/name="Genesis Tribes"
+config/description="A guiding-god game: tribes of people with learning brains live, gather, build and discover on an island."
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+textures/vram_compression/import_etc2_astc=true

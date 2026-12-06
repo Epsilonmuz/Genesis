@@ -1,0 +1,91 @@
+name: Genesis Tribes (Godot)
+on:
+  push:
+    branches: [civ]
+    paths: ['civ/**', '.github/workflows/civ.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GODOT: 4.4.1
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot and export templates
+        run: |
+          set -e
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}-stable/Godot_v${GODOT}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT}-stable_linux.x86_64" godot && chmod +x godot
+          curl -sSL -o tpl.tpz "https://github.com/godotengine/godot/releases/download/${GODOT}-stable/Godot_v${GODOT}-stable_export_templates.tpz"
+          mkdir -p tpl ~/.local/share/godot/export_templates/${GODOT}.stable
+          unzip -q tpl.tpz -d tpl && mv tpl/templates/* ~/.local/share/godot/export_templates/${GODOT}.stable/
+          ./godot --version
+      - name: Import project (script errors show here)
+        run: |
+          ./godot --headless --path civ --import 2>&1 | tee import.log || true
+          grep -E "SCRIPT ERROR|Parse Error|ERROR:" import.log | head -30 | while IFS= read -r l; do echo "::error title=import::$l"; done
+          ! grep -qE "SCRIPT ERROR|Parse Error" import.log
+      - name: Simulation tests
+        run: |
+          timeout 600 ./godot --headless --path civ -s res://tests/run_tests.gd > test.log 2>&1 || true
+          cat test.log | tail -80
+          grep -E "STAT|PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error|ERROR|at:" test.log | head -45 | while IFS= read -r l; do echo "::notice title=test::$l"; done
+          grep -q "RESULT ALL PASSED" test.log
+      - name: Load the game scene headless (runtime errors show here)
+        run: |
+          timeout 120 ./godot --headless --path civ --quit-after 600 2>&1 | tee run.log || true
+          grep -E "SCRIPT ERROR|ERROR:|Parse Error" run.log | grep -v "RenderingServer\|rendering\|GL" | head -30 | while IFS= read -r l; do echo "::warning title=run::$l"; done
+          echo "::notice title=run::$(grep -cE 'SCRIPT ERROR' run.log) script errors while running 600 frames"
+      - name: Export for the web
+        run: |
+          mkdir -p build/web
+          ./godot --headless --path civ --export-release "Web" ../build/web/index.html 2>&1 | tail -20
+          ls -la build/web
+          test -f build/web/index.wasm
+          echo "::notice title=web::$(du -sh build/web | cut -f1) web build"
+      - name: Publish the web build to the civ-web branch
+        run: |
+          cd build/web
+          git init -q && git checkout -q -b civ-web
+          git config user.name "genesis-ci" && git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "Web build of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" civ-web
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot and export templates
+        run: |
+          set -e
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}-stable/Godot_v${GODOT}-stable_macos.universal.zip"
+          unzip -q godot.zip
+          curl -sSL -o tpl.tpz "https://github.com/godotengine/godot/releases/download/${GODOT}-stable/Godot_v${GODOT}-stable_export_templates.tpz"
+          mkdir -p tpl "$HOME/Library/Application Support/Godot/export_templates/${GODOT}.stable"
+          unzip -q tpl.tpz -d tpl && mv tpl/templates/* "$HOME/Library/Application Support/Godot/export_templates/${GODOT}.stable/"
+      - name: Export the Xcode project
+        run: |
+          G="Godot.app/Contents/MacOS/Godot"
+          "$G" --headless --path civ --import >/dev/null 2>&1 || true
+          mkdir -p build/ios
+          "$G" --headless --path civ --export-release "iOS" ../build/ios/GenesisTribes.ipa 2>&1 | tail -30
+          ls -la build/ios
+      - name: Build for iPhone (unsigned)
+        run: |
+          cd build/ios
+          P=$(ls -d *.xcodeproj | head -1)
+          echo "::notice title=ios::Xcode project $P"
+          set -o pipefail
+          xcodebuild -project "$P" -scheme "${P%.xcodeproj}" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tail -40
+          echo "::notice title=ios::unsigned iPhone build OK"
+      - name: Keep the Xcode project
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GenesisTribes-ios-xcode-project
+          path: build/ios
+          retention-days: 14
