@@ -1319,7 +1319,7 @@ func _discover() -> void:
 
 func _announce(t: Dictionary, kind: String, name: String, desc: String, who: Person) -> void:
     # a breakthrough that is not an idea: a new way of thinking, a step of culture, a discovery, a bond between tribes, a secret
-    var mine := chosen < 0 or t.id == chosen
+    var mine: bool = chosen < 0 or t.id == chosen
     if not mine:
         return   # the rivals' inner lives are news in the feed, not a card
     faith = minf(FAITH_MAX, faith + 8.0)
