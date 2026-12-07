@@ -103,10 +103,14 @@ func _fit_ui() -> void:
 
 
 var hq := false       # Forward+ on the iPhone's Metal GPU (or a desktop): ambient occlusion, bounce light, volumetric fog
+var phone_web := false  # a phone's browser: lighter scenery, slightly lower resolution
 
 
 func _ready() -> void:
     hq = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+    phone_web = OS.has_feature("web_ios") or OS.has_feature("web_android")
+    if phone_web:
+        get_viewport().scaling_3d_scale = 0.8
     if OS.has_feature("ios"):
         Engine.max_fps = 120   # ProMotion
     get_tree().root.size_changed.connect(_fit_ui)
@@ -239,7 +243,7 @@ void sky() {
     env.adjustment_contrast = 1.06
     sun = DirectionalLight3D.new()
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 110.0
+    sun.directional_shadow_max_distance = 70.0 if OS.has_feature("web_ios") or OS.has_feature("web_android") else 110.0
     sun.light_energy = 1.2
     sun.shadow_blur = 1.2
     if hq:
@@ -987,7 +991,7 @@ void fragment() {
     var gc: Array = []
     var fx: Array = []
     var fc: Array = []
-    var tries := 9000 if hq else 4000
+    var tries := 9000 if hq else (1500 if phone_web else 4000)
     var petals := [Color(1, 1, 0.95), Color(1.0, 0.85, 0.3), Color(1.0, 0.55, 0.7), Color(0.7, 0.6, 1.0), Color(1.0, 0.45, 0.35)]
     for n in tries:
         var x := rng.randf_range(1.0, Sim.W - 1.0)
@@ -1023,9 +1027,9 @@ void fragment() {
     var forest: Array = [[], [], []]
     var clumps: Array = [[], []]
     var ferns: Array = [[], []]
-    var n_trees := 700 if hq else 320
-    var n_clumps := 1500 if hq else 300
-    var n_ferns := 500 if hq else 120
+    var n_trees := 700 if hq else (160 if phone_web else 320)
+    var n_clumps := 1500 if hq else (90 if phone_web else 300)
+    var n_ferns := 500 if hq else (40 if phone_web else 120)
     var tries2 := 0
     while tries2 < 40000 and (n_trees > 0 or n_clumps > 0 or n_ferns > 0):
         tries2 += 1
@@ -1228,7 +1232,11 @@ var cheer := {}          # person id -> time until which they cheer
 func _person_node(pp) -> Node3D:
     # each tribe has its own look; about one in five is a shaman in robes
     var n := Node3D.new()
-    var kind: String = "Mage" if pp.id % 5 == 0 else CHAR_KIT[pp.tribe]
+    # everyone looks different: body, height, build and colouring vary person to person
+    var hrng := RandomNumberGenerator.new()
+    hrng.seed = int(pp.id) * 7919 + 13
+    var kinds := ["Rogue_Hooded", "Barbarian", "Knight", "Mage"]
+    var kind: String = kinds[hrng.randi() % kinds.size()]
     if not char_scenes.has(kind):
         var ps: PackedScene = load(KK + "characters/" + kind + ".glb")
         char_scenes[kind] = ps
@@ -1245,6 +1253,26 @@ func _person_node(pp) -> Node3D:
     model.scale = Vector3.ONE * 0.8
     n.add_child(model)
     var tc: Color = sim.tribes[pp.tribe].color
+    var tones := [Color(1.0, 0.92, 0.84), Color(0.86, 0.72, 0.6), Color(0.7, 0.55, 0.44), Color(0.55, 0.42, 0.34), Color(0.95, 0.85, 0.75), Color(0.8, 0.66, 0.52)]
+    var person_tint: Color = (tones[hrng.randi() % tones.size()] as Color).lerp(tc, 0.18)
+    n.set_meta("h", hrng.randf_range(0.88, 1.1))
+    n.set_meta("w", hrng.randf_range(0.9, 1.12))
+    # a disc of tribe colour at their feet, so you can tell the tribes apart
+    var disc := MeshInstance3D.new()
+    var dm := CylinderMesh.new()
+    dm.top_radius = 0.42
+    dm.bottom_radius = 0.42
+    dm.height = 0.02
+    dm.radial_segments = 16
+    disc.mesh = dm
+    var dmat := StandardMaterial3D.new()
+    dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    dmat.albedo_color = Color(tc.r, tc.g, tc.b, 0.45)
+    disc.material_override = dmat
+    disc.position = Vector3(0, 0.04, 0)
+    disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    n.add_child(disc)
     var axe: Node3D = null
     for m in model.find_children("*", "MeshInstance3D", true, false):
         var mi: MeshInstance3D = m
@@ -1254,12 +1282,14 @@ func _person_node(pp) -> Node3D:
                 mi.visible = false
         if nm == "1H_Axe":
             axe = mi
-        if nm.contains("Cape") or nm.contains("Hat"):
-            var base := mi.get_active_material(0)
-            if base is StandardMaterial3D:
-                var tm := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+        var base := mi.get_active_material(0)
+        if base is StandardMaterial3D:
+            var tm := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+            if nm.contains("Cape") or nm.contains("Hat"):
                 tm.albedo_color = tc.lightened(0.35)
-                mi.material_override = tm
+            else:
+                tm.albedo_color = person_tint
+            mi.material_override = tm
     var aps2 := model.find_children("*", "AnimationPlayer", true, false)
     n.set_meta("ap", aps2[0] if aps2.size() > 0 else null)
     if axe != null:
@@ -1347,6 +1377,8 @@ func _build_fx() -> void:
         c.position = Vector3(crng.randf_range(-40, 136), crng.randf_range(30, 38), crng.randf_range(-20, 116))
         c.scale = Vector3.ONE * crng.randf_range(3.0, 5.0)
         c.rotation.y = crng.randf() * TAU
+        # never seen, never in the way: the real sky has the clouds; these only cast their moving shadows
+        c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
         add_child(c)
         clouds.append(c)
     # stars on a far dome, shown at night
@@ -2159,8 +2191,10 @@ func _sync_people(dt: float) -> void:
         var moved := n.position.distance_to(goal) > 0.01 and speed > 0.0
         n.position = n.position.lerp(goal, minf(1.0, dt * 10.0))
         n.rotation.y = lerp_angle(n.rotation.y, -pp.hd + PI / 2.0, minf(1.0, dt * 8.0))
-        var sc: float = [0.45, 0.65, 0.85, 1.0, 0.95][sim.stage(pp)]
-        n.scale = Vector3(sc, sc, sc)
+        var sc: float = [0.45, 0.65, 0.85, 1.0, 0.93][sim.stage(pp)]
+        var hh: float = n.get_meta("h", 1.0)
+        var ww: float = n.get_meta("w", 1.0)
+        n.scale = Vector3(sc * ww, sc * hh, sc * ww)
         _animate(n, pp, moved, tnow)
         var carry: MeshInstance3D = n.get_node("Carry")
         carry.visible = pp.carry_a > 0.0
@@ -2336,76 +2370,155 @@ func _cheer_near(pos: Vector3, secs: float) -> void:
             cheer[pp.id] = until
 
 
-func _update_camera(_dt: float) -> void:
+# the camera glides: input and the game set where it should be (target, dist, yaw, pitch); what you see eases there
+var cam_t := Vector3.ZERO
+var cam_d := 30.0
+var cam_yaw := 0.0
+var cam_pitch := 0.6
+var cam_ready := false
+var pan_vel := Vector2.ZERO        # flick momentum, in screen units per second
+var touch_mode := false            # a finger has touched the screen: ignore the mouse events the browser copies from it
+var touch_multi := false           # this gesture has used two fingers: no tap at the end of it
+var touch_start := Vector2.ZERO
+var touch_t0 := 0.0
+var last_tap_t := -10.0
+var last_tap_p := Vector2.ZERO
+var pinch_mid := Vector2.ZERO
+
+
+func _update_camera(dt: float) -> void:
     pitch = clampf(pitch, 0.28, 1.45)
     dist = clampf(dist, 8.0, 150.0)
+    # momentum after a flick, fading out
+    if pan_vel.length() > 1.0 and touches.is_empty() and not dragging:
+        _pan(pan_vel * dt)
+        pan_vel *= exp(-dt * 4.0)
     target.x = clampf(target.x, 0.0, Sim.W)
     target.z = clampf(target.z, 0.0, Sim.W)
     target.y = maxf(sim.height_at(target.x, target.z), 0.0)
-    var off := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)) * dist
-    cam.position = target + off
-    cam.look_at(target, Vector3.UP)
+    if not cam_ready:
+        cam_t = target
+        cam_d = dist
+        cam_yaw = yaw
+        cam_pitch = pitch
+        cam_ready = true
+    var k := 1.0 - exp(-dt * 10.0)
+    cam_t = cam_t.lerp(target, k)
+    cam_d = lerpf(cam_d, dist, k)
+    cam_yaw = cam_yaw + wrapf(yaw - cam_yaw, -PI, PI) * k
+    cam_pitch = lerpf(cam_pitch, pitch, k)
+    var off := Vector3(cos(cam_pitch) * sin(cam_yaw), sin(cam_pitch), cos(cam_pitch) * cos(cam_yaw)) * cam_d
+    cam.position = cam_t + off
+    cam.look_at(cam_t, Vector3.UP)
     # with the person sheet open on a phone, lift the view so what you look at sits in the upper half
     var sheet := inspector != null and inspector.visible and ui_root != null and ui_root.size.x < 640.0
-    cam.v_offset = lerpf(cam.v_offset, -0.2 * dist if sheet else 0.0, 0.15)
+    cam.v_offset = lerpf(cam.v_offset, -0.2 * cam_d if sheet else 0.0, 0.15)
 
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(ev: InputEvent) -> void:
     if ev is InputEventMouseButton or ev is InputEventScreenTouch:
         intro = false
+    # ---- touch: one finger drags the ground, two fingers pinch to zoom, twist to turn and slide up or down to tilt;
+    # tap to select or use a power, double-tap to zoom in there
+    var tc := ev as InputEventScreenTouch
+    if tc != null:
+        touch_mode = true
+        var now := Time.get_ticks_msec() / 1000.0
+        if tc.pressed:
+            touches[tc.index] = tc.position
+            pan_vel = Vector2.ZERO
+            if touches.size() == 1:
+                touch_multi = false
+                touch_start = tc.position
+                touch_t0 = now
+                drag_moved = 0.0
+            elif touches.size() == 2:
+                touch_multi = true
+                _pinch_reset()
+        else:
+            touches.erase(tc.index)
+            if touches.is_empty():
+                var quick := now - touch_t0 < 0.45
+                if not touch_multi and quick and tc.position.distance_to(touch_start) < 16.0:
+                    if now - last_tap_t < 0.32 and tc.position.distance_to(last_tap_p) < 40.0:
+                        _double_tap(tc.position)
+                        last_tap_t = -10.0
+                    else:
+                        _tap(tc.position)
+                        last_tap_t = now
+                        last_tap_p = tc.position
+                elif touch_multi:
+                    pan_vel = Vector2.ZERO
+            elif touches.size() == 1:
+                # one finger left after a pinch: carry on from where it is, no jump
+                pan_vel = Vector2.ZERO
+            elif touches.size() >= 2:
+                _pinch_reset()
+        return
+    var sd := ev as InputEventScreenDrag
+    if sd != null:
+        touch_mode = true
+        touches[sd.index] = sd.position
+        if touches.size() == 1 and not touch_multi:
+            drag_moved = sd.position.distance_to(touch_start)
+            if drag_moved >= 10.0:
+                _pan(sd.relative)
+                pan_vel = pan_vel.lerp(sd.relative / maxf(get_process_delta_time(), 0.008), 0.35)
+        elif touches.size() >= 2:
+            var ps: Array = touches.values()
+            var p0: Vector2 = ps[0]
+            var p1: Vector2 = ps[1]
+            var d := p0.distance_to(p1)
+            var a := (p1 - p0).angle()
+            var mid := (p0 + p1) * 0.5
+            if pinch_d > 0.0 and d > 0.0:
+                dist *= pinch_d / d
+            yaw -= wrapf(a - pinch_a, -PI, PI)
+            # both fingers sliding together up or down tilt the view
+            var spread := absf(d - pinch_d)
+            var dy := mid.y - pinch_mid.y
+            if spread < 6.0 and absf(dy) > 0.5:
+                pitch += dy * 0.006
+            pinch_d = d
+            pinch_a = a
+            pinch_mid = mid
+        return
+    # ---- mouse (a desktop); on a phone the browser copies touches into mouse events, which are ignored
     var mb := ev as InputEventMouseButton
     if mb != null:
         if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
             dist *= 0.9
         elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
             dist *= 1.1
+        elif touch_mode:
+            return
         elif mb.button_index == MOUSE_BUTTON_LEFT:
             if mb.pressed:
                 dragging = true
                 drag_moved = 0.0
+                pan_vel = Vector2.ZERO
             else:
-                if dragging and drag_moved < 12.0 and touches.size() < 2:
-                    _tap(mb.position)
+                if dragging and drag_moved < 8.0:
+                    if mb.double_click:
+                        _double_tap(mb.position)
+                    else:
+                        _tap(mb.position)
                 dragging = false
         elif mb.button_index == MOUSE_BUTTON_RIGHT:
             rotating = mb.pressed
         return
     var mm := ev as InputEventMouseMotion
     if mm != null:
+        if touch_mode:
+            return
         if rotating:
             yaw -= mm.relative.x * 0.005
             pitch += mm.relative.y * 0.004
-        elif dragging and touches.size() < 2:
+        elif dragging:
             drag_moved += mm.relative.length()
-            if drag_moved >= 12.0:
+            if drag_moved >= 8.0:
                 _pan(mm.relative)
-        return
-    var tc := ev as InputEventScreenTouch
-    if tc != null:
-        if tc.pressed:
-            touches[tc.index] = tc.position
-        else:
-            touches.erase(tc.index)
-        if touches.size() == 2:
-            var ps: Array = touches.values()
-            pinch_d = (ps[0] as Vector2).distance_to(ps[1])
-            pinch_a = ((ps[1] as Vector2) - (ps[0] as Vector2)).angle()
-            dragging = false
-        return
-    var sd := ev as InputEventScreenDrag
-    if sd != null:
-        touches[sd.index] = sd.position
-        if touches.size() == 2:
-            var ps: Array = touches.values()
-            var d := (ps[0] as Vector2).distance_to(ps[1])
-            var a := ((ps[1] as Vector2) - (ps[0] as Vector2)).angle()
-            if pinch_d > 0.0 and d > 0.0:
-                dist *= pinch_d / d
-            yaw -= wrapf(a - pinch_a, -PI, PI)
-            pinch_d = d
-            pinch_a = a
-            dragging = false
         return
     var mg := ev as InputEventMagnifyGesture
     if mg != null:
@@ -2416,11 +2529,50 @@ func _unhandled_input(ev: InputEvent) -> void:
         _pan(-pg.delta * 8.0)
 
 
+func _pinch_reset() -> void:
+    var ps: Array = touches.values()
+    var p0: Vector2 = ps[0]
+    var p1: Vector2 = ps[1]
+    pinch_d = p0.distance_to(p1)
+    pinch_a = (p1 - p0).angle()
+    pinch_mid = (p0 + p1) * 0.5
+    dragging = false
+
+
 func _pan(rel: Vector2) -> void:
-    var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
-    var right := Vector3(cos(yaw), 0, -sin(yaw))
-    target -= (right * rel.x - fwd * rel.y) * dist * 0.0022
+    # the ground follows your finger: how far a pixel goes depends on how far away and how tilted the view is
+    var vh := maxf(get_viewport().get_visible_rect().size.y, 1.0)
+    var per_px := cam_d * 2.0 * tan(deg_to_rad(cam.fov * 0.5)) / vh
+    var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+    var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+    target -= (right * rel.x - fwd * rel.y / maxf(sin(cam_pitch), 0.35)) * per_px
     follow = false
+
+
+func _double_tap(sp: Vector2) -> void:
+    # zoom in on the spot, or back out if already close
+    var p := _pick(sp)
+    if p.x >= 0:
+        target = Vector3(p.x, 0, p.z)
+    dist = 14.0 if dist > 18.0 else 32.0
+    follow = false
+
+
+func _person_at_screen(sp: Vector2):
+    # the person drawn nearest the finger, within a comfortable thumb's reach
+    var best = null
+    var bd := 46.0
+    for pp in sim.people:
+        if not pp.alive or pp.away > 0.0:
+            continue
+        var wp := Vector3(pp.x, sim.height_at(pp.x, pp.z) + 0.9, pp.z)
+        if cam.is_position_behind(wp):
+            continue
+        var d := cam.unproject_position(wp).distance_to(sp)
+        if d < bd:
+            bd = d
+            best = pp
+    return best
 
 
 func _pick(sp: Vector2) -> Vector3:
@@ -2438,18 +2590,23 @@ func _pick(sp: Vector2) -> Vector3:
 
 
 func _tap(sp: Vector2) -> void:
+    var best = _person_at_screen(sp)
+    if tool == "select" or tool == "inspire":
+        if tool == "select":
+            if best != null:
+                _select(best.id)
+                _haptic(10)
+            else:
+                _select(-1)
+            return
+        if best != null:
+            _show_banner(sim.power("inspire", best.x, best.z))
+            _ring_fx(Vector3(best.x, sim.height_at(best.x, best.z), best.z))
+            return
     var p := _pick(sp)
     if p.x < 0:
         return
-    var best = null
-    var bd := 2.2
-    for pp in sim.people:
-        if pp.alive:
-            var d := Vector2(pp.x - p.x, pp.z - p.z).length()
-            if d < bd:
-                bd = d
-                best = pp
-    if tool == "select" or best != null and tool == "select":
+    if tool == "select":
         if best != null:
             _select(best.id)
         else:
@@ -2504,6 +2661,13 @@ const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"],
 const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast"}
 
 var ui_root: Control
+var btn_plan: Button
+var next_row: HBoxContainer
+var next_lbl: Label
+var next_bar: ProgressBar
+var plan_panel: PanelContainer
+var plan_list: VBoxContainer
+var plan_focus: Array = []
 var safe := Vector4.ZERO          # left, top, right, bottom margins in UI units
 var top_row: HBoxContainer
 var quest_row: HBoxContainer
@@ -2651,6 +2815,21 @@ func _build_ui() -> void:
     top_row.add_child(goal_btn)
     quest_row = HBoxContainer.new()
     tv.add_child(quest_row)
+    btn_plan = _button("Plan", func(): _toggle_plan())
+    btn_plan.add_theme_font_size_override("font_size", 14)
+    btn_plan.add_theme_color_override("font_color", C_GOLD)
+    top_row.add_child(btn_plan)
+    next_row = HBoxContainer.new()
+    next_row.add_theme_constant_override("separation", 8)
+    tv.add_child(next_row)
+    next_lbl = _label("", 13, Color(1.0, 0.92, 0.7))
+    next_row.add_child(next_lbl)
+    next_bar = _thin_bar(C_GOLD, 80)
+    next_bar.max_value = 1.0
+    next_bar.custom_minimum_size = Vector2(80, 8)
+    next_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    next_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    next_row.add_child(next_bar)
     btn_sound = _button("Sound", func(): _toggle_sound(), true)
     btn_sound.button_pressed = true
     btn_sound.add_theme_font_size_override("font_size", 13)
@@ -2961,6 +3140,115 @@ func _build_ui() -> void:
     _layout()
 
 
+func _toggle_plan() -> void:
+    if sim.chosen < 0:
+        _show_banner("Choose your people first.")
+        return
+    if plan_panel == null:
+        plan_panel = PanelContainer.new()
+        plan_panel.add_theme_stylebox_override("panel", _panel_style(0.95, 22, Color(1.0, 0.84, 0.45, 0.6)))
+        plan_panel.anchor_left = 0.5
+        plan_panel.anchor_right = 0.5
+        plan_panel.anchor_top = 0.5
+        plan_panel.anchor_bottom = 0.5
+        plan_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+        plan_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+        ui_root.add_child(plan_panel)
+        var v := VBoxContainer.new()
+        v.add_theme_constant_override("separation", 6)
+        plan_panel.add_child(v)
+        var head := HBoxContainer.new()
+        v.add_child(head)
+        var ttl := _label("Plan", 24, C_GOLD)
+        ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        head.add_child(ttl)
+        head.add_child(_button("Close", func(): plan_panel.visible = false))
+        v.add_child(_label("What should your people work at?", 13, C_MUTED))
+        var fr := HBoxContainer.new()
+        fr.add_theme_constant_override("separation", 4)
+        v.add_child(fr)
+        plan_focus.clear()
+        for f in [-1, 0, 1, 2, 3]:
+            var ff: int = f
+            var fb := _button("Balanced" if f < 0 else Sim.FOCUS_NAMES[f], func(): _set_focus(ff), true)
+            fb.custom_minimum_size = Vector2(58, 40)
+            fb.add_theme_font_size_override("font_size", 12)
+            fr.add_child(fb)
+            plan_focus.append(fb)
+        v.add_child(_label("Which idea should they reach for? Tap one to make it the goal.", 13, C_MUTED))
+        var sc := ScrollContainer.new()
+        sc.custom_minimum_size = Vector2(330, 280)
+        sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        v.add_child(sc)
+        plan_list = VBoxContainer.new()
+        plan_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        plan_list.add_theme_constant_override("separation", 4)
+        sc.add_child(plan_list)
+    plan_panel.visible = not plan_panel.visible
+    if plan_panel.visible:
+        plan_sig = ""
+        _fill_plan()
+
+
+var plan_sig := ""
+
+
+func _fill_plan() -> void:
+    var t: Dictionary = sim.tribes[sim.chosen]
+    var sig := "%s|%d|%d|" % [t.goal, int(t.focus), t.tech.size()]
+    for tech in Sim.TECHS:
+        sig += sim.idea_status(t, tech.id).substr(0, 5)
+    if sig == plan_sig:
+        return
+    plan_sig = sig
+    for i in plan_focus.size():
+        (plan_focus[i] as Button).button_pressed = (i - 1) == int(t.focus)
+    for c in plan_list.get_children():
+        c.queue_free()
+    for tech in Sim.TECHS:
+        var id: String = tech.id
+        var st: String = sim.idea_status(t, id)
+        var is_goal: bool = String(t.goal) == id
+        var b := Button.new()
+        b.focus_mode = Control.FOCUS_NONE
+        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        b.custom_minimum_size = Vector2(310, 44)
+        b.add_theme_font_size_override("font_size", 13)
+        var col := C_TEXT
+        if st == "known":
+            b.text = "Known · %s" % tech.name
+            col = Color(0.55, 0.85, 0.6)
+            b.disabled = true
+        elif st == "ready":
+            b.text = "%s%s · within reach now" % ["GOAL · " if is_goal else "", tech.name]
+            col = Color(1.0, 0.92, 0.6)
+        else:
+            b.text = "%s%s · %s" % ["GOAL · " if is_goal else "", tech.name, st]
+            col = Color(0.78, 0.82, 0.88)
+        _style_button(b)
+        b.add_theme_color_override("font_color", col)
+        b.add_theme_color_override("font_disabled_color", col)
+        if is_goal:
+            b.add_theme_stylebox_override("normal", _flat(Color(1.0, 0.82, 0.4, 0.22), 12, Color(1.0, 0.84, 0.45, 0.9)))
+        b.pressed.connect(func(): _set_goal("" if String(sim.tribes[sim.chosen].goal) == id else id))
+        plan_list.add_child(b)
+
+
+func _set_goal(id: String) -> void:
+    _show_banner(sim.set_goal(sim.chosen, id))
+    plan_sig = ""
+    _fill_plan()
+    _haptic(15)
+
+
+func _set_focus(f: int) -> void:
+    _show_banner(sim.set_focus(sim.chosen, f))
+    plan_sig = ""
+    _fill_plan()
+    _haptic(15)
+
+
 func _toggle_whisper() -> void:
     whisper_box.visible = not whisper_box.visible
 
@@ -3267,6 +3555,18 @@ func _update_ui() -> void:
         else:
             _toast(msg, Color(0.7, 0.88, 1.0))
     lbl_faith.text = "Faith %d" % int(sim.faith)
+    next_row.visible = sim.chosen >= 0
+    if sim.chosen >= 0:
+        var mt: Dictionary = sim.tribes[sim.chosen]
+        var nxi: String = sim.next_idea(mt)
+        next_bar.value = sim.idea_progress(mt)
+        if nxi != "":
+            var eta: float = sim.idea_eta(mt)
+            next_lbl.text = "Next breakthrough: %s %d%%%s" % [sim.tech_name(nxi), int(sim.idea_progress(mt) * 100.0), ("  ·  about %d s" % int(eta)) if eta < 600.0 else ""]
+        else:
+            next_lbl.text = String(sim.idea_hint(mt))
+    if plan_panel != null and plan_panel.visible:
+        _fill_plan()
     faith_bar.value = sim.faith
     var ng: String = sim.next_goal()
     if ng != "":
