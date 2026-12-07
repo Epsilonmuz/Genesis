@@ -1,6 +1,7 @@
 // Genesis Tribes: the game. Ties the simulation, the 3D world, the people, sound and the interface together.
 import * as THREE from 'three';
 import { Sim, DAY, INTENTS, COST, GOALS, RES_NAMES, SKILL_NAMES } from './sim.js';
+const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no vibration here */ } };
 import { World } from './world.js';
 import { Assets, IslandView, PeopleView } from './models.js';
 import { Effects } from './fx.js';
@@ -20,6 +21,8 @@ const sim = new Sim();
 const seed = parseInt(params.get('seed'), 10) || (Date.now() % 100000);
 sim.generate(seed);
 sim.time = DAY * 0.1; // begin in the early morning
+// ?days=N skips ahead to preview a later island; the latest breakthrough is still celebrated
+if (params.get('days')) { while (sim.time < DAY * (0.1 + +params.get('days'))) sim.step(0.1); sim.breakthroughs.splice(0, sim.breakthroughs.length - 1); sim.faith = Math.max(sim.faith, 60); }
 console.log('island seed', seed);
 
 const world = new World($('view'), sim, qname);
@@ -154,7 +157,9 @@ document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', ()
   if (id === 'rain') { banner(sim.power('rain', cam.target.x, cam.target.z)); return; }
   tool = id;
   document.querySelectorAll('.tool').forEach((x) => x.classList.toggle('on', x === b));
-  if (id !== 'select') banner(`Tap the island to use ${b.textContent.replace(/[0-9]/g, '').trim()} (${COST[id]} faith)`);
+  if (id === 'inspire') banner(`Tap a person to give them an idea (${COST.inspire} faith)`);
+  else if (id === 'feast') banner(`Tap a camp to throw a feast (${COST.feast} faith)`);
+  else if (id !== 'select') banner(`Tap the island to use ${b.textContent.replace(/[0-9]/g, '').trim()} (${COST[id]} faith)`);
 }));
 function setSpeed(v) {
   speed = v; if (v > 0) lastSpeed = v;
@@ -231,18 +236,29 @@ function updateHud() {
   const ph = sim.phase(), hr = Math.floor(ph < 0.8 ? 6 + ph / 0.8 * 13.5 : (19.5 + (ph - 0.8) / 0.2 * 10.5) % 24);
   $('clock').textContent = `Day ${sim.day()} · ${String(hr).padStart(2, '0')}:00`;
   $('faith').innerHTML = `<b>✦</b> ${Math.floor(sim.faith)}`;
+  // tribe cards: their age, how close the next breakthrough is, what they have (tap to fly there)
   $('tribes').innerHTML = sim.tribes.map((t) => {
-    const n = sim.aliveIn(t.id).length;
-    return `<span class="tr glass"><i style="background:${t.color}"></i><b>${sim.shortName(t.id)}</b> ${n}<span>🍓${Math.floor(t.stock[0])} 🪵${Math.floor(t.stock[1])}</span></span>`;
+    const pop = sim.aliveIn(t.id), sick = pop.filter((q) => q.sick > 0).length;
+    const flags = (sim.time < t.droughtUntil ? ' <b>drought</b>' : '') + (sick ? ' <b>fever</b>' : '');
+    return `<button class="card glass" data-t="${t.id}" style="--tc:${t.color}"><span class="n">${sim.shortName(t.id)} ${pop.length} <small>· ${sim.ageName(t).replace('Age of ', '')}</small></span>`
+      + `<span class="p"><i style="width:${Math.round(sim.ideaProgress(t) * 100)}%"></i></span><span class="h">${sim.ideaHint(t)}</span>`
+      + `<span class="s">🍓${Math.floor(t.stock[0])} 🪵${Math.floor(t.stock[1])} 🪨${Math.floor(t.stock[2])}${flags}</span></button>`;
   }).join('');
   const ng = sim.nextGoal();
-  $('goal').innerHTML = ng ? `<em>${sim.goals.size}/${GOALS.length}</em>${ng}` : `<em>✓</em>All goals reached`;
-  document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('poor', sim.faith < (COST[b.dataset.tool] || 0)));
+  $('goal').innerHTML = ng ? `<em>${sim.goals.size + 1}/${GOALS.length}</em>${ng}` : `<em>✓</em>Every quest done`;
+  document.querySelectorAll('.tool').forEach((b) => {
+    b.classList.toggle('poor', sim.faith < (COST[b.dataset.tool] || 0));
+    if (b.hidden && sim.unlocked(b.dataset.tool)) { b.hidden = false; b.classList.add('new'); toastGold('New power: ' + b.textContent.replace(/[0-9]/g, '').trim()); buzz(30); }
+  });
   // the latest events
   if (sim.eventTotal !== feedSeen) {
     feedSeen = sim.eventTotal;
     const n = innerWidth < 820 ? 2 : 4;
-    $('feed').innerHTML = sim.events.slice(-n).map((e) => `<div style="color:${e.tribe >= 0 ? sim.tribes[e.tribe].color : '#e8f0f6'}">${e.text}</div>`).join('');
+    const shown = sim.events.filter((e) => !/ pray for |^Breakthrough!|^New power/.test(e.text)).slice(-n);
+    $('feed').innerHTML = shown.map((e) => {
+      const gold = /^Goal reached| enter the Age/.test(e.text);
+      return `<div class="${gold ? 'gold' : ''}" style="color:${e.tribe >= 0 ? sim.tribes[e.tribe].color : '#e8f0f6'}">${e.text.replace('Goal reached:', 'Quest done:')}</div>`;
+    }).join('');
   }
   $('feed').hidden = !$('person').hidden && innerWidth < 820;
   // prayers you can answer
@@ -256,8 +272,46 @@ $('prayers').addEventListener('click', (e) => {
   cam.target.set(t.cx, 0, t.cz); cam.dist = Math.min(cam.dist, 34); cam.follow = false; cam.intro = false;
   if (['food', 'forest', 'stone'].includes(pr.kind)) { document.querySelector(`.tool[data-tool="${pr.kind}"]`).click(); banner(`Tap near the ${sim.shortName(pr.tribe)}'s camp to answer.`); }
   else if (pr.kind === 'rain') banner('Press Rain to answer.');
+  else if (pr.kind === 'inspire') { document.querySelector('.tool[data-tool="inspire"]').click(); banner(`Tap one of the ${sim.shortName(pr.tribe)} to inspire them.`); }
+  else if (pr.kind === 'bless' && pr.kindName.startsWith('healing')) { document.querySelector('.tool[data-tool="select"]').click(); banner('Tap the sick one, then press Bless.'); }
   else { document.querySelector('.tool[data-tool="select"]').click(); banner(pr.kind === 'bless' ? `Tap one of the ${sim.shortName(pr.tribe)}, then Bless.` : `Tap one of the ${sim.shortName(pr.tribe)} while they work, then Praise.`); }
 });
+
+$('tribes').addEventListener('click', (e) => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const t = sim.tribes[+c.dataset.t], nx = sim.nextIdea(t);
+  cam.target.set(t.cx, 0, t.cz); cam.dist = Math.min(cam.dist, 30); cam.follow = false; cam.intro = false;
+  banner(`${t.name} · ${sim.ageName(t)} — ` + (nx ? `close to ${sim.techName(nx)} (${Math.round(sim.ideaProgress(t) * 100)}%). Inspire one of them to speed it up.` : sim.ideaHint(t)));
+});
+function toastGold(text) { const d = document.createElement('div'); d.className = 'gold'; d.textContent = text; $('feed').appendChild(d); }
+
+// ---------------------------------------------------------------- breakthroughs: the world slows, the camera flies to the inventor, a card
+let btQueue = [], btT = 0, slowT = 0, omenSeen = -1;
+function celebrate(dt) {
+  btQueue.push(...sim.breakthroughs); sim.breakthroughs.length = 0;
+  if (btT > 0) {
+    btT -= dt;
+    if (btT <= 0) { $('bt').classList.remove('show'); setTimeout(() => { if (!$('bt').classList.contains('show')) $('bt').hidden = true; }, 450); }
+  } else if (btQueue.length) {
+    const b = btQueue.shift(), t = sim.tribes[b.tribe];
+    $('btK').textContent = b.first ? 'FIRST ON THE ISLAND' : 'BREAKTHROUGH';
+    $('btT').textContent = b.name;
+    $('btW').textContent = `${b.who} of the ${sim.shortName(b.tribe)}`; $('btW').style.color = t.color;
+    $('btD').textContent = b.desc;
+    $('btA').textContent = b.ageUp ? `The ${sim.shortName(b.tribe)} enter the ${b.ageName}` : `+${b.first ? 20 : 12} faith`;
+    $('bt').hidden = false; requestAnimationFrame(() => $('bt').classList.add('show'));
+    btT = 5.5; slowT = 2.6;
+    cam.target.set(b.x, 0, b.z); cam.dist = 18; cam.pitch = 0.5; cam.follow = false; cam.intro = false;
+    const y = sim.heightAt(b.x, b.z);
+    for (let i = 0; i < 5; i++) fx.sparkle(b.x + (Math.random() - 0.5) * 4, y + i * 0.6, b.z + (Math.random() - 0.5) * 4, [1, 0.85, 0.45], 50);
+    people.cheerNear(b.x, b.z, 4, world.time);
+    world.flash = 0.35;
+    audio.chime('discover'); audio.play('choir', 0.5); audio.play('cheer', 0.35);
+    buzz([40, 120, 90]);
+  }
+  if (sim.omen && sim.omen.until !== omenSeen) { omenSeen = sim.omen.until; banner(sim.omen.text); bannerT = 6; buzz(30); }
+}
+$('bt').addEventListener('pointerdown', (e) => { e.stopPropagation(); btT = Math.min(btT, 0.3); });
 
 function modal(title, html, buttons) {
   $('mTitle').textContent = title; $('mBody').innerHTML = html;
@@ -289,7 +343,7 @@ function drainCues() {
       case 'forest': audio.playAt('bloom', d, 0.8, 0.8); fx.sparkle(pos.x, pos.y, pos.z, [0.5, 1, 0.5]); break;
       case 'stone': audio.playAt('rumble', d, 1); break;
       case 'rain': audio.play('rumble', 0.4, 0.6); break;
-      case 'lightning': audio.play('thunder', 1, 0.9 + Math.random() * 0.2); fx.lightning(pos.x, pos.y, pos.z); world.flash = 1; break;
+      case 'lightning': audio.play('thunder', 1, 0.9 + Math.random() * 0.2); fx.lightning(pos.x, pos.y, pos.z); world.flash = 1; buzz(50); break;
       case 'born': audio.chime('born'); break;
       case 'death': if (d < 30) audio.chime('death'); break;
       case 'discover': audio.chime('discover'); break;
@@ -304,6 +358,12 @@ function drainCues() {
       case 'bless': audio.chime('bless'); fx.sparkle(pos.x, pos.y, pos.z, [0.6, 1, 0.8]); break;
       case 'deny': audio.chime('deny'); break;
       case 'milestone': audio.chime('milestone'); fx.sparkle(pos.x, pos.y, pos.z, [0.6, 0.85, 1], 24); break;
+      case 'meet': fx.sparkle(pos.x, pos.y, pos.z, [0.9, 0.9, 1], 20); if (d < 40) audio.chime('milestone'); break;
+      case 'inspire': audio.chime('discover'); fx.sparkle(pos.x, pos.y, pos.z, [1, 0.9, 0.4], 50); buzz(25); break;
+      case 'feast': audio.play('cheer', 0.6); audio.chime('answered'); people.cheerNear(pos.x, pos.z, 5, now); for (let i = 0; i < 5; i++) fx.sparkle(pos.x + (Math.random() - 0.5) * 6, pos.y, pos.z + (Math.random() - 0.5) * 6, [[1, 0.6, 0.3], [1, 0.9, 0.4], [0.9, 0.5, 1]][i % 3], 40); buzz(30); break;
+      case 'omen_storm': audio.play('thunder', 0.8, 0.8); break;
+      case 'omen_comet': audio.play('choir', 0.4); break;
+      case 'omen_drought': case 'omen_fever': audio.chime('deny'); break;
       case 'love': if (d < 40) { audio.chime('love'); fx.sparkle(pos.x, pos.y, pos.z, [1, 0.5, 0.7], 30); } break;
     }
   }
@@ -339,7 +399,10 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  acc += dt * speed;
+  celebrate(dt);
+  let sp = speed;
+  if (slowT > 0) { slowT -= dt; sp = Math.min(speed, 0.3); }   // a breakthrough: the world slows for a moment
+  acc += dt * sp;
   let steps = 0;
   while (acc >= 0.1 && steps < 30) { sim.step(0.1); acc -= 0.1; steps++; }
   if (steps >= 30) acc = 0;

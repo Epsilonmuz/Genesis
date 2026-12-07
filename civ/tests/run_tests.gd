@@ -134,7 +134,12 @@ func _initialize() -> void:
         g.faith = 100.0
         var f0: float = g.faith
         var a0: int = g.answered
-        if pr.kind == "bless" or pr.kind == "praise":
+        if pr.kind == "inspire":
+            for q in g.alive_in(tk):
+                if g.stage(q) >= 2:
+                    g.power("inspire", q.x, q.z)
+                    break
+        elif pr.kind == "bless" or pr.kind == "praise":
             var who = g.alive_in(tk)[0]
             if pr.kind == "bless":
                 g.bless(who)

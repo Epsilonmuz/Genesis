@@ -60,10 +60,38 @@ for (let tries = 0; tries < 30 && !answeredOk; tries++) {
   const a0 = g.answered;
   if (pr.kind === 'bless') g.bless(g.aliveIn(tk)[0]);
   else if (pr.kind === 'praise') g.praise(g.aliveIn(tk)[0], 1);
+  else if (pr.kind === 'inspire') { const w = g.aliveIn(tk).find((q) => g.stage(q) >= 2); g.power('inspire', w.x, w.z); }
   else g.power(pr.kind, g.tribes[tk].cx, g.tribes[tk].cz);
   answeredOk = g.answered === a0 + 1;
 }
 check(answeredOk, 'answering a prayer earns thanks and faith');
+
+// breakthroughs, ages, omens and the new powers
+const h = new Sim();
+h.generate(4242);
+for (let i = 0; i < 600; i++) h.step(0.1);
+h.faith = 100;
+check(h.power('inspire', h.tribes[0].cx, h.tribes[0].cz).includes('unlocks'), 'Inspire is locked until the first breakthrough');
+h.tribes[1].tech.set('fire', h.time);
+const adult = h.aliveIn(0).find((q) => h.stage(q) >= 2), insp0 = h.tribes[0].insp;
+console.log('STAT inspire: ' + h.power('inspire', adult.x, adult.z));
+check(adult.inspired > 0 && h.tribes[0].insp > insp0 && h.goals.has('inspire'), 'Inspire gives a tribe a head start on its next idea');
+h.tribes[1].tech.set('tools', h.time); h.tribes[2].tech.set('fire', h.time);
+h.power('feast', h.tribes[2].cx, h.tribes[2].cz);
+check(h.goals.has('feast'), 'a feast can be held once three ideas are known');
+const a1 = h.aliveIn(0)[0], b1 = h.aliveIn(1)[0];
+b1.x = a1.x + 1; b1.z = a1.z;
+const i0 = h.tribes[0].insp;
+h._meetings();
+check(h.tribes[0].insp > i0, 'ideas spread when people of two tribes meet');
+const sick = h.aliveIn(0)[0]; sick.sick = 30; sick.sickFatal = true; h.bless(sick);
+check(sick.sick === 0 && !sick.sickFatal, 'a blessing heals a fever');
+const w30 = new Sim(); w30.generate(12345);
+while (w30.time < 60 * 30) w30.step(0.1);
+console.log('STAT breakthroughs in 30 days: ' + w30.breakthroughs.map((b) => `${b.name} (${w30.shortName(b.tribe)})`).join(' | '));
+check(w30.breakthroughs.length >= 2, 'breakthroughs happen and are queued for the celebration');
+check(!!w30.omen, 'omens strike the island');
+check(w30.tribes.every((t) => w30.aliveIn(t.id).length > 0), 'no tribe stays extinct: settlers rebuild an empty camp');
 g.faith = 0;
 const n0 = g.nodes.length;
 const deny = g.power('forest', g.tribes[0].cx, g.tribes[0].cz);
