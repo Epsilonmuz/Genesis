@@ -1215,11 +1215,11 @@ func _discover() -> void:
         for q in pop:
             if stage(q) < 2:
                 continue
-            var sk := (q.skills[0] + q.skills[1] + q.skills[2] + q.skills[3]) / 4.0
+            var sk: float = (q.skills[0] + q.skills[1] + q.skills[2] + q.skills[3]) / 4.0
             q.insight += 10.0 * (0.3 + q.brain.cur) * (0.5 + sk)
             for si in 4:
                 # a ladder: the first better way comes from a little practice, each next one needs more
-                var need := 0.12 + 0.06 * round(float(t.tb[si]) * 10.0)
+                var need: float = 0.12 + 0.06 * round(float(t.tb[si]) * 10.0)
                 if q.sparked.has(si) or float(t.tb[si]) >= 0.5 or q.skills[si] < need:
                     continue
                 if rng.randf() < 0.03 * (0.5 + q.brain.cur) * (q.skills[si] / 0.2):

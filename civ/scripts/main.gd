@@ -1190,7 +1190,7 @@ func _pm(key: String, size: Vector3) -> Mesh:
     return m
 
 
-func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, nm := "") -> MeshInstance3D:
+func _mpart(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, nm := "") -> MeshInstance3D:
     var mi := MeshInstance3D.new()
     mi.mesh = mesh
     mi.material_override = mat
@@ -1751,34 +1751,34 @@ func _home(style: String, n: int) -> Node3D:
     var dark := _mat("doorway", Color(0.06, 0.05, 0.04))
     if style == "round":
         # a round hut of mud and timber under a thick thatch cone
-        _part(h, _cyl(1.15, 1.2, 1.2, 14), _rmat("wood_planks_dirt", 0.8, Color(0.9, 0.85, 0.78)), Vector3(0, 0.6, 0))
-        _part(h, _cyl(0.06, 1.65, 1.5, 16), thatch, Vector3(0, 1.95, 0))
-        _part(h, _box(Vector3(0.55, 0.85, 0.12)), dark, Vector3(0, 0.43, 1.15))
+        _mpart(h, _cyl(1.15, 1.2, 1.2, 14), _rmat("wood_planks_dirt", 0.8, Color(0.9, 0.85, 0.78)), Vector3(0, 0.6, 0))
+        _mpart(h, _cyl(0.06, 1.65, 1.5, 16), thatch, Vector3(0, 1.95, 0))
+        _mpart(h, _box(Vector3(0.55, 0.85, 0.12)), dark, Vector3(0, 0.43, 1.15))
     elif style == "timber":
         # a timber house with a pitched thatch roof
-        _part(h, _box(Vector3(2.6, 1.5, 2.0)), _rmat("wood_planks_dirt", 0.7), Vector3(0, 0.75, 0))
+        _mpart(h, _box(Vector3(2.6, 1.5, 2.0)), _rmat("wood_planks_dirt", 0.7), Vector3(0, 0.75, 0))
         var roof := PrismMesh.new()
         roof.size = Vector3(3.1, 1.2, 2.4)
-        _part(h, roof, thatch, Vector3(0, 2.1, 0))
-        _part(h, _box(Vector3(0.6, 1.0, 0.1)), dark, Vector3(0, 0.5, 1.01))
-        _part(h, _box(Vector3(0.45, 0.4, 0.1)), dark, Vector3(0.85, 0.95, 1.01))
+        _mpart(h, roof, thatch, Vector3(0, 2.1, 0))
+        _mpart(h, _box(Vector3(0.6, 1.0, 0.1)), dark, Vector3(0, 0.5, 1.01))
+        _mpart(h, _box(Vector3(0.45, 0.4, 0.1)), dark, Vector3(0.85, 0.95, 1.01))
     else:
         # a stone house with a chimney
-        _part(h, _box(Vector3(2.8, 1.7, 2.2)), _rmat("rock_wall_08", 0.5), Vector3(0, 0.85, 0))
+        _mpart(h, _box(Vector3(2.8, 1.7, 2.2)), _rmat("rock_wall_08", 0.5), Vector3(0, 0.85, 0))
         var roof2 := PrismMesh.new()
         roof2.size = Vector3(3.3, 1.3, 2.6)
-        _part(h, roof2, thatch, Vector3(0, 2.35, 0))
-        _part(h, _box(Vector3(0.45, 1.4, 0.45)), _rmat("rock_wall_08", 0.5), Vector3(0.9, 2.5, -0.4))
-        _part(h, _box(Vector3(0.65, 1.05, 0.1)), dark, Vector3(-0.4, 0.52, 1.11))
-        _part(h, _box(Vector3(0.45, 0.45, 0.1)), _mat("window_glow", Color(1.0, 0.75, 0.4), 1.5), Vector3(0.7, 1.05, 1.11))
+        _mpart(h, roof2, thatch, Vector3(0, 2.35, 0))
+        _mpart(h, _box(Vector3(0.45, 1.4, 0.45)), _rmat("rock_wall_08", 0.5), Vector3(0.9, 2.5, -0.4))
+        _mpart(h, _box(Vector3(0.65, 1.05, 0.1)), dark, Vector3(-0.4, 0.52, 1.11))
+        _mpart(h, _box(Vector3(0.45, 0.45, 0.1)), _mat("window_glow", Color(1.0, 0.75, 0.4), 1.5), Vector3(0.7, 1.05, 1.11))
     h.scale = Vector3.ONE * (0.95 + 0.1 * float(n % 3))
     return h
 
 
 func _banner(col: Color) -> Node3D:
     var f := Node3D.new()
-    _part(f, _cyl(0.05, 0.07, 3.4, 6), _rmat("rough_wood", 1.0), Vector3(0, 1.7, 0))
-    _part(f, _box(Vector3(1.2, 0.8, 0.03)), _mat("banner%s" % col.to_html(), col), Vector3(0.62, 2.9, 0))
+    _mpart(f, _cyl(0.05, 0.07, 3.4, 6), _rmat("rough_wood", 1.0), Vector3(0, 1.7, 0))
+    _mpart(f, _box(Vector3(1.2, 0.8, 0.03)), _mat("banner%s" % col.to_html(), col), Vector3(0.62, 2.9, 0))
     return f
 
 
@@ -1788,7 +1788,7 @@ func _log_pile() -> Node3D:
     for i in 6:
         var row := 0 if i < 3 else (1 if i < 5 else 2)
         var off := float(i - [0, 3, 5][row]) - [1.0, 0.5, 0.0][row]
-        _part(p, _cyl(0.17, 0.17, 1.8, 8), bark, Vector3(off * 0.36, 0.17 + 0.3 * row, 0), Vector3(PI / 2.0, 0, 0))
+        _mpart(p, _cyl(0.17, 0.17, 1.8, 8), bark, Vector3(off * 0.36, 0.17 + 0.3 * row, 0), Vector3(PI / 2.0, 0, 0))
     return p
 
 
@@ -1811,23 +1811,23 @@ func _food_baskets() -> Node3D:
     var berry := _mat("berrypile", Color(0.75, 0.08, 0.2))
     for i in 3:
         var bp := Vector3([0.0, 0.6, -0.4][i], 0, [0.0, 0.2, 0.5][i])
-        _part(p, _cyl(0.32, 0.24, 0.4, 12), weave, bp + Vector3(0, 0.2, 0))
+        _mpart(p, _cyl(0.32, 0.24, 0.4, 12), weave, bp + Vector3(0, 0.2, 0))
         var top := SphereMesh.new()
         top.radius = 0.28
         top.height = 0.22
-        _part(p, top, berry, bp + Vector3(0, 0.4, 0))
+        _mpart(p, top, berry, bp + Vector3(0, 0.4, 0))
     return p
 
 
 func _workbench() -> Node3D:
     var p := Node3D.new()
     var wood := _rmat("rough_wood", 1.2)
-    _part(p, _box(Vector3(1.6, 0.12, 0.8)), _rmat("wood_planks_dirt", 1.0), Vector3(0, 0.82, 0))
+    _mpart(p, _box(Vector3(1.6, 0.12, 0.8)), _rmat("wood_planks_dirt", 1.0), Vector3(0, 0.82, 0))
     for lx in [-0.7, 0.7]:
         for lz in [-0.32, 0.32]:
-            _part(p, _box(Vector3(0.1, 0.8, 0.1)), wood, Vector3(lx, 0.4, lz))
-    _part(p, _cyl(0.35, 0.38, 0.6, 10), _bark_mat(), Vector3(1.4, 0.3, 0.2))
-    _part(p, _box(Vector3(0.3, 0.12, 0.2)), _rmat("rock_wall_08", 2.0), Vector3(0.2, 0.94, 0.1))
+            _mpart(p, _box(Vector3(0.1, 0.8, 0.1)), wood, Vector3(lx, 0.4, lz))
+    _mpart(p, _cyl(0.35, 0.38, 0.6, 10), _bark_mat(), Vector3(1.4, 0.3, 0.2))
+    _mpart(p, _box(Vector3(0.3, 0.12, 0.2)), _rmat("rock_wall_08", 2.0), Vector3(0.2, 0.94, 0.1))
     return p
 
 
@@ -1835,11 +1835,11 @@ func _spear_rack() -> Node3D:
     var p := Node3D.new()
     var wood := _rmat("rough_wood", 1.2)
     for px in [-0.7, 0.7]:
-        _part(p, _cyl(0.05, 0.06, 1.5, 6), wood, Vector3(px, 0.75, 0))
-    _part(p, _cyl(0.04, 0.04, 1.6, 6), wood, Vector3(0, 1.35, 0), Vector3(0, 0, PI / 2.0))
+        _mpart(p, _cyl(0.05, 0.06, 1.5, 6), wood, Vector3(px, 0.75, 0))
+    _mpart(p, _cyl(0.04, 0.04, 1.6, 6), wood, Vector3(0, 1.35, 0), Vector3(0, 0, PI / 2.0))
     for i in 5:
-        _part(p, _cyl(0.02, 0.03, 2.1, 5), wood, Vector3(-0.5 + 0.25 * i, 1.0, -0.25), Vector3(-0.25, 0, 0))
-        _part(p, _cyl(0.0, 0.05, 0.2, 5), _rmat("rock_wall_08", 2.0), Vector3(-0.5 + 0.25 * i, 2.04, -0.0), Vector3(-0.25, 0, 0))
+        _mpart(p, _cyl(0.02, 0.03, 2.1, 5), wood, Vector3(-0.5 + 0.25 * i, 1.0, -0.25), Vector3(-0.25, 0, 0))
+        _mpart(p, _cyl(0.0, 0.05, 0.2, 5), _rmat("rock_wall_08", 2.0), Vector3(-0.5 + 0.25 * i, 2.04, -0.0), Vector3(-0.25, 0, 0))
     return p
 
 
@@ -1848,7 +1848,7 @@ func _granary() -> Node3D:
     var wood := _rmat("rough_wood", 1.0)
     for sx in [-0.6, 0.6]:
         for sz in [-0.6, 0.6]:
-            _part(p, _cyl(0.07, 0.08, 1.0, 6), wood, Vector3(sx, 0.5, sz))
+            _mpart(p, _cyl(0.07, 0.08, 1.0, 6), wood, Vector3(sx, 0.5, sz))
     var hut := _home("round", 0)
     hut.scale = Vector3(0.75, 0.8, 0.75)
     hut.position = Vector3(0, 1.0, 0)
@@ -1860,7 +1860,7 @@ func _field() -> Node3D:
     # ploughed soil with rows of grain
     var p := Node3D.new()
     var soil := "plowed_field" if ResourceLoader.exists(REAL + "textures/plowed_field_Diffuse.jpg") else "brown_mud_02"
-    _part(p, _box(Vector3(5.0, 0.15, 3.6)), _rmat(soil, 0.5), Vector3(0, 0.02, 0))
+    _mpart(p, _box(Vector3(5.0, 0.15, 3.6)), _rmat(soil, 0.5), Vector3(0, 0.02, 0))
     var gm := _real_meshes("grass_medium_02")
     var mm := MultiMesh.new()
     mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -1884,10 +1884,10 @@ func _field() -> Node3D:
 func _forge() -> Node3D:
     var p := Node3D.new()
     var stone := _rmat("rock_wall_08", 0.6)
-    _part(p, _box(Vector3(1.6, 1.1, 1.3)), stone, Vector3(0, 0.55, 0))
-    _part(p, _cyl(0.25, 0.32, 1.2, 8), stone, Vector3(0.3, 1.6, -0.2))
-    _part(p, _box(Vector3(0.6, 0.45, 0.1)), _mat("forge_glow", Color(1.0, 0.45, 0.1), 4.0), Vector3(0, 0.45, 0.66))
-    _part(p, _box(Vector3(0.5, 0.35, 0.3)), _rmat("rock_wall_08", 2.0, Color(0.35, 0.35, 0.38)), Vector3(1.2, 0.18, 0.4))
+    _mpart(p, _box(Vector3(1.6, 1.1, 1.3)), stone, Vector3(0, 0.55, 0))
+    _mpart(p, _cyl(0.25, 0.32, 1.2, 8), stone, Vector3(0.3, 1.6, -0.2))
+    _mpart(p, _box(Vector3(0.6, 0.45, 0.1)), _mat("forge_glow", Color(1.0, 0.45, 0.1), 4.0), Vector3(0, 0.45, 0.66))
+    _mpart(p, _box(Vector3(0.5, 0.35, 0.3)), _rmat("rock_wall_08", 2.0, Color(0.35, 0.35, 0.38)), Vector3(1.2, 0.18, 0.4))
     var l := OmniLight3D.new()
     l.light_color = Color(1.0, 0.5, 0.2)
     l.light_energy = 1.6
@@ -1899,15 +1899,15 @@ func _forge() -> Node3D:
 
 func _canoe() -> Node3D:
     var p := Node3D.new()
-    var hull := _part(p, _cyl(0.42, 0.42, 3.4, 12), _rmat("rough_wood", 1.0, Color(0.8, 0.65, 0.5)), Vector3(0, 0.05, 0), Vector3(PI / 2.0, 0, 0))
+    var hull := _mpart(p, _cyl(0.42, 0.42, 3.4, 12), _rmat("rough_wood", 1.0, Color(0.8, 0.65, 0.5)), Vector3(0, 0.05, 0), Vector3(PI / 2.0, 0, 0))
     hull.scale = Vector3(1.0, 1.0, 0.45)
-    _part(p, _cyl(0.025, 0.025, 1.8, 5), _rmat("rough_wood", 1.0), Vector3(0.5, 0.25, 0.3), Vector3(0.3, 0, 1.2))
+    _mpart(p, _cyl(0.025, 0.025, 1.8, 5), _rmat("rough_wood", 1.0), Vector3(0.5, 0.25, 0.3), Vector3(0.3, 0, 1.2))
     return p
 
 
 func _herb_garden() -> Node3D:
     var p := Node3D.new()
-    _part(p, _box(Vector3(2.4, 0.12, 1.6)), _rmat("brown_mud_02", 0.6), Vector3(0, 0.02, 0))
+    _mpart(p, _box(Vector3(2.4, 0.12, 1.6)), _rmat("brown_mud_02", 0.6), Vector3(0, 0.02, 0))
     var fm := _real_meshes("fern_02")
     for i in 6:
         var mi := MeshInstance3D.new()
@@ -1920,8 +1920,8 @@ func _herb_garden() -> Node3D:
 
 func _story_stone() -> Node3D:
     var p := Node3D.new()
-    _part(p, _box(Vector3(0.9, 2.6, 0.5)), _rmat("rock_wall_08", 0.35, Color(0.85, 0.83, 0.8)), Vector3(0, 1.25, 0), Vector3(0, 0, 0.04))
-    _part(p, _box(Vector3(1.6, 0.3, 1.0)), _rmat("rock_wall_08", 0.6), Vector3(0, 0.1, 0))
+    _mpart(p, _box(Vector3(0.9, 2.6, 0.5)), _rmat("rock_wall_08", 0.35, Color(0.85, 0.83, 0.8)), Vector3(0, 1.25, 0), Vector3(0, 0, 0.04))
+    _mpart(p, _box(Vector3(1.6, 0.3, 1.0)), _rmat("rock_wall_08", 0.6), Vector3(0, 0.1, 0))
     return p
 
 
