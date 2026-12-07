@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # redeploy once a new build of the game (the same one the iPhone runs) has been published to civ-web
+  workflow_run:
+    workflows: ["Genesis Tribes (Godot)"]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
   actions: read
@@ -13,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     env:
       PAGES_ARTIFACT: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
@@ -29,15 +34,18 @@ jobs:
           grep -q 'id=fieldCard' public/index.html
           node --check public/sw.js
           echo "$GITHUB_SHA" > public/version.txt
-      - name: Add Genesis Tribes (Three.js) at /tribes/
+      - name: Genesis Tribes at /tribes/ (the same game as the iPhone app), the older Three.js version at /tribes/classic/
         run: |
           set -e
-          node tribes/test/sim.test.mjs | tail -40
-          mkdir -p public/tribes/assets
-          cp -r tribes/index.html tribes/css tribes/js tribes/vendor public/tribes/
-          cp -r civ/assets/kaykit civ/assets/sound public/tribes/assets/
-          rm -f public/tribes/assets/kaykit/env/*.import public/tribes/assets/kaykit/characters/*.import public/tribes/assets/sound/*.import
-          test -f public/tribes/js/main.js && test -f public/tribes/vendor/three/three.module.js
+          mkdir -p public/tribes
+          git fetch -q --depth 1 origin civ-web
+          git archive FETCH_HEAD | tar -x -C public/tribes
+          test -f public/tribes/index.html && test -f public/tribes/index.pck && test -f public/tribes/index.wasm
+          node tribes/test/sim.test.mjs | tail -20
+          mkdir -p public/tribes/classic/assets
+          cp -r tribes/index.html tribes/css tribes/js tribes/vendor public/tribes/classic/
+          cp -r civ/assets/kaykit civ/assets/sound public/tribes/classic/assets/
+          rm -f public/tribes/classic/assets/kaykit/env/*.import public/tribes/classic/assets/kaykit/characters/*.import public/tribes/classic/assets/sound/*.import
           echo "Tribes added: $(du -sh public/tribes | cut -f1)"
       - uses: actions/configure-pages@v5
         with:
