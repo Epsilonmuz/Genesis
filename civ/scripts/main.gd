@@ -184,7 +184,8 @@ func _biome_color(b: int, h: float, i: int) -> Color:
     var j := float((i * 2654435761) % 1000) / 1000.0 * 0.08 - 0.04
     var c := Color(0.94, 0.96, 1.0)
     if b == Sim.B_WATER:
-        c = Color(0.55, 0.52, 0.38).darkened(clampf(-h * 2.5, 0.0, 0.7))
+        # the sea floor fades from pale sand to deep blue-green with depth
+        c = Color(0.62, 0.6, 0.45).lerp(Color(0.02, 0.16, 0.24), clampf(-h * 5.0, 0.0, 1.0))
     elif b == Sim.B_BEACH:
         c = Color(0.93, 0.85, 0.6)
     elif b == Sim.B_GRASS:
@@ -245,16 +246,16 @@ func _build_water() -> void:
     sh.code = """
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.03, 0.2, 0.34);
-uniform vec3 shallow : source_color = vec3(0.12, 0.55, 0.62);
+uniform vec3 deep : source_color = vec3(0.01, 0.13, 0.26);
+uniform vec3 shallow : source_color = vec3(0.05, 0.38, 0.5);
 void vertex() {
     VERTEX.y += sin(VERTEX.x * 0.18 + TIME * 1.1) * 0.07 + cos(VERTEX.z * 0.14 + TIME * 0.8) * 0.07;
 }
 void fragment() {
     float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
     float ripple = sin(UV.x * 900.0 + TIME * 1.7) * sin(UV.y * 800.0 - TIME * 1.3) * 0.5 + 0.5;
-    ALBEDO = mix(mix(deep, shallow, 0.35), vec3(0.75, 0.9, 1.0), f * 0.6) + ripple * 0.025;
-    ALPHA = 0.8;
+    ALBEDO = mix(mix(deep, shallow, 0.4), vec3(0.6, 0.8, 0.95), f * 0.5) + ripple * 0.03;
+    ALPHA = 0.72;
     ROUGHNESS = 0.06;
     SPECULAR = 0.7;
 }
@@ -1183,6 +1184,9 @@ func _update_camera(_dt: float) -> void:
     var off := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)) * dist
     cam.position = target + off
     cam.look_at(target, Vector3.UP)
+    # with the person sheet open on a phone, lift the view so what you look at sits in the upper half
+    var sheet := inspector != null and inspector.visible and get_viewport().get_visible_rect().size.x < 820.0
+    cam.v_offset = lerpf(cam.v_offset, -0.2 * dist if sheet else 0.0, 0.15)
 
 
 # ---------------------------------------------------------------- input
@@ -1320,6 +1324,7 @@ func _select(id: int) -> void:
     ins_reader.text = "Tap a neuron (circle in the middle) to read what it responds to."
     inspector.visible = id >= 0
     if id >= 0:
+        follow = true
         sim.complete_goal("look")
         audio.play("click", -6.0, 1.4)
     if id < 0:
@@ -1704,8 +1709,17 @@ func _update_ui() -> void:
     var below := top_panel.get_rect().end.y
     feed.position.y = below + 8.0
     banner.offset_top = below + 60.0
+    var vsz := get_viewport().get_visible_rect().size
     if inspector != null:
-        inspector.offset_top = below + 10.0
+        if vsz.x < 820.0:
+            # phone: a sheet over the lower part of the screen, so the person stays visible above it
+            inspector.anchor_left = 0.0
+            inspector.offset_left = 10.0
+            inspector.offset_top = maxf(below + 10.0, vsz.y * 0.5)
+        else:
+            inspector.anchor_left = 1.0
+            inspector.offset_left = -400.0
+            inspector.offset_top = below + 10.0
     # on a narrow screen the open inspector and the feed would overlap
     var narrow := get_viewport().get_visible_rect().size.x < 820.0
     feed.visible = not (inspector.visible and narrow)
