@@ -53,11 +53,17 @@ jobs:
             [ -n "$u" ] && curl -fsSL --retry 3 "$u" -o "$D/sky/$id.hdr" && echo "OK sky $id"
           }
           # ground: sand, wet shore, meadow, forest floor, rock
+          [ -f "$D/textures/rock_face_Diffuse.jpg" ] && SKIP_DONE=1 || SKIP_DONE=0
           for id in coast_sand_01 coast_sand_02 aerial_beach_01 sand_01 aerial_sand \
                     aerial_grass_rock sparse_grass leafy_grass grass_path_2 aerial_grass_01 \
                     forrest_ground_01 forest_leaves_02 brown_mud_leaves_01 forest_floor \
                     rock_face aerial_rocks_02 rocky_terrain_02 coast_land_rocks_01 rock_wall_08 \
                     bark_brown_02 bark_willow thatch_roof_angled wood_planks_dirt; do tex "$id"; done
+          # leaf and branch cards from a scanned tropical tree (just the textures, not its 60 MB geometry)
+          j=$(api island_tree_01) && for k in leaves_diff leaves_alpha leaves_nor_gl branches_diff branches_alpha branches_nor_gl; do
+            u=$(echo "$j" | jq -r --arg k "$k" '.[$k]["1k"].jpg.url // .[$k]["1k"].png.url // empty')
+            [ -n "$u" ] && curl -fsSL --retry 3 "$u" -o "$D/textures/island_tree_${k}.${u##*.}" && echo "OK leaf $k"
+          done
           # sky and light
           for id in kloofendal_48d_partly_cloudy_puresky kloofendal_43d_clear_puresky belfast_sunset_puresky; do sky "$id"; done
           # props light enough for a phone (under ~12 MB each)
