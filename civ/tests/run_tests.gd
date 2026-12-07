@@ -167,5 +167,25 @@ func _initialize() -> void:
     check(who2.intent == 2 and g.goals.has("whisper") and g.goals.has("praise"), "a whisper changes what someone does")
     check(sim.goals.has("born") and sim.goals.has("fire") and sim.goals.has("hut"), "goals are reached by a growing people (%s)" % str(sim.goals.keys()))
 
+    # every sound can be synthesised, has a sensible length and is not silent or clipped flat
+    var au = load("res://scripts/audio.gd").new()
+    au.jobs = []
+    var names: Array = ["ocean", "pad_day", "click", "chop", "mine", "rustle", "splash", "bird0", "bird1", "bird2",
+        "p0", "p9", "wind", "pad_night", "fire", "crickets", "rain", "prayer", "answered", "praise", "scold", "whisper",
+        "born", "death", "discover", "goal", "hut", "bloom", "grove", "rumble", "thunder", "deny", "bless"]
+    var ta := Time.get_ticks_msec()
+    var bad: Array = []
+    for nm in names:
+        var w: AudioStreamWAV = au._make(nm)
+        var n: int = w.data.size() / 2
+        var peak := 0
+        for i in range(0, w.data.size(), 32):
+            peak = maxi(peak, absi(w.data.decode_s16(i)))
+        if n < 400 or peak < 800:
+            bad.append("%s(%d samples, peak %d)" % [nm, n, peak])
+    print("STAT sounds: %d built in %d ms; problems: %s" % [names.size(), Time.get_ticks_msec() - ta, str(bad)])
+    check(bad.is_empty(), "all sounds synthesise and are audible")
+    au.free()
+
     print("RESULT ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
     quit(0 if failures == 0 else 1)
