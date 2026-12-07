@@ -3,15 +3,19 @@ extends RefCounted
 ## Three layers of "knowing", each one inherited or learned differently:
 ##   instincts  wi  : inputs -> intents, genetic (evolves across generations)
 ##   network    w1,w2 with memory neurons (time constant tau), genetic
-##   experience pl  : learned during life from rewards (policy gradient on eligibility traces);
-##                    children inherit part of it from their parents (culture)
+##   experience     : learned during life. New lessons land in short-term memory (st) and fade
+##                    unless sleep moves them into long-term memory (pl). Five ways to learn:
+##                    rewards (policy gradient on eligibility traces), copying a role model,
+##                    stories from elders, the god's praise and scolding, and sleep.
+##                    Children inherit part of their parents' long-term experience (culture).
+## How much anything is learned depends on age: plasticity is high in childhood and falls in old age.
 
 const NI := 16
 const NH := 8
 const NO := 7
 
 const IN_NAMES := ["Hunger", "Tired", "Carrying", "Night", "Food near", "Wood near", "Stone near", "Home near",
-    "Tribe needs food", "Tribe needs wood", "Tribe needs stone", "Age", "Fear", "Crowd", "Last reward", "Holds food"]
+    "Tribe needs food", "Tribe needs wood", "Tribe needs stone", "Age", "Fear", "Lonely", "Last reward", "Holds food"]
 const OUT_NAMES := ["Forage", "Chop wood", "Mine", "Go home", "Eat", "Rest", "Explore"]
 
 var wi := PackedFloat32Array()
@@ -19,8 +23,11 @@ var w1 := PackedFloat32Array()
 var w2 := PackedFloat32Array()
 var tau := PackedFloat32Array()
 var pl := PackedFloat32Array()
+var st := PackedFloat32Array()      # short-term memory of lessons, consolidated during sleep
 var tr := PackedFloat32Array()
 var lr := 0.06
+var plast := 1.0                    # plasticity: set from age by the simulation
+var temp_bonus := 0.0               # teenagers try more things
 var cur := 0.5
 var culture := 0.5
 
@@ -32,6 +39,9 @@ var base := 0.0
 var choice := -1
 var learned_total := 0.0
 var taught_total := 0.0     # how much the god's praise and scolding changed this brain
+var copied_total := 0.0     # learned by watching a role model
+var told_total := 0.0       # learned from elders' stories
+var slept_total := 0.0      # moved from short-term to long-term memory in sleep
 
 
 func _init() -> void:
@@ -40,6 +50,7 @@ func _init() -> void:
     w2.resize((NH + 1) * NO)
     tau.resize(NH)
     pl.resize((NH + 1) * NO)
+    st.resize((NH + 1) * NO)
     tr.resize((NH + 1) * NO)
     x.resize(NI)
     h.resize(NH)
@@ -118,14 +129,14 @@ func think(inp: PackedFloat32Array) -> void:
 
 
 func _policy() -> void:
-    var temp := 0.45 + 0.8 * cur
+    var temp := 0.45 + 0.8 * cur + temp_bonus
     var mx := -1e9
     for k in NO:
-        var v := w2[NH * NO + k] + pl[NH * NO + k]
+        var v := w2[NH * NO + k] + pl[NH * NO + k] + st[NH * NO + k]
         for i in NI:
             v += wi[i * NO + k] * x[i]
         for j in NH:
-            v += (w2[j * NO + k] + pl[j * NO + k]) * h[j]
+            v += (w2[j * NO + k] + pl[j * NO + k] + st[j * NO + k]) * h[j]
         o[k] = v
         mx = maxf(mx, v / temp)
     var sum := 0.0
@@ -174,8 +185,8 @@ func train(r: float) -> float:
         var hj := h[j] if j < NH else 1.0
         for k in NO:
             var g := (1.0 if k == choice else 0.0) - p[k]
-            var d := 0.12 * r * hj * g
-            pl[j * NO + k] = clampf(pl[j * NO + k] + d, -3.0, 3.0)
+            var d := 0.12 * r * hj * g * maxf(plast, 0.5)
+            st[j * NO + k] = clampf(st[j * NO + k] + d, -3.0, 3.0)
             taught_total += absf(d)
     _policy()
     return p[choice] - before
@@ -187,9 +198,52 @@ func learn(r: float) -> void:
     if absf(adv) < 0.0001 or lr <= 0.0:
         return
     for n in pl.size():
-        var d := lr * adv * tr[n]
-        pl[n] = clampf(pl[n] + d, -3.0, 3.0)
+        var d := lr * plast * adv * tr[n]
+        st[n] = clampf(st[n] + d, -3.0, 3.0)
         learned_total += absf(d)
+
+
+func imitate(k: int, strength: float) -> void:
+    # watching someone do k in this situation makes k more likely here (observational learning)
+    for j in NH + 1:
+        var hj := h[j] if j < NH else 1.0
+        for kk in NO:
+            var g := (1.0 if kk == k else 0.0) - p[kk]
+            var d := 0.05 * strength * plast * hj * g
+            st[j * NO + kk] = clampf(st[j * NO + kk] + d, -3.0, 3.0)
+            copied_total += absf(d)
+
+
+func hear(elder, rate: float) -> void:
+    # stories by the fire: an elder's long-term experience seeps into a young mind
+    for n in pl.size():
+        var d: float = (elder.pl[n] - pl[n]) * rate * plast
+        pl[n] = clampf(pl[n] + d, -3.0, 3.0)
+        told_total += absf(d)
+
+
+func sleep(dt: float) -> void:
+    # in sleep, the day's lessons move from short-term into long-term memory
+    var k := minf(1.0, 0.25 * dt)
+    for n in pl.size():
+        var m := st[n] * k
+        pl[n] = clampf(pl[n] + m, -3.0, 3.0)
+        st[n] -= m
+        slept_total += absf(m)
+
+
+func fade(dt: float) -> void:
+    # awake, unconsolidated lessons slowly fade (about half in two days without sleep)
+    var f := 1.0 - 0.006 * dt
+    for n in st.size():
+        st[n] *= f
+
+
+func short_term() -> float:
+    var s := 0.0
+    for n in st.size():
+        s += absf(st[n])
+    return s
 
 
 func memory_count() -> int:
@@ -201,7 +255,7 @@ func memory_count() -> int:
 
 
 func to_dict() -> Dictionary:
-    return {"wi": Array(wi), "w1": Array(w1), "w2": Array(w2), "tau": Array(tau), "pl": Array(pl), "lr": lr, "cur": cur, "culture": culture}
+    return {"wi": Array(wi), "w1": Array(w1), "w2": Array(w2), "tau": Array(tau), "pl": Array(pl), "st": Array(st), "lr": lr, "cur": cur, "culture": culture}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -210,6 +264,7 @@ func from_dict(d: Dictionary) -> void:
     w2 = PackedFloat32Array(d.get("w2", w2))
     tau = PackedFloat32Array(d.get("tau", tau))
     pl = PackedFloat32Array(d.get("pl", pl))
+    st = PackedFloat32Array(d.get("st", st))
     lr = float(d.get("lr", lr))
     cur = float(d.get("cur", cur))
     culture = float(d.get("culture", culture))

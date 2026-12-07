@@ -167,6 +167,47 @@ func _initialize() -> void:
     check(who2.intent == 2 and g.goals.has("whisper") and g.goals.has("praise"), "a whisper changes what someone does")
     check(sim.goals.has("born") and sim.goals.has("fire") and sim.goals.has("hut"), "goals are reached by a growing people (%s)" % str(sim.goals.keys()))
 
+    # a human life: stages, ways of learning, bonds and milestones (from the 30-day world above)
+    var stats := {"stories": 0, "copied": 0, "told": 0.0, "slept": 0.0, "kids_grown": 0, "epitaphs": 0, "grief": 0, "friends": 0}
+    var longest = null
+    for q in sim.people:
+        stats.stories += q.story.size()
+        stats.copied += q.copied
+        stats.told += q.brain.told_total
+        stats.slept += q.brain.slept_total
+        if q.gen > 0 and q.age > 1.0:
+            stats.kids_grown += 1
+        if q.epitaph != "":
+            stats.epitaphs += 1
+        for m in q.story:
+            if String(m.text).begins_with("Lost their"):
+                stats.grief += 1
+            if String(m.text).begins_with("Became friends"):
+                stats.friends += 1
+        if longest == null or q.story.size() > longest.story.size():
+            longest = q
+    print("STAT life: %s, loves %d" % [str(stats), sim.loves])
+    if longest != null:
+        var lines: Array = []
+        for m in longest.story:
+            lines.append("%.1f %s" % [m.age, m.text])
+        print("STAT the fullest life so far, %s (%s, %s): %s" % [longest.name, sim.stage_name(longest), sim.traits_text(longest), " | ".join(lines)])
+        if longest.epitaph != "":
+            print("STAT epitaph: " + longest.epitaph)
+    check(sim.loves > 0, "people fall in love and pair up")
+    check(stats.kids_grown > 0, "babies grow into children")
+    check(stats.copied > 0, "the young learn by copying a role model")
+    check(stats.slept > 0.0, "sleep moves lessons into long-term memory")
+    check(stats.stories > 50, "lives are recorded as milestones")
+    # sleep and fading, in one brain
+    var bb = load("res://scripts/brain.gd").new()
+    bb.st[3] = 1.0
+    bb.fade(60.0)
+    var faded: float = bb.st[3]
+    bb.sleep(2.0)
+    print("STAT memory: a lesson of 1.0 fades to %.2f in a day awake; after a short sleep long-term %.2f, short-term %.2f" % [faded, bb.pl[3], bb.st[3]])
+    check(faded < 0.8 and bb.pl[3] > 0.1 and bb.st[3] < faded, "lessons fade unless sleep keeps them")
+
     # every sound can be synthesised, has a sensible length and is not silent or clipped flat
     var au = load("res://scripts/audio.gd").new()
     au.jobs = []
