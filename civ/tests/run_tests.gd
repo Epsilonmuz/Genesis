@@ -191,6 +191,31 @@ func _initialize() -> void:
         print("STAT %s: minds %s, culture %d (%.0f), cave %s, far island %s, own name '%s'" % [t.name, str(t.minds.keys()), t.clevel, t.culture, t.cave, t.isle, t.own])
     print("STAT relations %s, expeditions under way %d" % [str(sim.relation), sim.expeditions.size()])
     check(minds_n >= 2, "minds grow into new ways of thinking (mind breakthroughs)")
+    # the minds themselves: growing brains, world models, planning, inventions of their own
+    var nh_sum := 0.0
+    var born_sum := 0.0
+    var acc_sum := 0.0
+    var planners := 0
+    var two_step := 0
+    var adults := 0
+    for q in sim.people:
+        if not q.alive or sim.stage(q) < 2:
+            continue
+        adults += 1
+        nh_sum += q.brain.nh
+        born_sum += q.brain.nh_born
+        acc_sum += q.brain.accuracy()
+        if q.brain.depth() >= 1:
+            planners += 1
+        if q.brain.depth() >= 2:
+            two_step += 1
+    var inv_n := 0
+    for t in sim.tribes:
+        inv_n += t.get("inv", {}).size()
+    print("STAT minds after 30 days: %d adults, neurons %.1f (born %.1f), world model %.0f%%, %d think ahead, %d plan two steps, %d inventions" % [adults, nh_sum / maxf(1, adults), born_sum / maxf(1, adults), 100.0 * acc_sum / maxf(1, adults), planners, two_step, inv_n])
+    check(adults > 0 and nh_sum > born_sum, "brains grow new neurons as people learn")
+    check(planners >= 1, "some minds learn enough about their world to think ahead")
+    check(inv_n >= 1, "minds work out inventions of their own")
     check(culture_max >= 2, "tribes climb the culture ladder")
     # secrets: only the player can cause them
     var sg = Sim.new()

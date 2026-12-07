@@ -22,7 +22,11 @@ func _pos_in(i: int) -> Vector2:
 
 
 func _pos_h(j: int) -> Vector2:
-    return Vector2(size.x * 0.52, 26 + j * (size.y - 52) / (Brain.NH - 1))
+    return Vector2(size.x * 0.52, 26 + j * (size.y - 52) / maxf(1.0, float(_nh() - 1)))
+
+
+func _nh() -> int:
+    return int(person.brain.nh) if person != null else 8
 
 
 func _pos_o(k: int) -> Vector2:
@@ -34,7 +38,7 @@ func _gui_input(ev: InputEvent) -> void:
     if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
         var best := -1
         var bd := 18.0
-        for j in Brain.NH:
+        for j in _nh():
             var d := _pos_h(j).distance_to(mb.position)
             if d < bd:
                 bd = d
@@ -112,7 +116,8 @@ func _draw() -> void:
     var b = person.brain
     var font := get_theme_default_font()
     # connections input -> hidden (only strong ones)
-    for j in Brain.NH:
+    custom_minimum_size.y = maxf(250.0, 60.0 + 17.0 * float(_nh()))
+    for j in _nh():
         for i in Brain.NI:
             var w: float = b.w1[i * Brain.NH + j]
             if absf(w) < 0.6:
@@ -122,7 +127,7 @@ func _draw() -> void:
             draw_line(_pos_in(i), _pos_h(j), col, minf(2.5, absf(w) * 0.8))
     # hidden -> intents, with learned experience in gold
     for k in Brain.NO:
-        for j in Brain.NH:
+        for j in _nh():
             var w: float = b.w2[j * Brain.NO + k]
             var l: float = b.pl[j * Brain.NO + k] + b.st[j * Brain.NO + k]
             if absf(w) > 0.4:
@@ -136,12 +141,15 @@ func _draw() -> void:
         var p := _pos_in(i)
         draw_circle(p, 4.5, Color(0.2 + 0.6 * v, 0.6 + 0.3 * v, 0.7, 1.0))
         draw_string(font, p + Vector2(-88, 4), Brain.IN_NAMES[i], HORIZONTAL_ALIGNMENT_RIGHT, 80, 10, Color(0.7, 0.8, 0.85))
-    for j in Brain.NH:
+    for j in _nh():
         var v: float = b.h[j]
         var p := _pos_h(j)
         var col := Color(0.44, 0.89, 0.78) if v >= 0 else Color(1.0, 0.54, 0.54)
-        draw_circle(p, 9.0, Color(col.r, col.g, col.b, 0.15 + 0.6 * absf(v)))
-        draw_arc(p, 7.0, 0, TAU, 20, col, 1.5)
+        draw_circle(p, 7.0, Color(col.r, col.g, col.b, 0.15 + 0.6 * absf(v)))
+        draw_arc(p, 6.0, 0, TAU, 20, col, 1.5)
+        if j >= int(b.nh_born):
+            # grown during this life
+            draw_arc(p, 8.5, 0, TAU, 20, Color(1.0, 0.82, 0.4), 1.6)
         if b.tau[j] > 1.5:
             for s in 8:
                 var a0 := s * TAU / 8.0

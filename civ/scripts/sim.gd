@@ -45,7 +45,6 @@ const TECHS := [
 const LEGENDS := 6
 # mind breakthroughs: new ways of thinking a brain grows into
 const MINDS := [
-    ["planning", "Planning ahead", "gathers harder as the evening comes, before the night"],
     ["caring", "Caring for others", "feeds the hungry and nurses the sick"],
     ["teaching", "Teaching", "children near them learn half as fast again"],
     ["courage", "Courage", "storms and lightning frighten them far less"],
@@ -865,11 +864,14 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         # learn from what happened since the last decision, then decide again
         pp.brain.plast = PLASTICITY[stg]
         pp.brain.temp_bonus = 0.35 if stg == 2 else 0.0
+        var inp0 := senses(pp)
+        pp.brain.observe(inp0, pp.reward)
         pp.brain.learn(pp.reward)
+        _grow_mind(pp, t)
         pp.last_reward = pp.reward
         pp.mood = clampf(lerpf(pp.mood, clampf(pp.reward, -1.0, 1.0), 0.15) - 0.05 * pp.grief, -1.0, 1.0)
         pp.reward = 0.0
-        var inp := senses(pp)
+        var inp := inp0
         pp.brain.think(inp)
         pp.intent = pp.brain.choose(rng)
         # the young often copy a role model instead: they learn by watching and doing the same
@@ -886,6 +888,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         if fo >= 0 and fo <= 2 and stg >= 2 and pp.hunger < 0.7 and pp.energy > 0.25 and pp.intent != fo and rng.randf() < 0.45:
             pp.intent = fo
             pp.brain.suggest(fo)
+        pp.brain.commit(pp.intent, inp)
         pp.target = -1
         pp.think_t = TASK_T[pp.intent] * (0.7 + 0.6 * pp.patient)
         if pp.hunger > 0.7:
@@ -1416,6 +1419,7 @@ func _minds_and_culture(t: Dictionary, pop: Array) -> void:
                     log_event("Mind breakthrough! %s of the %s: %s. They %s." % [q.name, short_name(t.id), m[1], m[2]], t.id)
                     _announce(t, "mind", m[1], "%s %s. Others who live near them may learn it too." % [q.name, m[2]], q)
                 break
+        _check_inventions(t, q)
         # caring: feed the hungry and nurse the sick nearby
         if q.minds.has("caring"):
             for o in pop:
@@ -1458,6 +1462,114 @@ func _minds_and_culture(t: Dictionary, pop: Array) -> void:
         t.insp = float(t.insp) + 10.0
         log_event("The %s hold their festival. Joy and new ideas." % (t.own if t.own != "" else short_name(t.id)), t.id)
         cue("feast", t.cx, t.cz)
+
+
+# situations every mind is quietly tested on, to notice when one has worked out something new for itself
+const PROBES := [
+    ["hungry with food nearby", {0: 0.9, 4: 1.0}],
+    ["night is falling and the tribe is short of wood", {3: 0.7, 9: 1.0, 5: 0.6}],
+    ["tired as night falls", {1: 0.8, 3: 0.8}],
+    ["carrying a load far from home", {2: 1.0, 7: 0.1}],
+    ["the tribe is running out of food", {8: 1.0, 4: 0.6}],
+    ["the tribe needs stone and the hills are near", {10: 1.0, 6: 0.9}],
+    ["frightened", {12: 1.0}],
+    ["lonely", {13: 1.0}],
+    ["holding food while hungry", {15: 1.0, 0: 0.8}],
+    ["wood nearby and the tribe needs it", {5: 1.0, 9: 0.8}],
+    ["rested, fed and with nothing to do", {0: 0.1, 1: 0.1, 7: 0.9, 8: 0.1, 9: 0.1, 10: 0.1}],
+    ["food nearby but the tribe has plenty", {4: 1.0, 8: 0.0, 0: 0.2}],
+]
+var inventions: Array = []     # the minds' own discoveries, for the view
+
+
+func _probe_x(spec: Dictionary) -> PackedFloat32Array:
+    var xv := PackedFloat32Array([0.3, 0.3, 0.0, 0.0, 0.3, 0.3, 0.3, 0.5, 0.3, 0.3, 0.3, 0.5, 0.0, 0.2, 0.0, 0.0])
+    for i in spec.keys():
+        xv[int(i)] = float(spec[i])
+    return xv
+
+
+func _grow_mind(pp: Person, t: Dictionary) -> void:
+    # a brain that keeps learning grows new neurons; one that understands its world starts to plan
+    var b = pp.brain
+    var total: float = b.learned_total + b.copied_total + b.told_total + b.taught_total
+    b.grow_acc += total - float(pp.get_meta("lt", 0.0))
+    pp.set_meta("lt", total)
+    if b.grow_acc > 1.2 + 0.3 * float(b.grown) and b.plast > 0.2 and b.grow(rng):
+        b.grow_acc = 0.0
+        mile(pp, "neuron%d" % b.nh, "Grew a new neuron (%d now)" % b.nh)
+        for mark in [12, 16]:
+            if b.nh == mark and not t.minds.has("neurons%d" % mark):
+                t.minds["neurons%d" % mark] = pp.name
+                var title := "A growing mind" if mark == 12 else "A great mind"
+                log_event("Mind breakthrough! %s's brain has grown to %d neurons (born with %d)." % [pp.name, b.nh, b.nh_born], t.id)
+                _announce(t, "mind", title, "%s's brain grew from %d to %d neurons by learning. Their children may be born with more." % [pp.name, b.nh_born, b.nh], pp)
+    var d: int = b.depth()
+    if d >= 1 and not pp.minds.has("planning"):
+        pp.minds["planning"] = time
+        mile(pp, "plan1", "Began to think ahead before acting")
+        if not t.minds.has("planning"):
+            t.minds["planning"] = pp.name
+            log_event("Mind breakthrough! %s of the %s has begun to think ahead: they imagine what each choice will lead to." % [pp.name, short_name(t.id)], t.id)
+            _announce(t, "mind", "Thinking ahead", "%s learned enough about the world to imagine what each choice leads to, and now picks by what they expect. Their world model is %d%% accurate." % [pp.name, int(b.accuracy() * 100.0)], pp)
+    if d >= 2 and not pp.minds.has("planning2"):
+        pp.minds["planning2"] = time
+        mile(pp, "plan2", "Began to plan two steps ahead")
+        if not t.minds.has("planning2"):
+            t.minds["planning2"] = pp.name
+            log_event("Mind breakthrough! %s plans two steps ahead now." % pp.name, t.id)
+            _announce(t, "mind", "Planning two steps ahead", "%s now weighs not just the next thing to do but the one after it, with a %d-neuron brain." % [pp.name, b.nh], pp)
+
+
+func _check_inventions(t: Dictionary, q: Person) -> void:
+    # has this mind worked out, on its own, a better thing to do somewhere than instinct says, and does it pay?
+    var b = q.brain
+    var pi := rng.randi() % PROBES.size()
+    var pr: Array = PROBES[pi]
+    var xv := _probe_x(pr[1])
+    var mine: PackedFloat32Array = b.probe(xv)
+    var inst: PackedFloat32Array = Brain.instinct_probe(xv)
+    var ka := 0
+    var ki := 0
+    for k in Brain.NO:
+        if mine[k] > mine[ka]:
+            ka = k
+        if inst[k] > inst[ki]:
+            ki = k
+    if ka == ki or mine[ka] < 0.42 or float(b.rhat[ka]) <= 0.03:
+        return
+    var key := "%d:%d" % [pi, ka]
+    if not t.has("inv"):
+        t.inv = {}
+    if t.inv.has(key):
+        return
+    t.inv[key] = {"who": q.name, "when": pr[0], "act": INTENTS[ka], "before": INTENTS[ki], "pb": inst[ki], "pa": mine[ka], "time": time}
+    q.discoveries.append("%s when %s" % [INTENTS[ka].to_lower(), pr[0]])
+    t.insp = float(t.insp) + 10.0
+    mile(q, "inv" + key, "Worked out: %s when %s" % [INTENTS[ka].to_lower(), pr[0]])
+    log_event("Invention! %s of the %s worked out for themselves: %s when %s." % [q.name, short_name(t.id), INTENTS[ka].to_lower(), pr[0]], t.id)
+    inventions.append({"tribe": t.id, "who": q.name, "key": key})
+    _announce(t, "invention", "%s" % INTENTS[ka], "When %s, %s now chooses to %s. Instinct said %s (%d%%); their own learning says %s (%d%%). Nobody taught them this." % [
+        pr[0], q.name, INTENTS[ka].to_lower(), INTENTS[ki].to_lower(), int(inst[ki] * 100.0), INTENTS[ka].to_lower(), int(mine[ka] * 100.0)], q)
+
+
+func adopters(t: Dictionary, key: String) -> int:
+    # how many of the tribe now do the same in that situation
+    var parts := key.split(":")
+    var pr: Array = PROBES[int(parts[0])]
+    var xv := _probe_x(pr[1])
+    var n := 0
+    for q in alive_in(t.id):
+        if stage(q) < 2:
+            continue
+        var pv: PackedFloat32Array = q.brain.probe(xv)
+        var best := 0
+        for k in Brain.NO:
+            if pv[k] > pv[best]:
+                best = k
+        if best == int(parts[1]):
+            n += 1
+    return n
 
 
 func display_name(tk: int) -> String:

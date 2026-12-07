@@ -3195,7 +3195,7 @@ var plan_sig := ""
 
 func _fill_plan() -> void:
     var t: Dictionary = sim.tribes[sim.chosen]
-    var sig := "%s|%d|%d|" % [t.goal, int(t.focus), t.tech.size()]
+    var sig := "%s|%d|%d|%d|" % [t.goal, int(t.focus), t.tech.size(), t.get("inv", {}).size()]
     for tech in Sim.TECHS:
         sig += sim.idea_status(t, tech.id).substr(0, 5)
     if sig == plan_sig:
@@ -3233,6 +3233,16 @@ func _fill_plan() -> void:
             b.add_theme_stylebox_override("normal", _flat(Color(1.0, 0.82, 0.4, 0.22), 12, Color(1.0, 0.84, 0.45, 0.9)))
         b.pressed.connect(func(): _set_goal("" if String(sim.tribes[sim.chosen].goal) == id else id))
         plan_list.add_child(b)
+    # what their own minds have worked out, and how many now do the same
+    var inv: Dictionary = t.get("inv", {})
+    if not inv.is_empty():
+        plan_list.add_child(_label("Their own inventions", 16, C_GOLD))
+        for key in inv.keys():
+            var e: Dictionary = inv[key]
+            var il := _label("%s: %s when %s · %d now do it" % [e.who, String(e.act).to_lower(), e.when, sim.adopters(t, key)], 13, Color(1.0, 0.9, 0.65))
+            il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            il.custom_minimum_size = Vector2(300, 0)
+            plan_list.add_child(il)
 
 
 func _set_goal(id: String) -> void:
@@ -3657,7 +3667,14 @@ func _update_ui() -> void:
         tag = "  (fever)"
     elif pp.inspired > 0.0:
         tag = "  (inspired)"
-    sel_label.text = pp.name + tag
+    var br0 = pp.brain
+    var plan_txt := ""
+    if br0.plan.size() > 0:
+        var steps: Array = []
+        for a in br0.plan:
+            steps.append(Sim.INTENTS[int(a)])
+        plan_txt = "\nPlan: " + " then ".join(steps)
+    sel_label.text = pp.name + tag + plan_txt
     ins_sub.text = "%s · %s · age %.1f of about %d · generation %d" % [tr.name, sim.stage_name(pp), pp.age, int(pp.life), pp.gen]
     var fam: Array = []
     var pa = sim.person_by_id(pp.partner)
@@ -3694,6 +3711,13 @@ func _update_ui() -> void:
     ins_energy.value = pp.energy
     var br = pp.brain
     var know := ", ".join(pp.discoveries) if pp.discoveries.size() > 0 else "nothing yet"
+    var depth_words := ["acts on instinct and habit", "thinks one step ahead", "plans two steps ahead"]
+    know += "\nBrain: %d neurons (born with %d, grew %d) · understands its world %d%% · %s" % [br.nh, br.nh_born, br.grown, int(br.accuracy() * 100.0), depth_words[br.depth()]]
+    if br.plan.size() > 0:
+        var steps2: Array = []
+        for a in br.plan:
+            steps2.append(Sim.INTENTS[int(a)])
+        know += "\nPlan in mind: %s" % " then ".join(steps2)
     var ways: Array = []
     for m in Sim.MINDS:
         if pp.minds.has(m[0]):
@@ -3887,7 +3911,7 @@ func _celebrate(dt: float) -> void:
         var col: Color = sim.tribes[tk].color
         var rival: bool = sim.chosen >= 0 and tk != sim.chosen
         var kind: String = b.get("kind", "idea")
-        var kick := {"mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
+        var kick := {"invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
         bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else (kick[kind] if kick.has(kind) else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH")))
         bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
