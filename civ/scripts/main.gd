@@ -1131,6 +1131,14 @@ func _sync_huts() -> void:
             var r := 3.8 + 0.7 * (n % 3)
             var hx: float = t.cx + cos(a) * r
             var hz: float = t.cz + sin(a) * r
+            # homes stand on dry land: turn around the camp until there is ground
+            for tries in 12:
+                if sim.land(hx, hz) and sim.height_at(hx, hz) > 0.25:
+                    break
+                a += 0.55
+                r = maxf(2.8, r - 0.1)
+                hx = t.cx + cos(a) * r
+                hz = t.cz + sin(a) * r
             var hut: Node3D = _home(style, n)
             hut.name = "Hut%d" % n
             hut.position = Vector3(cos(a) * r, sim.height_at(hx, hz) - root.position.y - 0.05, sin(a) * r)
@@ -3394,13 +3402,18 @@ func _celebrate(dt: float) -> void:
         var b: Dictionary = bt_queue.pop_front()
         var tk: int = int(b.tribe)
         var col: Color = sim.tribes[tk].color
-        bt_kicker.text = "FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH"
+        var rival: bool = sim.chosen >= 0 and tk != sim.chosen
+        bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH"))
+        bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
         bt_sub.text = "%s of the %s" % [b.who, sim.short_name(tk)]
         bt_sub.add_theme_color_override("font_color", col.lightened(0.35))
         bt_desc.text = String(b.desc)
         if b.age_up:
             bt_age.text = "The %s enter the %s" % [sim.short_name(tk), b.age_name]
+        elif rival:
+            var mine: Dictionary = sim.tribes[sim.chosen]
+            bt_age.text = "Your people know %d ideas, they know %d" % [mine.tech.size(), sim.tribes[tk].tech.size()]
         else:
             bt_age.text = "+%d faith" % (20 if b.first else 12)
         bt_panel.visible = true
@@ -3410,9 +3423,14 @@ func _celebrate(dt: float) -> void:
         var tw := create_tween().set_parallel(true)
         tw.tween_property(bt_panel, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
         tw.tween_property(bt_panel, "modulate:a", 1.0, 0.3)
-        bt_t = 5.5
-        slow_t = 2.6
+        bt_t = 3.2 if rival else 5.5
+        slow_t = 0.0 if rival else 2.6
         var pos := Vector3(float(b.x), sim.height_at(float(b.x), float(b.z)), float(b.z))
+        if rival:
+            # a rival's breakthrough is news, not a celebration: no camera flight, a warning tone
+            audio.play("deny", -6.0, 0.8)
+            _haptic(20)
+            return
         target = Vector3(pos.x, 0, pos.z)
         dist = 18.0
         pitch = 0.5
