@@ -120,6 +120,15 @@ func _ready() -> void:
             sd = int(q)
     sim.generate(sd)
     sim.time = Sim.DAY * 0.1  # begin in the early morning light
+    # ?days=N in the page address skips ahead (to preview a later island); the latest breakthrough is still celebrated
+    if OS.has_feature("web"):
+        var qd = JavaScriptBridge.eval("new URLSearchParams(location.search).get('days') || ''", true)
+        if qd is String and String(qd).is_valid_float():
+            while sim.time < Sim.DAY * (0.1 + float(qd)):
+                sim.step(0.1)
+            if sim.breakthroughs.size() > 1:
+                sim.breakthroughs = [sim.breakthroughs.back()]
+            sim.faith = maxf(sim.faith, 60.0)
     print("island seed %d" % sd)
     audio = Audio.new()
     add_child(audio)
@@ -565,7 +574,7 @@ func _build_grass() -> void:
         var side := Vector3(-dir.z, 0, dir.x) * 0.07
         var base := dir * 0.06
         var tip := dir * 0.22 + Vector3(0, 0.42 + 0.08 * float(k % 2), 0)
-        for v in [[base - side, Color(0.55, 0.6, 0.45)], [base + side, Color(0.55, 0.6, 0.45)], [tip, Color(1.15, 1.15, 1.0)]]:
+        for v in [[base - side, Color(0.82, 0.86, 0.74)], [base + side, Color(0.82, 0.86, 0.74)], [tip, Color(1.25, 1.25, 1.05)]]:
             st.set_color(v[1])
             st.set_normal(Vector3.UP)
             st.add_vertex(v[0])
@@ -633,7 +642,7 @@ void fragment() {
             continue
         var sc := rng.randf_range(0.7, 1.5)
         var i: int = sim.cell(x, z)
-        var base := _biome_color(b, sim.heights[i], i).lightened(0.08)
+        var base := _biome_color(b, sim.heights[i], i).lightened(0.14)
         gx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc)), Vector3(x, y - 0.03, z)))
         gc.append(base)
         if b == Sim.B_GRASS and rng.randf() < 0.07:
