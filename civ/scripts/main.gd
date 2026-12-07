@@ -857,11 +857,11 @@ func _build_resources() -> void:
     berry.rings = 3
     var ore := PrismMesh.new()
     ore.size = Vector3(0.35, 0.7, 0.35)
-    var fish := CylinderMesh.new()
-    fish.top_radius = 0.45
-    fish.bottom_radius = 0.45
-    fish.height = 0.04
-    fish.radial_segments = 12
+    var fish := SphereMesh.new()
+    fish.radius = 0.1
+    fish.height = 0.2
+    fish.radial_segments = 6
+    fish.rings = 3
     for k in 3:
         _group(["treeA", "treeB", "treeC"][k], tree_meshes[k], null)
     _group("stump", _real_meshes("tree_stump_01")[0], null)
@@ -915,9 +915,13 @@ func _sync_resources() -> void:
             xf["ore"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc4, sc4, sc4)), Vector3(nd.x, h0 + 0.3, nd.z)))
             cols["ore"].append(Color(0.55, 0.35, 0.9))
         else:
-            var sc5 := 0.35 + 0.65 * full
-            xf["fish"].append(Transform3D(Basis().scaled(Vector3(sc5, 1, sc5)), Vector3(nd.x, maxf(h0, 0.05) + 0.06, nd.z)))
-            cols["fish"].append(Color(0.75, 0.95, 1.0, 0.8) if full > 0.2 else Color(0.5, 0.6, 0.7))
+            # a small school of dark fish just under the surface; fewer as they are caught
+            var nf := int(round(1.0 + full * 5.0))
+            for q in nf:
+                var fa: float = rot + float(q) * 1.26 + float(sim.time) * 0.15
+                var fr := 0.35 + 0.25 * float(q % 3)
+                xf["fish"].append(Transform3D(Basis(Vector3.UP, -fa).scaled(Vector3(1.0, 0.45, 2.6)), Vector3(nd.x + cos(fa) * fr, -0.22 - 0.06 * float(q % 2), nd.z + sin(fa) * fr)))
+                cols["fish"].append(Color(0.16, 0.22, 0.26))
     for k in res_groups.keys():
         var mm: MultiMesh = res_groups[k].multimesh
         var list: Array = xf[k]
