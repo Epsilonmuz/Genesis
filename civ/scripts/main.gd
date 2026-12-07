@@ -1332,12 +1332,12 @@ func _person_node(pp) -> Node3D:
     var halo := MeshInstance3D.new()
     halo.name = "Halo"
     var ht := TorusMesh.new()
-    ht.inner_radius = 0.17
-    ht.outer_radius = 0.205
+    ht.inner_radius = 0.13
+    ht.outer_radius = 0.15
     ht.rings = 12
     ht.ring_segments = 6
     halo.mesh = ht
-    halo.material_override = _mat("halo", Color(1.0, 0.84, 0.42), 1.6)
+    halo.material_override = _mat("halo", Color(1.0, 0.78, 0.3), 0.5)
     halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     halo.position = Vector3(0, 2.08, 0)
     halo.visible = false
@@ -1396,14 +1396,16 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     if plan_l.visible:
         var steps: Array = []
         for a in br.plan:
-            steps.append(SHORT_INTENT[int(a)])
-        plan_l.text = "thinks: " + " → ".join(steps)
+            var w: String = SHORT_INTENT[int(a)]
+            if not steps.has(w):
+                steps.append(w)
+        plan_l.text = "thinks: " + ", then ".join(steps)
     var halo: MeshInstance3D = n.get_node("Halo")
     halo.visible = near and br.grown >= 2
     if halo.visible:
         var hs := 0.8 + 0.06 * float(br.grown)
         halo.scale = Vector3(hs, 1.0, hs)
-        halo.material_override = _mat("halo2", Color(1.0, 0.9, 0.55), 3.2) if br.nh >= 16 else _mat("halo", Color(1.0, 0.84, 0.42), 1.6)
+        halo.material_override = _mat("halo2", Color(1.0, 0.85, 0.45), 1.1) if br.nh >= 16 else _mat("halo", Color(1.0, 0.78, 0.3), 0.5)
 
 
 # ---------------------------------------------------------------- weather, sky and effects
@@ -2578,20 +2580,27 @@ var lift_frame := 0
 
 
 func _canopy_lift(p: Vector3) -> float:
-    # if the eye would sit inside a tree crown, rise above it (checked every few frames)
+    # if the eye would sit inside a tree crown, or crowns would stand between it and what it looks at,
+    # rise until it sees over them (checked every few frames)
     lift_frame += 1
     if lift_frame % 5 != 0:
         return lift_want
     lift_want = 0.0
+    var probes: Array = []
+    for f in [0.0, 0.15, 0.3, 0.45]:
+        probes.append([p.lerp(cam_t, f), 1.0 / (1.0 - f)])
     for nd in sim.nodes:
         if int(nd.t) != Sim.WOOD or float(nd.amt) <= 0.0:
             continue
-        var dx: float = p.x - float(nd.x)
-        var dz: float = p.z - float(nd.z)
-        if dx * dx + dz * dz > 16.0:
-            continue
-        var top: float = maxf(sim.height_at(float(nd.x), float(nd.z)), 0.0) + 9.0
-        lift_want = maxf(lift_want, top - p.y)
+        for pr in probes:
+            var q: Vector3 = pr[0]
+            var dx: float = q.x - float(nd.x)
+            var dz: float = q.z - float(nd.z)
+            if dx * dx + dz * dz > 12.0:
+                continue
+            var top: float = maxf(sim.height_at(float(nd.x), float(nd.z)), 0.0) + 8.5
+            lift_want = maxf(lift_want, (top - q.y) * float(pr[1]))
+    lift_want = minf(lift_want, 25.0)
     return lift_want
 var pan_vel := Vector2.ZERO        # flick momentum, in screen units per second
 var touch_mode := false            # a finger has touched the screen: ignore the mouse events the browser copies from it
