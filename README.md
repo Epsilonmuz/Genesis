@@ -15,7 +15,7 @@ A god game on a low-poly island. Three tribes live where the land gives them dif
 You are their god. Answer their prayers, praise or scold what they do (it changes their brain), whisper ideas, and follow one life from birth to epitaph.
 
 - **Play:** https://epsilonmuz.github.io/Genesis/tribes/ (on iPhone: Safari, then Share → Add to Home Screen)
-- **Download:** [Releases](https://github.com/Epsilonmuz/Genesis/releases): web build, iPhone Xcode project, and the aquarium lab packages
+- **Download:** [latest release](https://github.com/Epsilonmuz/Genesis/releases/tag/tribes-latest): web build, iPhone Xcode project, and the aquarium lab packages
 - **How it works and how to play:** [civ/README.md](civ/README.md)
 - **Source:** [civ/](civ/) (Godot 4, GDScript). Every push to `main` is tested, built for web and iPhone, and published.
 
