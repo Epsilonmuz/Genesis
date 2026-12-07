@@ -1071,6 +1071,36 @@ func _births() -> void:
         t.born += 1
         births += 1
         cue("born", t.cx, t.cz)
+    # a tribe that has died out is not the end: two young adults from the largest tribe set out to rebuild its camp
+    for t in tribes:
+        if not alive_in(t.id).is_empty():
+            continue
+        var donor := -1
+        var dn := 7
+        for o in tribes:
+            var n := alive_in(o.id).size()
+            if o.id != t.id and n > dn:
+                dn = n
+                donor = o.id
+        if donor < 0:
+            continue
+        var moved: Array = []
+        for q in alive_in(donor):
+            if stage(q) == 3 and moved.size() < 2 and q.sick <= 0.0:
+                moved.append(q)
+        if moved.size() < 2:
+            continue
+        for q in moved:
+            mile(q, "settler", "Left the %s to rebuild the %s's camp" % [short_name(donor), short_name(t.id)])
+            q.tribe = t.id
+            q.x = t.cx + rng.randf_range(-1.0, 1.0)
+            q.z = t.cz + rng.randf_range(-1.0, 1.0)
+            q.carry_a = 0.0
+            q.carry_t = -1
+            q.target = -1
+        t.stock[FOOD] = maxf(t.stock[FOOD], 8.0)
+        log_event("%s and %s leave the %s to bring the %s's camp back to life." % [moved[0].name, moved[1].name, short_name(donor), short_name(t.id)], t.id)
+        cue("hut", t.cx, t.cz)
     # forget the long dead
     if people.size() > 220:
         var keep: Array = []
