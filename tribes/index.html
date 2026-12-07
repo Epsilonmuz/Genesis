@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1620">
+<title>Genesis Tribes</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports": {"three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="loading">
+  <div class="logo">Genesis <b>Tribes</b></div>
+  <div class="sub">People with learning minds, living whole lives on an island.</div>
+  <div class="bar"><i id="loadbar"></i></div>
+  <div id="loadtext">Growing the island…</div>
+</div>
+
+<div id="hud" hidden>
+  <header id="top" class="glass">
+    <div class="row">
+      <div id="clock">Day 1 · 06:00</div>
+      <div class="spacer"></div>
+      <button id="btnSettings" class="icon" aria-label="Settings">⚙</button>
+      <button id="btnPause" class="icon" aria-label="Pause">❚❚</button>
+      <button id="btnSpeed" class="pill">1×</button>
+    </div>
+    <div id="tribes" class="row wrap"></div>
+    <button id="goal" class="goal"></button>
+  </header>
+
+  <div id="feed"></div>
+  <div id="banner"></div>
+  <div id="prayers"></div>
+
+  <nav id="tools" class="glass">
+    <button data-tool="select" class="tool on"><span class="ic">☝</span>Select</button>
+    <button data-tool="food" class="tool"><span class="ic">🍓</span>Berries <em>8</em></button>
+    <button data-tool="forest" class="tool"><span class="ic">🌲</span>Forest <em>10</em></button>
+    <button data-tool="stone" class="tool"><span class="ic">🪨</span>Stone <em>10</em></button>
+    <button data-tool="rain" class="tool"><span class="ic">🌧</span>Rain <em>15</em></button>
+    <button data-tool="lightning" class="tool"><span class="ic">⚡</span>Bolt <em>12</em></button>
+  </nav>
+
+  <aside id="person" class="glass sheet" hidden>
+    <div class="grab"></div>
+    <div class="phead">
+      <div>
+        <h2 id="pName">Name</h2>
+        <div id="pSub" class="muted"></div>
+      </div>
+      <button id="pClose" class="icon" aria-label="Close">✕</button>
+    </div>
+    <div class="bars">
+      <label>Hunger <span><i id="pHunger"></i></span></label>
+      <label>Energy <span><i id="pEnergy"></i></span></label>
+      <label>Mood <span><i id="pMood"></i></span></label>
+    </div>
+    <div class="teach">
+      <button id="bPraise" class="act good">Praise</button>
+      <button id="bScold" class="act bad">Scold</button>
+      <button id="bWhisper" class="act">Whisper</button>
+    </div>
+    <div id="whispers" class="chips" hidden></div>
+    <div class="hint">Praise or scold what they are doing now: their brain learns to do it more, or less, in moments like this.</div>
+    <div id="pLife" class="life"></div>
+    <div class="teach">
+      <button id="bFollow" class="act">Follow life</button>
+      <button id="bBless" class="act">Bless · 5</button>
+      <button id="bCamera" class="act">Camera</button>
+    </div>
+    <h3>How they learned</h3>
+    <div id="pLearn" class="learn"></div>
+    <h3>Life story</h3>
+    <ol id="pStory" class="story"></ol>
+    <h3>Mind <span class="muted small">tap a neuron to read it</span></h3>
+    <canvas id="brain" width="680" height="520"></canvas>
+    <div id="pReader" class="reader"></div>
+    <div id="pDoing" class="muted small"></div>
+  </aside>
+
+  <div id="modal" class="modalwrap" hidden>
+    <div class="glass modal">
+      <h2 id="mTitle"></h2>
+      <div id="mBody"></div>
+      <div class="teach" id="mButtons"></div>
+    </div>
+  </div>
+</div>
+
+<div id="error" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
