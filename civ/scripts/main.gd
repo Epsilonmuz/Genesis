@@ -1787,7 +1787,7 @@ func _log_pile() -> Node3D:
     var bark := _bark_mat()
     for i in 6:
         var row := 0 if i < 3 else (1 if i < 5 else 2)
-        var off := float(i - [0, 3, 5][row]) - [1.0, 0.5, 0.0][row]
+        var off: float = float(i - [0, 3, 5][row]) - [1.0, 0.5, 0.0][row]
         _mpart(p, _cyl(0.17, 0.17, 1.8, 8), bark, Vector3(off * 0.36, 0.17 + 0.3 * row, 0), Vector3(PI / 2.0, 0, 0))
     return p
 
