@@ -35,6 +35,14 @@ const TECHS := [
     {"id": "medicine", "name": "Medicine", "desc": "Herbs cure fevers, the starving hold on longer and children live longer."},
     {"id": "writing", "name": "Writing", "desc": "Stories outlive their tellers: children learn twice as fast by the fire and ideas come quicker."},
 ]
+# sparks: small inventions a mind makes from its own practice, one ladder per skill (forage, wood, stone, fishing)
+const SPARKS := [
+    ["Picking with both hands", "Shaking the branches", "Knowing which berries ripen first", "Carrying fruit in leaves", "Drying berries in the sun"],
+    ["Cutting with the grain", "A two-handed swing", "Splitting logs with wedges", "Felling trees downhill", "Stacking wood to dry"],
+    ["Striking along the cracks", "Levering rocks loose", "Hammering with a heavier stone", "Reading the rock face", "Rolling stones on logs"],
+    ["Fishing at dawn", "Following the birds to the fish", "Fish traps of stones", "Wading in silently", "Reading the tide"],
+]
+const SPARK_KIND := [0, 1, 2, 4]   # FOOD, WOOD, STONE, FISH
 # a tribe's age follows how many ideas it knows
 const AGES := [[0, "Age of Wanderers"], [1, "Age of Fire"], [3, "Age of Tools"], [5, "Age of Harvest"], [7, "Age of Metal"], [9, "Age of Legends"]]
 const REQ := {"fire": "gather 15 wood", "tools": "gather 12 stone and 12 wood", "baskets": "gather 30 wood", "spears": "catch 12 fish",
@@ -102,6 +110,8 @@ class Person:
     var kids := 0
     var gathered := 0.0
     var discoveries := PackedStringArray()
+    var insight := 0.0        # what their mind has been working out: the one with most becomes the next inventor
+    var sparked := {}         # techniques this person has found, by skill
     var working := false       # gathering right now (for sound and animation)
     var whispered := 0.0       # seconds left showing a whispered idea
     var praised := 0
@@ -163,6 +173,11 @@ var huts_dirty := true
 var followed := -1             # the life the player follows: their milestones are announced
 var life_feed: Array = []      # milestone texts for the view to show
 var loves := 0
+var chosen := -1               # the tribe the player leads (-1: none yet, all tribes pray)
+var winner := -1               # first tribe to reach the Age of Legends
+var ended := false
+var sparks_total := 0
+var sparks: Array = []         # new sparks for the view: {tribe, who, name, x, z}
 var breakthroughs: Array = []  # discoveries for the view to celebrate: {tribe, id, name, desc, who, who_id, x, z, first, age_up, age_name}
 var omen := {}                 # the latest omen: {kind, text, tribe, until}
 var storm_until := 0.0
@@ -346,7 +361,7 @@ func _make_tribes() -> void:
                 best = Vector2(xx + 0.5, zz + 0.5)
         homes.append(best)
         var tribe := {"id": k, "name": names[k], "color": cols[k], "cx": best.x, "cz": best.y,
-            "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
+            "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "tb": [0.0, 0.0, 0.0, 0.0], "warned": "", "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
         tribes.append(tribe)
         for i in 6:
             var pp := _new_person(k, null, null)
@@ -693,6 +708,9 @@ func _tech_mult(t: Dictionary, kind: int) -> float:
         m *= 1.5
     if t.tech.has("metal"):
         m *= 1.4
+    var si := SPARK_KIND.find(kind)
+    if si >= 0 and t.has("tb"):
+        m *= 1.0 + float(t.tb[si])
     return m
 
 
@@ -1190,11 +1208,54 @@ func _discover() -> void:
         var rate := 0.12 * (0.6 + curious) * sqrt(float(pop.size())) + 0.04 * elders
         if t.tech.has("writing"):
             rate *= 1.3
+        if chosen >= 0 and t.id != chosen:
+            rate *= 1.2   # rival tribes have no god to help them, so they push a little harder
         t.insp = minf(float(t.insp) + rate * 10.0, idea_cost(t) * 1.5)
+        # every mind works on its own practice: insight grows, and sometimes a person finds a better way
+        for q in pop:
+            if stage(q) < 2:
+                continue
+            var sk := (q.skills[0] + q.skills[1] + q.skills[2] + q.skills[3]) / 4.0
+            q.insight += 10.0 * (0.3 + q.brain.cur) * (0.5 + sk)
+            for si in 4:
+                if q.sparked.has(si) or float(t.tb[si]) >= 0.5 or q.skills[si] < 0.4:
+                    continue
+                if rng.randf() < 0.06 * (0.5 + q.brain.cur) * q.skills[si]:
+                    _spark(t, q, si)
+                    break
         var nx := next_idea(t)
+        if nx != "" and not ended and t.warned != nx and t.id != chosen and chosen >= 0 and idea_progress(t) > 0.8:
+            t.warned = nx
+            log_event("The %s are close to %s." % [short_name(t.id), tech_name(nx)], t.id)
         if nx != "" and float(t.insp) >= idea_cost(t):
             t.insp = float(t.insp) - idea_cost(t)
             _breakthrough(t, nx, pop)
+
+
+func _spark(t: Dictionary, q: Person, si: int) -> void:
+    q.sparked[si] = true
+    var names: Array = SPARKS[si]
+    var nm: String = names[mini(int(round(float(t.tb[si]) * 10.0)), names.size() - 1)]
+    t.tb[si] = float(t.tb[si]) + 0.1
+    t.insp = float(t.insp) + 8.0
+    q.insight += 20.0
+    q.mood = 1.0
+    q.reward += 0.5
+    sparks_total += 1
+    mile(q, "spark%d" % si, "Found a better way: %s" % nm.to_lower())
+    var what: String = ["gather food", "chop wood", "mine stone", "fish"][si]
+    log_event("Spark! %s of the %s found \"%s\". The %s now %s %d%% faster." % [q.name, short_name(t.id), nm, short_name(t.id), what, int(round(float(t.tb[si]) * 100.0))], t.id)
+    sparks.append({"tribe": t.id, "who": q.name, "name": nm, "x": q.x, "z": q.z})
+    if chosen < 0 or t.id == chosen:
+        faith = minf(FAITH_MAX, faith + 4.0)
+    cue("spark", q.x, q.z)
+
+
+func choose(k: int) -> String:
+    chosen = k
+    prayers = prayers.filter(func(pr): return pr.tribe == k)
+    log_event("You lead the %s. Bring them to the Age of Legends before the other tribes." % short_name(k), k)
+    return "You lead the %s. Help their minds: praise good work, inspire the curious, answer their prayers." % short_name(k)
 
 
 func _breakthrough(t: Dictionary, id: String, pop: Array) -> void:
@@ -1213,14 +1274,17 @@ func _breakthrough(t: Dictionary, id: String, pop: Array) -> void:
     var best = pop[0]
     var bs := -1.0
     for q in pop:
-        var sc: float = q.gathered * (0.5 + q.brain.cur) + (10000.0 if q.inspired > 0.0 else 0.0) + (0.0 if stage(q) >= 2 else -5000.0)
+        var sc: float = q.insight + (10000.0 if q.inspired > 0.0 else 0.0) + (0.0 if stage(q) >= 2 else -5000.0)
         if sc > bs:
             bs = sc
             best = q
     best.discoveries.append(tech.name)
     best.inspired = 0.0
+    best.insight = 0.0
     best.mood = 1.0
     var bonus := 20.0 if first else 12.0
+    if chosen >= 0 and t.id != chosen:
+        bonus = 0.0
     faith = minf(FAITH_MAX, faith + bonus)
     log_event("Breakthrough! %s of the %s discovered %s.%s +%d faith" % [best.name, short_name(t.id), tech.name, " First on the island!" if first else "", int(bonus)], t.id)
     mile(best, "disc_" + id, "Discovered %s" % String(tech.name).to_lower())
@@ -1232,6 +1296,10 @@ func _breakthrough(t: Dictionary, id: String, pop: Array) -> void:
         log_event("The %s enter the %s." % [short_name(t.id), age_name(t)], t.id)
         if age_index(t) >= 2:
             complete_goal("age")
+    if age_index(t) == AGES.size() - 1 and winner < 0:
+        winner = t.id
+        ended = true
+        log_event("The %s reach the Age of Legends first!" % short_name(t.id), t.id)
     breakthroughs.append({"tribe": t.id, "id": id, "name": tech.name, "desc": tech.desc, "who": best.name, "who_id": best.id,
         "x": best.x, "z": best.z, "first": first, "age_up": up, "age_name": age_name(t)})
     if ideas0 < 1 and island_ideas() >= 1:
@@ -1507,6 +1575,8 @@ func _new_prayer() -> void:
         return
     var opts: Array = []
     for t in tribes:
+        if chosen >= 0 and t.id != chosen:
+            continue
         var pop := alive_in(t.id)
         if pop.is_empty():
             continue
@@ -1580,6 +1650,8 @@ func praise(pp: Person, r: float) -> String:
     if r > 0.0:
         pp.praised += 1
         pp.reward += 0.3
+        pp.insight += 10.0
+        tribes[pp.tribe].insp = float(tribes[pp.tribe].insp) + 3.0
         complete_goal("praise")
         _answer("praise", pp.x, pp.z, pp.tribe)
         cue("praise", pp.x, pp.z)

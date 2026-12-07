@@ -1078,19 +1078,19 @@ func _build_camps() -> void:
         camp_nodes.append(root)
         var col: Color = t.color
         # the tribe's banner
-        var flag := _kk("flag_" + TRIBE_KIT[t.id], 3.2)
+        var flag := _banner(col)
         flag.position = Vector3(1.4, 0, 0.4)
         root.add_child(flag)
         # stockpiles that grow with what the tribe has gathered
-        var lumber := _kk("resource_lumber", 2.2)
+        var lumber := _log_pile()
         lumber.name = "PileWood"
         lumber.position = Vector3(-1.6, 0, 1.2)
         root.add_child(lumber)
-        var stonepile := _kk("resource_stone", 2.2)
+        var stonepile := _stone_pile()
         stonepile.name = "PileStone"
         stonepile.position = Vector3(-1.8, 0, -1.0)
         root.add_child(stonepile)
-        var sack := _kk("sack", 2.4)
+        var sack := _food_baskets()
         sack.name = "PileFood"
         sack.position = Vector3(0.9, 0, -1.5)
         root.add_child(sack)
@@ -1114,7 +1114,8 @@ func _sync_huts() -> void:
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         var root: Node3D = camp_nodes[k]
-        var style := "home" if t.tech.has("tools") else "tent"
+        var ag: int = sim.age_index(t)
+        var style := "round" if ag < 2 else ("timber" if ag < 4 else "stone")
         if hut_style.get(k, "") != style:
             # better homes replace the tents when the tribe learns to work stone and wood
             for c in root.get_children():
@@ -1130,11 +1131,7 @@ func _sync_huts() -> void:
             var r := 3.8 + 0.7 * (n % 3)
             var hx: float = t.cx + cos(a) * r
             var hz: float = t.cz + sin(a) * r
-            var hut: Node3D
-            if style == "tent":
-                hut = _kk("tent", 3.4)
-            else:
-                hut = _kk("building_home_%s_%s" % ["A" if n % 2 == 0 else "B", TRIBE_KIT[k]], 2.5)
+            var hut: Node3D = _home(style, n)
             hut.name = "Hut%d" % n
             hut.position = Vector3(cos(a) * r, sim.height_at(hx, hz) - root.position.y - 0.05, sin(a) * r)
             hut.rotation.y = -a + PI / 2.0
@@ -1147,9 +1144,9 @@ func _sync_piles() -> void:
     for k in sim.tribes.size():
         var root: Node3D = camp_nodes[k]
         var st: Array = sim.tribes[k].stock
-        (root.get_node("PileWood") as Node3D).scale = Vector3.ONE * (0.6 + 2.2 * clampf(float(st[1]) / 30.0, 0.0, 1.0))
-        (root.get_node("PileStone") as Node3D).scale = Vector3.ONE * (0.6 + 2.2 * clampf(float(st[2]) / 30.0, 0.0, 1.0))
-        (root.get_node("PileFood") as Node3D).scale = Vector3.ONE * (0.8 + 2.0 * clampf(float(st[0]) / 25.0, 0.0, 1.0))
+        (root.get_node("PileWood") as Node3D).scale = Vector3.ONE * (0.5 + 1.0 * clampf(float(st[1]) / 30.0, 0.0, 1.0))
+        (root.get_node("PileStone") as Node3D).scale = Vector3.ONE * (0.5 + 1.0 * clampf(float(st[2]) / 30.0, 0.0, 1.0))
+        (root.get_node("PileFood") as Node3D).scale = Vector3.ONE * (0.7 + 0.8 * clampf(float(st[0]) / 25.0, 0.0, 1.0))
 
 
 func _build_selection() -> void:
@@ -1304,9 +1301,15 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     if axe != null:
         (axe as Node3D).visible = pp.intent == 1 and pp.working
     var idea: Label3D = n.get_node("Idea")
-    idea.visible = pp.whispered > 0.0
-    if idea.visible:
+    var forming: String = next_inventor.get(pp.tribe, {}).get(pp.id, "")
+    idea.visible = pp.whispered > 0.0 or forming != ""
+    if pp.whispered > 0.0:
         idea.text = Sim.INTENTS[pp.intent]
+        idea.modulate = Color(1.0, 0.88, 0.45)
+    elif forming != "":
+        # their mind is close to the tribe's next breakthrough
+        idea.text = "Idea forming: %s" % forming
+        idea.modulate = Color(1.0, 0.95, 0.6, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 250.0))
 
 
 # ---------------------------------------------------------------- weather, sky and effects
@@ -1623,62 +1626,303 @@ var fans: Array = []
 
 
 func _tech_buildings(k: int) -> void:
-    # what a tribe knows shows in its camp: a lumber mill, fields and a windmill, a market, a forge, racks and stores
+    # every breakthrough changes the camp: a workbench, baskets, a spear rack, a granary on stilts, fields of grain,
+    # a forge, canoes on the shore, an herb garden and a carved stone of stories
     var t: Dictionary = sim.tribes[k]
     var root: Node3D = camp_nodes[k]
-    var c: String = TRIBE_KIT[k]
     for id in t.tech.keys():
         var key := "%d:%s" % [k, id]
         if built.has(key) or id == "fire":
             continue
         built[key] = true
-        var a := 4.0 + float(Sim.TECHS.map(func(e): return e.id).find(id)) * 1.05
-        var r := 8.0
+        var a := 4.0 + float(Sim.TECHS.map(func(e): return e.id).find(id)) * 0.95
+        var r := 7.5
         var wx: float = t.cx + cos(a) * r
         var wz: float = t.cz + sin(a) * r
-        if not sim.land(wx, wz):
-            r = 6.0
+        if id == "boats":
+            # down to the nearest water
+            for tries in 24:
+                var aa := float(tries) / 24.0 * TAU
+                for rr in [6.0, 8.0, 10.0, 12.0]:
+                    var x2: float = t.cx + cos(aa) * rr
+                    var z2: float = t.cz + sin(aa) * rr
+                    if not sim.land(x2, z2):
+                        a = aa
+                        r = rr - 1.2
+                        break
+                if r != 7.5:
+                    break
+            wx = t.cx + cos(a) * r
+            wz = t.cz + sin(a) * r
+        elif not sim.land(wx, wz):
+            r = 5.5
             wx = t.cx + cos(a) * r
             wz = t.cz + sin(a) * r
         var node := Node3D.new()
         node.position = Vector3(cos(a) * r, sim.height_at(wx, wz) - root.position.y - 0.05, sin(a) * r)
         node.rotation.y = -a - PI / 2.0
         root.add_child(node)
-        if id == "farming":
-            var field := _kk("building_grain", 2.4)
-            node.add_child(field)
-            var mill := _kk("building_windmill_" + c, 2.4)
-            mill.position = Vector3(2.6, 0, 0)
-            node.add_child(mill)
-            for f in mill.find_children("*fan*", "", true, false):
-                fans.append(f)
-        elif id == "granary":
-            node.add_child(_kk("building_market_" + c, 2.4))
-        elif id == "metal":
-            node.add_child(_kk("building_blacksmith_" + c, 2.4))
-            var sm := _particles(0.2, Color(0.4, 0.4, 0.42), 0.0, 8, 3.0, 0.8, 2.5)
-            sm.position = Vector3(0.4, 2.4, 0)
-            node.add_child(sm)
-        elif id == "tools":
-            node.add_child(_kk("building_lumbermill_" + c, 2.4))
-        elif id == "baskets":
-            var bar := _kk("barrel", 2.4)
-            bar.position = Vector3(-0.6, 0, 0)
-            node.add_child(bar)
-            var cr := _kk("crate_A_big", 2.4)
-            cr.position = Vector3(0.6, 0, 0.2)
-            node.add_child(cr)
-            node.add_child(_kk("sack", 2.4))
-        elif id == "spears":
-            node.add_child(_kk("weaponrack", 2.6))
-            var bk := _kk("bucket_arrows", 2.6)
-            bk.position = Vector3(1.0, 0, 0.3)
-            node.add_child(bk)
-    if t.tech.size() >= 4 and not built.has("%d:well" % k):
-        built["%d:well" % k] = true
-        var well := _kk("building_well_" + c, 2.2)
-        well.position = Vector3(-3.2, sim.height_at(t.cx - 3.2, t.cz + 2.2) - root.position.y - 0.05, 2.2)
-        root.add_child(well)
+        match id:
+            "tools":
+                node.add_child(_workbench())
+            "baskets":
+                node.add_child(_food_baskets())
+            "spears":
+                node.add_child(_spear_rack())
+            "granary":
+                node.add_child(_granary())
+            "farming":
+                node.add_child(_field())
+            "metal":
+                node.add_child(_forge())
+                var sm := _particles(0.2, Color(0.4, 0.4, 0.42), 0.0, 8, 3.0, 0.8, 2.5)
+                sm.position = Vector3(0.3, 1.8, 0)
+                node.add_child(sm)
+            "boats":
+                node.add_child(_canoe())
+                var c2 := _canoe()
+                c2.position = Vector3(1.2, 0, 0.6)
+                c2.rotation.y = 0.3
+                node.add_child(c2)
+            "medicine":
+                node.add_child(_herb_garden())
+            "writing":
+                node.add_child(_story_stone())
+        # the new building rises out of the ground
+        node.scale = Vector3(1, 0.05, 1)
+        create_tween().tween_property(node, "scale", Vector3.ONE, 1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# ---------------------------------------------------------------- real-material buildings
+var rmats := {}
+
+
+func _rmat(name: String, scale := 1.0, tint := Color.WHITE) -> StandardMaterial3D:
+    # a photo-scanned material that wraps any shape (triplanar), so simple shapes read as real thatch, timber and stone
+    var key := "%s:%.2f:%s" % [name, scale, tint.to_html()]
+    if rmats.has(key):
+        return rmats[key]
+    var m := StandardMaterial3D.new()
+    var path := REAL + "textures/" + name + "_Diffuse.jpg"
+    if ResourceLoader.exists(path):
+        m.albedo_texture = load(path)
+        if ResourceLoader.exists(REAL + "textures/" + name + "_nor_gl.jpg"):
+            m.normal_enabled = true
+            m.normal_texture = load(REAL + "textures/" + name + "_nor_gl.jpg")
+    m.albedo_color = tint
+    m.uv1_triplanar = true
+    m.uv1_world_triplanar = true
+    m.uv1_scale = Vector3.ONE * scale
+    m.roughness = 0.9
+    m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+    rmats[key] = m
+    return m
+
+
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+    var mi := MeshInstance3D.new()
+    mi.mesh = mesh
+    mi.material_override = mat
+    mi.position = pos
+    mi.rotation = rot
+    parent.add_child(mi)
+    return mi
+
+
+func _cyl(r0: float, r1: float, h: float, seg := 12) -> CylinderMesh:
+    var c := CylinderMesh.new()
+    c.top_radius = r0
+    c.bottom_radius = r1
+    c.height = h
+    c.radial_segments = seg
+    c.rings = 1
+    return c
+
+
+func _box(sz: Vector3) -> BoxMesh:
+    var b := BoxMesh.new()
+    b.size = sz
+    return b
+
+
+func _home(style: String, n: int) -> Node3D:
+    var h := Node3D.new()
+    var thatch := _rmat("thatch_roof_angled", 0.9, Color(1.05, 1.0, 0.9))
+    var dark := _mat("doorway", Color(0.06, 0.05, 0.04))
+    if style == "round":
+        # a round hut of mud and timber under a thick thatch cone
+        _part(h, _cyl(1.15, 1.2, 1.2, 14), _rmat("wood_planks_dirt", 0.8, Color(0.9, 0.85, 0.78)), Vector3(0, 0.6, 0))
+        _part(h, _cyl(0.06, 1.65, 1.5, 16), thatch, Vector3(0, 1.95, 0))
+        _part(h, _box(Vector3(0.55, 0.85, 0.12)), dark, Vector3(0, 0.43, 1.15))
+    elif style == "timber":
+        # a timber house with a pitched thatch roof
+        _part(h, _box(Vector3(2.6, 1.5, 2.0)), _rmat("wood_planks_dirt", 0.7), Vector3(0, 0.75, 0))
+        var roof := PrismMesh.new()
+        roof.size = Vector3(3.1, 1.2, 2.4)
+        _part(h, roof, thatch, Vector3(0, 2.1, 0))
+        _part(h, _box(Vector3(0.6, 1.0, 0.1)), dark, Vector3(0, 0.5, 1.01))
+        _part(h, _box(Vector3(0.45, 0.4, 0.1)), dark, Vector3(0.85, 0.95, 1.01))
+    else:
+        # a stone house with a chimney
+        _part(h, _box(Vector3(2.8, 1.7, 2.2)), _rmat("rock_wall_08", 0.5), Vector3(0, 0.85, 0))
+        var roof2 := PrismMesh.new()
+        roof2.size = Vector3(3.3, 1.3, 2.6)
+        _part(h, roof2, thatch, Vector3(0, 2.35, 0))
+        _part(h, _box(Vector3(0.45, 1.4, 0.45)), _rmat("rock_wall_08", 0.5), Vector3(0.9, 2.5, -0.4))
+        _part(h, _box(Vector3(0.65, 1.05, 0.1)), dark, Vector3(-0.4, 0.52, 1.11))
+        _part(h, _box(Vector3(0.45, 0.45, 0.1)), _mat("window_glow", Color(1.0, 0.75, 0.4), 1.5), Vector3(0.7, 1.05, 1.11))
+    h.scale = Vector3.ONE * (0.95 + 0.1 * float(n % 3))
+    return h
+
+
+func _banner(col: Color) -> Node3D:
+    var f := Node3D.new()
+    _part(f, _cyl(0.05, 0.07, 3.4, 6), _rmat("rough_wood", 1.0), Vector3(0, 1.7, 0))
+    _part(f, _box(Vector3(1.2, 0.8, 0.03)), _mat("banner%s" % col.to_html(), col), Vector3(0.62, 2.9, 0))
+    return f
+
+
+func _log_pile() -> Node3D:
+    var p := Node3D.new()
+    var bark := _bark_mat()
+    for i in 6:
+        var row := 0 if i < 3 else (1 if i < 5 else 2)
+        var off := float(i - [0, 3, 5][row]) - [1.0, 0.5, 0.0][row]
+        _part(p, _cyl(0.17, 0.17, 1.8, 8), bark, Vector3(off * 0.36, 0.17 + 0.3 * row, 0), Vector3(PI / 2.0, 0, 0))
+    return p
+
+
+func _stone_pile() -> Node3D:
+    var p := Node3D.new()
+    var rocks := _real_meshes("rock_moss_set_02")
+    for i in 4:
+        var mi := MeshInstance3D.new()
+        mi.mesh = rocks[i % rocks.size()]
+        mi.scale = Vector3.ONE * (0.45 - 0.05 * i)
+        mi.position = Vector3([0.0, 0.5, -0.4, 0.1][i], 0.0 if i < 3 else 0.25, [0.0, 0.3, 0.35, 0.15][i])
+        mi.rotation.y = float(i) * 1.7
+        p.add_child(mi)
+    return p
+
+
+func _food_baskets() -> Node3D:
+    var p := Node3D.new()
+    var weave := _rmat("thatch_roof_angled", 3.0, Color(0.95, 0.8, 0.6))
+    var berry := _mat("berrypile", Color(0.75, 0.08, 0.2))
+    for i in 3:
+        var bp := Vector3([0.0, 0.6, -0.4][i], 0, [0.0, 0.2, 0.5][i])
+        _part(p, _cyl(0.32, 0.24, 0.4, 12), weave, bp + Vector3(0, 0.2, 0))
+        var top := SphereMesh.new()
+        top.radius = 0.28
+        top.height = 0.22
+        _part(p, top, berry, bp + Vector3(0, 0.4, 0))
+    return p
+
+
+func _workbench() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("rough_wood", 1.2)
+    _part(p, _box(Vector3(1.6, 0.12, 0.8)), _rmat("wood_planks_dirt", 1.0), Vector3(0, 0.82, 0))
+    for lx in [-0.7, 0.7]:
+        for lz in [-0.32, 0.32]:
+            _part(p, _box(Vector3(0.1, 0.8, 0.1)), wood, Vector3(lx, 0.4, lz))
+    _part(p, _cyl(0.35, 0.38, 0.6, 10), _bark_mat(), Vector3(1.4, 0.3, 0.2))
+    _part(p, _box(Vector3(0.3, 0.12, 0.2)), _rmat("rock_wall_08", 2.0), Vector3(0.2, 0.94, 0.1))
+    return p
+
+
+func _spear_rack() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("rough_wood", 1.2)
+    for px in [-0.7, 0.7]:
+        _part(p, _cyl(0.05, 0.06, 1.5, 6), wood, Vector3(px, 0.75, 0))
+    _part(p, _cyl(0.04, 0.04, 1.6, 6), wood, Vector3(0, 1.35, 0), Vector3(0, 0, PI / 2.0))
+    for i in 5:
+        _part(p, _cyl(0.02, 0.03, 2.1, 5), wood, Vector3(-0.5 + 0.25 * i, 1.0, -0.25), Vector3(-0.25, 0, 0))
+        _part(p, _cyl(0.0, 0.05, 0.2, 5), _rmat("rock_wall_08", 2.0), Vector3(-0.5 + 0.25 * i, 2.04, -0.0), Vector3(-0.25, 0, 0))
+    return p
+
+
+func _granary() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("rough_wood", 1.0)
+    for sx in [-0.6, 0.6]:
+        for sz in [-0.6, 0.6]:
+            _part(p, _cyl(0.07, 0.08, 1.0, 6), wood, Vector3(sx, 0.5, sz))
+    var hut := _home("round", 0)
+    hut.scale = Vector3(0.75, 0.8, 0.75)
+    hut.position = Vector3(0, 1.0, 0)
+    p.add_child(hut)
+    return p
+
+
+func _field() -> Node3D:
+    # ploughed soil with rows of grain
+    var p := Node3D.new()
+    var soil := "plowed_field" if ResourceLoader.exists(REAL + "textures/plowed_field_Diffuse.jpg") else "brown_mud_02"
+    _part(p, _box(Vector3(5.0, 0.15, 3.6)), _rmat(soil, 0.5), Vector3(0, 0.02, 0))
+    var gm := _real_meshes("grass_medium_02")
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.mesh = gm[4 % gm.size()]
+    mm.instance_count = 8 * 6
+    for i in 8:
+        for j in 6:
+            mm.set_instance_transform(i * 6 + j, Transform3D(Basis(Vector3.UP, float(i * 7 + j) * 0.9).scaled(Vector3(2.2, 3.0, 2.2)), Vector3(-2.1 + 0.6 * i, 0.08, -1.4 + 0.56 * j)))
+    var mmi := MultiMeshInstance3D.new()
+    mmi.multimesh = mm
+    var src := mm.mesh.surface_get_material(0)
+    if src is StandardMaterial3D:
+        # ripening grain: the same scanned grass, turned gold
+        var gold := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+        gold.albedo_color = Color(1.25, 0.95, 0.45)
+        mmi.material_override = gold
+    p.add_child(mmi)
+    return p
+
+
+func _forge() -> Node3D:
+    var p := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.6)
+    _part(p, _box(Vector3(1.6, 1.1, 1.3)), stone, Vector3(0, 0.55, 0))
+    _part(p, _cyl(0.25, 0.32, 1.2, 8), stone, Vector3(0.3, 1.6, -0.2))
+    _part(p, _box(Vector3(0.6, 0.45, 0.1)), _mat("forge_glow", Color(1.0, 0.45, 0.1), 4.0), Vector3(0, 0.45, 0.66))
+    _part(p, _box(Vector3(0.5, 0.35, 0.3)), _rmat("rock_wall_08", 2.0, Color(0.35, 0.35, 0.38)), Vector3(1.2, 0.18, 0.4))
+    var l := OmniLight3D.new()
+    l.light_color = Color(1.0, 0.5, 0.2)
+    l.light_energy = 1.6
+    l.omni_range = 4.0
+    l.position = Vector3(0, 0.6, 1.0)
+    p.add_child(l)
+    return p
+
+
+func _canoe() -> Node3D:
+    var p := Node3D.new()
+    var hull := _part(p, _cyl(0.42, 0.42, 3.4, 12), _rmat("rough_wood", 1.0, Color(0.8, 0.65, 0.5)), Vector3(0, 0.05, 0), Vector3(PI / 2.0, 0, 0))
+    hull.scale = Vector3(1.0, 1.0, 0.45)
+    _part(p, _cyl(0.025, 0.025, 1.8, 5), _rmat("rough_wood", 1.0), Vector3(0.5, 0.25, 0.3), Vector3(0.3, 0, 1.2))
+    return p
+
+
+func _herb_garden() -> Node3D:
+    var p := Node3D.new()
+    _part(p, _box(Vector3(2.4, 0.12, 1.6)), _rmat("brown_mud_02", 0.6), Vector3(0, 0.02, 0))
+    var fm := _real_meshes("fern_02")
+    for i in 6:
+        var mi := MeshInstance3D.new()
+        mi.mesh = fm[i % fm.size()]
+        mi.scale = Vector3.ONE * 1.2
+        mi.position = Vector3(-0.8 + 0.8 * (i % 3), 0.08, -0.4 + 0.8 * (i / 3))
+        p.add_child(mi)
+    return p
+
+
+func _story_stone() -> Node3D:
+    var p := Node3D.new()
+    _part(p, _box(Vector3(0.9, 2.6, 0.5)), _rmat("rock_wall_08", 0.35, Color(0.85, 0.83, 0.8)), Vector3(0, 1.25, 0), Vector3(0, 0, 0.04))
+    _part(p, _box(Vector3(1.6, 0.3, 1.0)), _rmat("rock_wall_08", 0.6), Vector3(0, 0.1, 0))
+    return p
 
 
 # ---------------------------------------------------------------- per frame
@@ -1862,6 +2106,11 @@ func _sounds(dt: float) -> void:
             "milestone":
                 audio.play("born", -8.0, 1.25)
                 _sparkle(pos, Color(0.6, 0.85, 1.0))
+            "spark":
+                audio.play("discover", -9.0, 1.6)
+                _sparkle(pos + Vector3(0, 1.6, 0), Color(1.0, 0.92, 0.5))
+                _sparkle(pos + Vector3(0, 2.2, 0), Color(1.0, 1.0, 0.8))
+                _haptic(15)
             "meet":
                 audio.play_at("born", pos, -8.0, 1.5)
                 _sparkle(pos, Color(0.9, 0.9, 1.0))
@@ -2811,7 +3060,22 @@ func _clock() -> String:
     return "%02d:%02d" % [int(hr), mins]
 
 
+var next_inventor := {}   # tribe -> {person id: idea name} for whoever is about to invent
+
+
 func _update_ui() -> void:
+    next_inventor.clear()
+    for t in sim.tribes:
+        var nx: String = sim.next_idea(t)
+        if nx == "" or sim.idea_progress(t) < 0.7:
+            continue
+        var best = null
+        for q in sim.alive_in(t.id):
+            if sim.stage(q) >= 2 and (best == null or q.insight + (10000.0 if q.inspired > 0.0 else 0.0) > best.insight + (10000.0 if best.inspired > 0.0 else 0.0)):
+                best = q
+        if best != null:
+            next_inventor[t.id] = {best.id: sim.tech_name(nx)}
+    _check_choice_and_end()
     lbl_day.text = "Day %d · %s" % [sim.day(), _clock()]
     _layout()
     while not sim.life_feed.is_empty():
@@ -2871,7 +3135,7 @@ func _update_ui() -> void:
             flags += " · drought"
         if sick > 0:
             flags += " · fever"
-        (card.name as Label).text = "%s %d · %s%s" % [sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
+        (card.name as Label).text = "%s%s %d · %s%s" % ["You: " if k == sim.chosen else "", sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
         (card.bar as ProgressBar).value = sim.idea_progress(t)
         (card.hint as Label).text = sim.idea_hint(t)
         var wide: bool = (card.btn as Button).size.x > 150.0
@@ -2885,7 +3149,7 @@ func _update_ui() -> void:
             if " pray for " in tx or tx.begins_with("Breakthrough!") or tx.begins_with("New power"):
                 continue
             var tk: int = e.tribe
-            var gold := tx.begins_with("Goal reached") or " enter the Age" in tx
+            var gold := tx.begins_with("Goal reached") or " enter the Age" in tx or tx.begins_with("Spark!")
             if tx.begins_with("Goal reached"):
                 tx = tx.replace("Goal reached:", "Quest done:")
             var tcol := C_TEXT
@@ -3014,6 +3278,106 @@ func _follow_child() -> void:
             _show_banner("You follow %s, child of the one who died." % c.name)
             return
     _show_banner("No child of theirs is alive. Tap someone to follow a new life.")
+
+
+var choice_panel: PanelContainer
+var end_panel: PanelContainer
+var end_label: Label
+var end_title: Label
+var end_shown := false
+
+
+func _check_choice_and_end() -> void:
+    if sim.chosen < 0 and choice_panel == null and OS.has_feature("web") and String(JavaScriptBridge.eval("new URLSearchParams(location.search).get('days') || ''", true)) != "":
+        _choose(0)
+    if sim.chosen < 0 and choice_panel == null:
+        _build_choice()
+    if sim.ended and not end_shown and bt_queue.is_empty() and bt_t <= 0.0:
+        end_shown = true
+        _show_end()
+
+
+func _build_choice() -> void:
+    choice_panel = PanelContainer.new()
+    choice_panel.add_theme_stylebox_override("panel", _panel_style(0.92, 24, Color(1.0, 0.84, 0.45, 0.6)))
+    choice_panel.anchor_left = 0.5
+    choice_panel.anchor_right = 0.5
+    choice_panel.anchor_top = 0.5
+    choice_panel.anchor_bottom = 0.5
+    choice_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    choice_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    ui_root.add_child(choice_panel)
+    var v := VBoxContainer.new()
+    v.add_theme_constant_override("separation", 8)
+    choice_panel.add_child(v)
+    var t1 := _label("Choose your people", 26, C_GOLD)
+    t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    v.add_child(t1)
+    var t2 := _label("Three tribes race to the Age of Legends. Lead one: teach their minds, spark their ideas, answer their prayers. The others have no god.", 13, C_MUTED)
+    t2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    t2.custom_minimum_size = Vector2(300, 0)
+    t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    v.add_child(t2)
+    var about := ["Fish and sand. Quick to fishing spears and boats.", "Deep forest. Wood for homes, baskets and tools.", "Hills of stone. Tools, granaries and metal."]
+    for k in sim.tribes.size():
+        var kk: int = k
+        var t: Dictionary = sim.tribes[k]
+        var b := _button("%s\n%s" % [t.name, about[k % 3]], func(): _choose(kk))
+        b.custom_minimum_size = Vector2(300, 58)
+        b.add_theme_font_size_override("font_size", 14)
+        b.add_theme_color_override("font_color", (t.color as Color).lightened(0.35))
+        v.add_child(b)
+
+
+func _choose(k: int) -> void:
+    _show_banner(sim.choose(k))
+    if choice_panel != null:
+        choice_panel.queue_free()
+    choice_panel = PanelContainer.new()
+    choice_panel.visible = false
+    ui_root.add_child(choice_panel)
+    _fly_to_tribe(k)
+    _haptic(30)
+
+
+func _show_end() -> void:
+    var won: bool = sim.winner == sim.chosen
+    end_panel = PanelContainer.new()
+    end_panel.add_theme_stylebox_override("panel", _panel_style(0.94, 26, Color(1.0, 0.84, 0.45, 0.9)))
+    end_panel.anchor_left = 0.5
+    end_panel.anchor_right = 0.5
+    end_panel.anchor_top = 0.5
+    end_panel.anchor_bottom = 0.5
+    end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    ui_root.add_child(end_panel)
+    var v := VBoxContainer.new()
+    v.add_theme_constant_override("separation", 8)
+    end_panel.add_child(v)
+    end_title = _label("Victory" if won else "The race is lost", 32, C_GOLD if won else Color(0.95, 0.7, 0.6))
+    end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    v.add_child(end_title)
+    var mine: Dictionary = sim.tribes[maxi(sim.chosen, 0)]
+    var inventors: Array = []
+    for q in sim.people:
+        if q.tribe == mine.id and q.discoveries.size() > 0:
+            inventors.append("%s (%s)" % [q.name, ", ".join(q.discoveries)])
+    end_label = _label("%s\n\nDay %d · %d ideas · %d sparks on the island · %d people alive\nYour inventors: %s" % [
+        ("Your people reached the Age of Legends first." if won else "The %s reached the Age of Legends first. Your people know %d of %d ideas." % [sim.tribes[sim.winner].name, mine.tech.size(), Sim.TECHS.size()]),
+        sim.day(), mine.tech.size(), sim.sparks_total, sim.alive_in(mine.id).size(), ", ".join(inventors.slice(0, 6)) if not inventors.is_empty() else "none yet"], 14, C_TEXT)
+    end_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    end_label.custom_minimum_size = Vector2(310, 0)
+    v.add_child(end_label)
+    var row := HBoxContainer.new()
+    v.add_child(row)
+    var b1 := _button("New island", func(): get_tree().reload_current_scene())
+    b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(b1)
+    var b2 := _button("Keep playing", func(): end_panel.visible = false)
+    b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(b2)
+    audio.play("cheer" if won else "deny", -2.0)
+    _haptic(80 if won else 40)
 
 
 # ---------------------------------------------------------------- breakthroughs and omens

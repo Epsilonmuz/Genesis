@@ -180,6 +180,24 @@ func _initialize() -> void:
     for t in sim.tribes:
         print("STAT %s: %s, inspiration %.0f of %.0f, %s" % [t.name, sim.age_name(t), t.insp, sim.idea_cost(t), sim.idea_hint(t)])
     check(sim.breakthroughs.size() >= 2, "breakthroughs happen and are queued for the celebration")
+    print("STAT sparks in 30 days: %d" % sim.sparks_total)
+    check(sim.sparks_total >= 3, "minds make sparks: small inventions from their own practice")
+    var race = Sim.new()
+    race.generate(777)
+    race.choose(1)
+    var only_mine := true
+    var days_to_end := -1.0
+    for i in 60 * 60 * 10:
+        race.step(0.1)
+        for pr in race.prayers:
+            if pr.tribe != 1:
+                only_mine = false
+        if race.ended:
+            days_to_end = race.time / Sim.DAY
+            break
+    print("STAT race: winner %s after %.1f days, %d sparks" % [race.short_name(race.winner) if race.winner >= 0 else "none", days_to_end, race.sparks_total])
+    check(only_mine, "once you lead a tribe, only your people pray to you")
+    check(race.ended and race.winner >= 0, "the race to the Age of Legends ends within 60 days")
     check(not sim.omen.is_empty(), "omens strike the island (last: %s)" % str(sim.omen.get("kind", "none")))
     var h = Sim.new()
     h.generate(4242)
