@@ -169,8 +169,8 @@ func _initialize() -> void:
 
     # breakthroughs, ages, omens and the new powers
     var bt_names: Array = []
-    for b in sim.breakthroughs:
-        bt_names.append("day %.1f %s (%s)" % [0.0, b.name, sim.short_name(b.tribe)])
+    for bt in sim.breakthroughs:
+        bt_names.append("%s (%s)" % [bt.name, sim.short_name(bt.tribe)])
     print("STAT breakthroughs in 30 days: %d · %s" % [sim.breakthroughs.size(), " | ".join(PackedStringArray(bt_names))])
     for t in sim.tribes:
         print("STAT %s: %s, inspiration %.0f of %.0f, %s" % [t.name, sim.age_name(t), t.insp, sim.idea_cost(t), sim.idea_hint(t)])
