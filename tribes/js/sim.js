@@ -24,6 +24,14 @@ export const TECHS = [
   { id: 'medicine', name: 'Medicine', desc: 'Herbs cure fevers, the starving hold on longer and children live longer.' },
   { id: 'writing', name: 'Writing', desc: 'Stories outlive their tellers: children learn twice as fast by the fire and ideas come quicker.' },
 ];
+// sparks: small inventions a mind makes from its own practice, one ladder per skill (forage, wood, stone, fishing)
+export const SPARKS = [
+  ['Picking with both hands', 'Shaking the branches', 'Knowing which berries ripen first', 'Carrying fruit in leaves', 'Drying berries in the sun'],
+  ['Cutting with the grain', 'A two-handed swing', 'Splitting logs with wedges', 'Felling trees downhill', 'Stacking wood to dry'],
+  ['Striking along the cracks', 'Levering rocks loose', 'Hammering with a heavier stone', 'Reading the rock face', 'Rolling stones on logs'],
+  ['Fishing at dawn', 'Following the birds to the fish', 'Fish traps of stones', 'Wading in silently', 'Reading the tide'],
+];
+const SPARK_KIND = [0, 1, 2, 4];
 // a tribe's age follows how many ideas it knows
 export const AGES = [[0, 'Age of Wanderers'], [1, 'Age of Fire'], [3, 'Age of Tools'], [5, 'Age of Harvest'], [7, 'Age of Metal'], [9, 'Age of Legends']];
 const REQ = { fire: 'gather 15 wood', tools: 'gather 12 stone and 12 wood', baskets: 'gather 30 wood', spears: 'catch 12 fish',
@@ -70,7 +78,7 @@ export class Person {
       id: 0, name: '', tribe: 0, x: 0, z: 0, hd: 0, age: 0, life: 16, hunger: 0.2, energy: 1, starving: 0,
       carryT: -1, carryA: 0, brain: null, skills: [0.05, 0.05, 0.05, 0.05], intent: 6, target: -1, thinkT: 0,
       reward: 0, lastReward: 0, fear: 0, alive: true, mom: -1, dad: -1, gen: 0, kids: 0, gathered: 0,
-      discoveries: [], working: false, whispered: 0, praised: 0, scolded: 0,
+      discoveries: [], insight: 0, sparked: new Set(), working: false, whispered: 0, praised: 0, scolded: 0,
       bold: 0.5, social: 0.5, patient: 0.5, lonely: 0, mood: 0, grief: 0, partner: -1, friends: new Map(),
       story: [], firsts: new Set(), stageSeen: -1, role: -1, copied: 0, told: new Set(), grandkids: 0,
       coolUntil: 0, epitaph: '', socialT: 0, why: '', sick: 0, sickFatal: false, inspired: 0,
@@ -91,6 +99,7 @@ export class Sim {
       time: 0, nextId: 1, births: 0, deaths: 0, rainUntil: 0, watchId: -1, watchX: [], watchH: [],
       _birthT: 0, _techT: 0, nodesDirty: true, faith: 30, prayers: [], answered: 0, goals: new Map(), sfx: [],
       lessons: 0, _prayerT: 0, _goalT: 0, hutsDirty: true, followed: -1, lifeFeed: [], loves: 0, seedValue: 0,
+      chosen: -1, winner: -1, ended: false, sparksTotal: 0, sparks: [],
       breakthroughs: [], omen: null, stormUntil: 0, _strikeT: 0, _omenT: 0, _nextOmen: DAY * 1.5, _meetT: 0, _met: new Map(),
     });
   }
@@ -203,7 +212,7 @@ export class Sim {
         if (sc > bs) { bs = sc; best = [xx + 0.5, zz + 0.5]; }
       }
       homes.push(best);
-      this.tribes.push({ id: k, name: names[k], color: cols[k], cx: best[0], cz: best[1], stock: [[9, 3, 1, 0], [5, 9, 0, 0], [5, 3, 6, 0]][k], tech: new Map(), insp: 0, droughtUntil: 0,
+      this.tribes.push({ id: k, name: names[k], color: cols[k], cx: best[0], cz: best[1], stock: [[9, 3, 1, 0], [5, 9, 0, 0], [5, 3, 6, 0]][k], tech: new Map(), insp: 0, droughtUntil: 0, tb: [0, 0, 0, 0], warned: '',
         huts: 1, born: 0, died: 0, gathered: [0, 0, 0, 0, 0], biome: BIOME_NAMES[this.biomes[this.cell(best[0], best[1])]] });
       for (let i = 0; i < 6; i++) {
         const pp = this._newPerson(k, null, null);
@@ -416,6 +425,8 @@ export class Sim {
     if (kind === FISH && t.tech.has('spears')) m *= 2;
     if (kind === FISH && t.tech.has('boats')) m *= 1.5;
     if (t.tech.has('metal')) m *= 1.4;
+    const si = SPARK_KIND.indexOf(kind);
+    if (si >= 0 && t.tb) m *= 1 + t.tb[si];
     return m;
   }
   _cap(t) { return t.tech.has('baskets') ? 8 : 4; }
@@ -724,7 +735,7 @@ export class Sim {
   }
 
   // ------------------------------------------------------------ breakthroughs: inspiration builds up; when full and an idea is in reach, they discover it
-  ideaCost(t) { return 30 + 20 * t.tech.size; }
+  ideaCost(t) { return 40 + 28 * t.tech.size; }
   ageIndex(t) { let a = 0; AGES.forEach((e, i) => { if (t.tech.size >= e[0]) a = i; }); return a; }
   ageName(t) { return AGES[this.ageIndex(t)][1]; }
   islandIdeas() { let n = 0; for (const t of this.tribes) n += t.tech.size; return n; }
@@ -753,10 +764,46 @@ export class Sim {
       curious /= pop.length;
       let rate = 0.12 * (0.6 + curious) * Math.sqrt(pop.length) + 0.04 * elders;
       if (t.tech.has('writing')) rate *= 1.3;
+      if (this.chosen >= 0 && t.id !== this.chosen) rate *= 1.2; // rival tribes have no god, so they push harder
       t.insp = Math.min(t.insp + rate * 10, this.ideaCost(t) * 1.5);
+      // every mind works on its own practice: insight grows, and sometimes a person finds a better way
+      for (const q of pop) {
+        if (this.stage(q) < 2) continue;
+        const sk = (q.skills[0] + q.skills[1] + q.skills[2] + q.skills[3]) / 4;
+        q.insight += 10 * (0.3 + q.brain.cur) * (0.5 + sk);
+        for (let si = 0; si < 4; si++) {
+          // a ladder: the first better way comes from a little practice, each next one needs more
+          const need = 0.12 + 0.06 * Math.round(t.tb[si] * 10);
+          if (q.sparked.has(si) || t.tb[si] >= 0.5 || q.skills[si] < need) continue;
+          if (this.rng.next() < 0.03 * (0.5 + q.brain.cur) * (q.skills[si] / 0.2)) { this._spark(t, q, si); break; }
+        }
+      }
       const nx = this.nextIdea(t);
+      if (nx && !this.ended && t.warned !== nx && this.chosen >= 0 && t.id !== this.chosen && this.ideaProgress(t) > 0.8) {
+        t.warned = nx; this.logEvent(`The ${this.shortName(t.id)} are close to ${this.techName(nx)}.`, t.id);
+      }
       if (nx && t.insp >= this.ideaCost(t)) { t.insp -= this.ideaCost(t); this._breakthrough(t, nx, pop); }
     }
+  }
+
+  _spark(t, q, si) {
+    q.sparked.add(si);
+    const names = SPARKS[si], nm = names[Math.min(Math.round(t.tb[si] * 10), names.length - 1)];
+    t.tb[si] += 0.1; t.insp += 8; q.insight += 20; q.mood = 1; q.reward += 0.5;
+    this.sparksTotal++;
+    this.mile(q, 'spark' + si, 'Found a better way: ' + nm.toLowerCase());
+    const what = ['gather food', 'chop wood', 'mine stone', 'fish'][si];
+    this.logEvent(`Spark! ${q.name} of the ${this.shortName(t.id)} found "${nm}". The ${this.shortName(t.id)} now ${what} ${Math.round(t.tb[si] * 100)}% faster.`, t.id);
+    this.sparks.push({ tribe: t.id, who: q.name, name: nm, x: q.x, z: q.z });
+    if (this.chosen < 0 || t.id === this.chosen) this.faith = Math.min(FAITH_MAX, this.faith + 4);
+    this.cue('spark', q.x, q.z);
+  }
+
+  choose(k) {
+    this.chosen = k;
+    this.prayers = this.prayers.filter((pr) => pr.tribe === k);
+    this.logEvent(`You lead the ${this.shortName(k)}. Bring them to the Age of Legends before the other tribes.`, k);
+    return `You lead the ${this.shortName(k)}. Help their minds: praise good work, inspire the curious, answer their prayers.`;
   }
 
   _breakthrough(t, id, pop) {
@@ -767,17 +814,21 @@ export class Sim {
     // the inventor: someone the god inspired, otherwise the most curious hard worker
     let best = pop[0], bs = -Infinity;
     for (const q of pop) {
-      const sc = q.gathered * (0.5 + q.brain.cur) + (q.inspired > 0 ? 10000 : 0) + (this.stage(q) >= 2 ? 0 : -5000);
+      const sc = q.insight + (q.inspired > 0 ? 10000 : 0) + (this.stage(q) >= 2 ? 0 : -5000);
       if (sc > bs) { bs = sc; best = q; }
     }
-    best.discoveries.push(tech.name); best.inspired = 0; best.mood = 1;
-    const bonus = first ? 20 : 12;
+    best.discoveries.push(tech.name); best.inspired = 0; best.insight = 0; best.mood = 1;
+    const bonus = this.chosen >= 0 && t.id !== this.chosen ? 0 : first ? 20 : 12;
     this.faith = Math.min(FAITH_MAX, this.faith + bonus);
     this.logEvent(`Breakthrough! ${best.name} of the ${this.shortName(t.id)} discovered ${tech.name}.${first ? ' First on the island!' : ''} +${bonus} faith`, t.id);
     this.mile(best, 'disc_' + id, 'Discovered ' + tech.name.toLowerCase());
     for (const q of pop) { q.reward += 0.4; q.mood = Math.min(1, q.mood + 0.3); }
     const up = this.ageIndex(t) > age0;
     if (up) { this.logEvent(`The ${this.shortName(t.id)} enter the ${this.ageName(t)}.`, t.id); if (this.ageIndex(t) >= 2) this.completeGoal('age'); }
+    if (this.ageIndex(t) === AGES.length - 1 && this.winner < 0) {
+      this.winner = t.id; this.ended = true;
+      this.logEvent(`The ${this.shortName(t.id)} reach the Age of Legends first!`, t.id);
+    }
     this.breakthroughs.push({ tribe: t.id, id, name: tech.name, desc: tech.desc, who: best.name, whoId: best.id, x: best.x, z: best.z, first, ageUp: up, ageName: this.ageName(t) });
     if (ideas0 < 1 && this.islandIdeas() >= 1) this.logEvent("New power: Inspire. Tap someone to give them an idea and speed up their tribe's next breakthrough.", -1);
     if (ideas0 < 3 && this.islandIdeas() >= 3) this.logEvent('New power: Feast. Tap a camp to throw a feast: joy, love and new ideas.', -1);
@@ -823,14 +874,14 @@ export class Sim {
     } else if (k === 'drought') {
       t.droughtUntil = this.time + DAY;
       text = `Drought at the ${this.shortName(tk)}'s camp: the berries stop growing. Send rain.`;
-      this.prayers.push({ tribe: tk, kind: 'rain', kindName: 'rain to end the drought', until: this.time + DAY * 0.8 });
+      if (this.chosen < 0 || tk === this.chosen) this.prayers.push({ tribe: tk, kind: 'rain', kindName: 'rain to end the drought', until: this.time + DAY * 0.8 });
     } else if (k === 'fever') {
       const who = pop.find((q) => this.stage(q) >= 2 && q.sick <= 0);
       if (!who) return;
       who.sick = DAY * 0.6; who.sickFatal = this.rng.next() < 0.5;
       this.mile(who, 'fever', 'Fell ill with a fever');
       text = `${who.name} of the ${this.shortName(tk)} has a fever. Tap them and Bless to heal them.`;
-      this.prayers.push({ tribe: tk, kind: 'bless', kindName: 'healing for ' + who.name, until: this.time + DAY * 0.55 });
+      if (this.chosen < 0 || tk === this.chosen) this.prayers.push({ tribe: tk, kind: 'bless', kindName: 'healing for ' + who.name, until: this.time + DAY * 0.55 });
     } else {
       for (const o of this.tribes) o.insp += 15;
       text = 'A comet crosses the sky. Every tribe dreams of new ideas.'; tk = -1;
@@ -976,6 +1027,7 @@ export class Sim {
     if (this.prayers.length >= 2) return;
     const opts = [];
     for (const t of this.tribes) {
+      if (this.chosen >= 0 && t.id !== this.chosen) continue;
       const pop = this.aliveIn(t.id);
       if (!pop.length || this.prayers.some((p) => p.tribe === t.id)) continue;
       let foodNear = 0;
@@ -1024,7 +1076,7 @@ export class Sim {
     this.lessons++;
     this.mile(pp, r > 0 ? 'praised' : 'scolded', r > 0 ? "Felt the god's approval" : "Felt the god's displeasure");
     if (r > 0) {
-      pp.praised++; pp.reward += 0.3;
+      pp.praised++; pp.reward += 0.3; pp.insight += 10; this.tribes[pp.tribe].insp += 3;
       this.completeGoal('praise');
       this._answer('praise', pp.x, pp.z, pp.tribe);
       this.cue('praise', pp.x, pp.z);

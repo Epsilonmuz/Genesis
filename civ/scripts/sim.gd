@@ -1130,7 +1130,7 @@ func _births() -> void:
 
 # ---- breakthroughs: each tribe builds up inspiration; when it is full and an idea is within reach, they discover it
 func idea_cost(t: Dictionary) -> float:
-    return 30.0 + 20.0 * float(t.tech.size())
+    return 40.0 + 28.0 * float(t.tech.size())
 
 
 func age_index(t: Dictionary) -> int:
@@ -1218,9 +1218,11 @@ func _discover() -> void:
             var sk := (q.skills[0] + q.skills[1] + q.skills[2] + q.skills[3]) / 4.0
             q.insight += 10.0 * (0.3 + q.brain.cur) * (0.5 + sk)
             for si in 4:
-                if q.sparked.has(si) or float(t.tb[si]) >= 0.5 or q.skills[si] < 0.4:
+                # a ladder: the first better way comes from a little practice, each next one needs more
+                var need := 0.12 + 0.06 * round(float(t.tb[si]) * 10.0)
+                if q.sparked.has(si) or float(t.tb[si]) >= 0.5 or q.skills[si] < need:
                     continue
-                if rng.randf() < 0.06 * (0.5 + q.brain.cur) * q.skills[si]:
+                if rng.randf() < 0.03 * (0.5 + q.brain.cur) * (q.skills[si] / 0.2):
                     _spark(t, q, si)
                     break
         var nx := next_idea(t)
@@ -1364,7 +1366,8 @@ func _omen() -> void:
         "drought":
             t.drought_until = time + DAY
             text = "Drought at the %s's camp: the berries stop growing. Send rain." % short_name(tk)
-            prayers.append({"tribe": tk, "kind": "rain", "kind_name": "rain to end the drought", "until": time + DAY * 0.8})
+            if chosen < 0 or tk == chosen:
+                prayers.append({"tribe": tk, "kind": "rain", "kind_name": "rain to end the drought", "until": time + DAY * 0.8})
         "fever":
             var who = null
             for q in pop:
@@ -1377,7 +1380,8 @@ func _omen() -> void:
             who.sick_fatal = rng.randf() < 0.5
             mile(who, "fever", "Fell ill with a fever")
             text = "%s of the %s has a fever. Tap them and Bless to heal them." % [who.name, short_name(tk)]
-            prayers.append({"tribe": tk, "kind": "bless", "kind_name": "healing for %s" % who.name, "until": time + DAY * 0.55})
+            if chosen < 0 or tk == chosen:
+                prayers.append({"tribe": tk, "kind": "bless", "kind_name": "healing for %s" % who.name, "until": time + DAY * 0.55})
         "comet":
             for o in tribes:
                 o.insp = float(o.insp) + 15.0
