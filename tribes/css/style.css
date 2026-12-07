@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .goal em { font-style: normal; font-size: 11px; font-weight: 800; color: #3a2a08; background: var(--gold); border-radius: 10px; padding: 2px 7px; }
 
 /* feed and banner */
-#feed { position: fixed; left: 14px; top: calc(132px + var(--safe-t)); max-width: min(330px, 72vw); z-index: 3; pointer-events: none; display: flex; flex-direction: column; gap: 3px; }
+#feed { position: fixed; left: 14px; top: calc(196px + var(--safe-t)); max-width: min(330px, 72vw); z-index: 3; pointer-events: none; display: flex; flex-direction: column; gap: 3px; }
 #feed div { font-size: 12.5px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 10px rgba(0,0,0,.25); animation: fadein .5s; filter: brightness(1.25); }
 #banner { position: fixed; left: 50%; bottom: calc(108px + var(--safe-b)); transform: translate(-50%, 8px); max-width: min(520px, 90vw); text-align: center; z-index: 6; pointer-events: none;
   font-size: 15px; font-weight: 700; color: #fff; padding: 10px 18px; border-radius: 22px; background: var(--glass-strong); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
