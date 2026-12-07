@@ -2519,11 +2519,11 @@ func _update_ui() -> void:
     elif pp.lonely > 0.6:
         mood_word = "lonely"
     var role = sim.person_by_id(pp.role)
-    var fam_txt := ", ".join(fam).capitalize() if not fam.is_empty() else "No family yet"
+    var fam_txt := _cap1(", ".join(fam)) if not fam.is_empty() else "No family yet"
     var role_txt := ""
     if role != null and sim.stage(pp) <= 2:
         role_txt = "\nLearns by copying %s" % role.name
-    ins_life.text = "Doing: %s · feels %s\n%s\n%s%s" % [Sim.INTENTS[pp.intent], mood_word, sim.traits_text(pp).capitalize(), fam_txt, role_txt]
+    ins_life.text = "Doing: %s · feels %s\n%s\n%s%s" % [Sim.INTENTS[pp.intent], mood_word, _cap1(sim.traits_text(pp)), fam_txt, role_txt]
     btn_follow_life.text = "Following" if sim.followed == pp.id else "Follow life"
     var lines: Array = []
     var st0 := maxi(0, pp.story.size() - 12)
@@ -2544,6 +2544,10 @@ func _update_ui() -> void:
         br.memory_count(), int(br.cur * 100), br.lr, int(br.culture * 100), know]
     brain_view.person = pp
     ins_lessons.text = "Learned by doing %.1f · copying %.1f · stories %.1f · from you %.1f\nKept by sleep %.1f · still to sleep on %.1f" % [br.learned_total, br.copied_total, br.told_total, br.taught_total, br.slept_total, br.short_term()]
+
+
+func _cap1(t: String) -> String:
+    return t.substr(0, 1).to_upper() + t.substr(1)
 
 
 func _update_prayers() -> void:
