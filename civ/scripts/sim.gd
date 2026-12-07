@@ -203,6 +203,15 @@ var prayers: Array = []        # {tribe, kind, text, until}
 var answered := 0
 var goals := {}                # goal id -> time reached
 var sfx: Array = []            # sound cues for the view: {k, x, z}
+var mind_fx: Array = []        # what minds do that the view shows: {k, id, txt, from}
+var mind_seen := {}            # how many of each, for the tests
+
+
+func mind_cue(k: String, id: int, txt: String, from := -1) -> void:
+    mind_seen[k] = int(mind_seen.get(k, 0)) + 1
+    mind_fx.append({"k": k, "id": id, "txt": txt, "from": from})
+    if mind_fx.size() > 120:
+        mind_fx.pop_front()
 var lessons := 0
 var _prayer_t := 0.0
 var _goal_t := 0.0
@@ -1498,6 +1507,7 @@ func _grow_mind(pp: Person, t: Dictionary) -> void:
     if b.grow_acc > 1.2 + 0.3 * float(b.grown) and b.plast > 0.2 and b.grow(rng):
         b.grow_acc = 0.0
         mile(pp, "neuron%d" % b.nh, "Grew a new neuron (%d now)" % b.nh)
+        mind_cue("neuron", pp.id, "+1 neuron · %d" % b.nh)
         for mark in [12, 16]:
             if b.nh == mark and not t.minds.has("neurons%d" % mark):
                 t.minds["neurons%d" % mark] = pp.name
@@ -1508,6 +1518,7 @@ func _grow_mind(pp: Person, t: Dictionary) -> void:
     if d >= 1 and not pp.minds.has("planning"):
         pp.minds["planning"] = time
         mile(pp, "plan1", "Began to think ahead before acting")
+        mind_cue("plan1", pp.id, "Thinks ahead!")
         if not t.minds.has("planning"):
             t.minds["planning"] = pp.name
             log_event("Mind breakthrough! %s of the %s has begun to think ahead: they imagine what each choice will lead to." % [pp.name, short_name(t.id)], t.id)
@@ -1515,6 +1526,7 @@ func _grow_mind(pp: Person, t: Dictionary) -> void:
     if d >= 2 and not pp.minds.has("planning2"):
         pp.minds["planning2"] = time
         mile(pp, "plan2", "Began to plan two steps ahead")
+        mind_cue("plan2", pp.id, "Plans two steps ahead!")
         if not t.minds.has("planning2"):
             t.minds["planning2"] = pp.name
             log_event("Mind breakthrough! %s plans two steps ahead now." % pp.name, t.id)
@@ -1549,6 +1561,17 @@ func _check_inventions(t: Dictionary, q: Person) -> void:
     mile(q, "inv" + key, "Worked out: %s when %s" % [INTENTS[ka].to_lower(), pr[0]])
     log_event("Invention! %s of the %s worked out for themselves: %s when %s." % [q.name, short_name(t.id), INTENTS[ka].to_lower(), pr[0]], t.id)
     inventions.append({"tribe": t.id, "who": q.name, "key": key})
+    # they act on it at once, and the people nearby watch and pick it up
+    mind_cue("invent", q.id, "Invented!\n%s when %s" % [INTENTS[ka], pr[0]])
+    q.intent = ka
+    q.target = -1
+    q.think_t = TASK_T[ka]
+    for o in alive_in(t.id):
+        if o == q or stage(o) < 2 or absf(o.x - q.x) > 9.0 or absf(o.z - q.z) > 9.0:
+            continue
+        o.brain.think(xv)
+        o.brain.imitate(ka, 0.8)
+        mind_cue("learn", o.id, "", q.id)
     _announce(t, "invention", "%s" % INTENTS[ka], "When %s, %s now chooses to %s. Instinct said %s (%d%%); their own learning says %s (%d%%). Nobody taught them this." % [
         pr[0], q.name, INTENTS[ka].to_lower(), INTENTS[ki].to_lower(), int(inst[ki] * 100.0), INTENTS[ka].to_lower(), int(mine[ka] * 100.0)], q)
 

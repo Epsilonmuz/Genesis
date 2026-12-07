@@ -216,6 +216,9 @@ func _initialize() -> void:
     check(adults > 0 and nh_sum > born_sum, "brains grow new neurons as people learn")
     check(planners >= 1, "some minds learn enough about their world to think ahead")
     check(inv_n >= 1, "minds work out inventions of their own")
+    print("STAT mind events shown: %s" % str(sim.mind_seen))
+    check(int(sim.mind_seen.get("neuron", 0)) > 0 and int(sim.mind_seen.get("plan1", 0)) > 0 and int(sim.mind_seen.get("invent", 0)) > 0, "growth, planning and inventions each show up in the world")
+    check(int(sim.mind_seen.get("learn", 0)) > 0, "people nearby watch an inventor and pick it up")
     check(culture_max >= 2, "tribes climb the culture ladder")
     # secrets: only the player can cause them
     var sg = Sim.new()

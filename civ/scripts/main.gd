@@ -1180,9 +1180,19 @@ func _build_selection() -> void:
     sel_label.no_depth_test = true
     sel_label.visible = false
     add_child(sel_label)
+    for i in 5:
+        var d := MeshInstance3D.new()
+        d.mesh = _pm("sph_path", Vector3(0.1, 0.2, 0))
+        d.material_override = _mat("path", Color(0.55, 0.85, 1.0), 2.5)
+        d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        d.visible = false
+        add_child(d)
+        path_dots.append(d)
 
 
 var pmesh := {}
+var path_dots: Array = []
+var fx_budget := 0.0
 
 
 func _pm(key: String, size: Vector3) -> Mesh:
@@ -1308,9 +1318,36 @@ func _person_node(pp) -> Node3D:
     idea.position = Vector3(0, 2.5, 0)
     idea.visible = false
     n.add_child(idea)
+    var plan := Label3D.new()
+    plan.name = "Plan"
+    plan.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    plan.font_size = 36
+    plan.pixel_size = 0.006
+    plan.outline_size = 9
+    plan.no_depth_test = true
+    plan.modulate = Color(0.62, 0.86, 1.0, 0.9)
+    plan.position = Vector3(0, 2.35, 0)
+    plan.visible = false
+    n.add_child(plan)
+    var halo := MeshInstance3D.new()
+    halo.name = "Halo"
+    var ht := TorusMesh.new()
+    ht.inner_radius = 0.17
+    ht.outer_radius = 0.205
+    ht.rings = 12
+    ht.ring_segments = 6
+    halo.mesh = ht
+    halo.material_override = _mat("halo", Color(1.0, 0.84, 0.42), 1.6)
+    halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    halo.position = Vector3(0, 2.08, 0)
+    halo.visible = false
+    n.add_child(halo)
     n.position = Vector3(pp.x, sim.height_at(pp.x, pp.z), pp.z)
     add_child(n)
     return n
+
+
+const SHORT_INTENT := ["Food", "Wood", "Stone", "Home", "Eat", "Rest", "Explore"]
 
 
 func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
@@ -1351,6 +1388,22 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
         # their mind is close to the tribe's next breakthrough
         idea.text = "Idea forming: %s" % forming
         idea.modulate = Color(1.0, 0.95, 0.6, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 250.0))
+    # up close you can read what the planners are thinking, and see whose brains have grown
+    var br = pp.brain
+    var near := cam_d < 32.0 and n.position.distance_to(cam_t) < 16.0 and n.visible
+    var plan_l: Label3D = n.get_node("Plan")
+    plan_l.visible = near and not idea.visible and br.plan.size() > 0 and br.depth() >= 1 and pp.id != selected_id
+    if plan_l.visible:
+        var steps: Array = []
+        for a in br.plan:
+            steps.append(SHORT_INTENT[int(a)])
+        plan_l.text = "thinks: " + " → ".join(steps)
+    var halo: MeshInstance3D = n.get_node("Halo")
+    halo.visible = near and br.grown >= 2
+    if halo.visible:
+        var hs := 0.8 + 0.06 * float(br.grown)
+        halo.scale = Vector3(hs, 1.0, hs)
+        halo.material_override = _mat("halo2", Color(1.0, 0.9, 0.55), 3.2) if br.nh >= 16 else _mat("halo", Color(1.0, 0.84, 0.42), 1.6)
 
 
 # ---------------------------------------------------------------- weather, sky and effects
@@ -2212,9 +2265,152 @@ func _sync_people(dt: float) -> void:
         sel_ring.position = n.position + Vector3(0, 0.05, 0)
         sel_label.visible = true
         sel_label.position = n.position + Vector3(0, 2.6, 0)
+        _show_path(n)
     else:
         sel_ring.visible = false
         sel_label.visible = false
+        for d in path_dots:
+            d.visible = false
+    _mind_events(dt)
+
+
+func _show_path(n: Node3D) -> void:
+    var pp = sim.person_by_id(selected_id)
+    var ok: bool = pp != null and pp.target >= 0 and pp.target < sim.nodes.size()
+    var to := Vector3.ZERO
+    if ok:
+        var nd: Dictionary = sim.nodes[pp.target]
+        to = Vector3(float(nd.x), 0.0, float(nd.z))
+        ok = Vector2(to.x - n.position.x, to.z - n.position.z).length() > 1.2
+    var tt := Time.get_ticks_msec() / 1000.0
+    for i in path_dots.size():
+        var d: MeshInstance3D = path_dots[i]
+        d.visible = ok
+        if ok:
+            var f := fmod((float(i) + 0.5) / float(path_dots.size()) + tt * 0.25, 1.0)
+            var p := n.position.lerp(to, f)
+            p.y = maxf(sim.height_at(p.x, p.z), 0.0) + 0.25
+            d.position = p
+
+
+func _float_text(pos: Vector3, txt: String, col: Color, size: int, life: float) -> void:
+    var l := Label3D.new()
+    l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    l.font_size = size
+    l.pixel_size = 0.006
+    l.outline_size = 12
+    l.no_depth_test = true
+    l.modulate = col
+    l.text = txt
+    l.position = pos
+    add_child(l)
+    var tw := create_tween().set_parallel(true)
+    tw.tween_property(l, "position", pos + Vector3(0, 1.6, 0), life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+    tw.tween_property(l, "modulate:a", 0.0, life * 0.4).set_delay(life * 0.6)
+    tw.chain().tween_callback(l.queue_free)
+
+
+func _burst(pos: Vector3, col: Color, amount: int, vel: float, spread: float) -> void:
+    var b := _particles(0.06, col, 1.0, amount, 1.2, vel, 0.1)
+    b.one_shot = true
+    b.explosiveness = 0.85
+    b.spread = spread
+    b.gravity = Vector3(0, -1.5, 0)
+    b.position = pos
+    add_child(b)
+    b.emitting = true
+    var tw := create_tween()
+    tw.tween_interval(2.0)
+    tw.tween_callback(b.queue_free)
+
+
+func _ring_pulse(pos: Vector3, col: Color) -> void:
+    var r := MeshInstance3D.new()
+    var tm := TorusMesh.new()
+    tm.inner_radius = 0.9
+    tm.outer_radius = 1.0
+    r.mesh = tm
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.albedo_color = col
+    r.material_override = m
+    r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    r.position = pos + Vector3(0, 0.15, 0)
+    r.scale = Vector3(0.3, 1.0, 0.3)
+    add_child(r)
+    var tw := create_tween().set_parallel(true)
+    tw.tween_property(r, "scale", Vector3(3.5, 1.0, 3.5), 1.6).set_ease(Tween.EASE_OUT)
+    tw.tween_property(m, "albedo_color:a", 0.0, 1.6)
+    tw.chain().tween_callback(r.queue_free)
+
+
+func _beam(a: Vector3, b: Vector3, col: Color) -> void:
+    var seg := MeshInstance3D.new()
+    var bx := BoxMesh.new()
+    bx.size = Vector3(0.05, 0.05, maxf(0.1, a.distance_to(b)))
+    seg.mesh = bx
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+    m.albedo_color = col
+    seg.material_override = m
+    seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(seg)
+    seg.look_at_from_position((a + b) * 0.5, b, Vector3.UP if absf((b - a).normalized().y) < 0.99 else Vector3.RIGHT)
+    var tw := create_tween()
+    tw.tween_interval(1.2)
+    tw.tween_property(m, "albedo_color:a", 0.0, 1.0)
+    tw.tween_callback(seg.queue_free)
+
+
+func _mind_events(dt: float) -> void:
+    # what happens inside their heads shows up in the world: sparks, rings, light, and people showing each other
+    fx_budget = minf(fx_budget + dt * 4.0, 8.0)
+    for e in sim.mind_fx:
+        if not people_nodes.has(int(e.id)):
+            continue
+        var n: Node3D = people_nodes[int(e.id)]
+        var head := n.position + Vector3(0, 2.0 * n.scale.y, 0)
+        var close := cam_d < 60.0 and n.position.distance_to(cam_t) < 40.0
+        var pp = sim.person_by_id(int(e.id))
+        var mine: bool = pp != null and (sim.chosen < 0 or pp.tribe == sim.chosen)
+        match String(e.k):
+            "neuron":
+                if close and fx_budget >= 1.0:
+                    fx_budget -= 1.0
+                    _burst(head, Color(1.0, 0.85, 0.35), 18, 1.6, 180.0)
+                    _float_text(head + Vector3(0, 0.3, 0), String(e.txt), Color(1.0, 0.88, 0.45), 34, 2.2)
+            "plan1", "plan2":
+                if close:
+                    _ring_pulse(n.position, Color(0.55, 0.85, 1.0, 0.9) if e.k == "plan1" else Color(0.75, 0.6, 1.0, 0.9))
+                    _float_text(head + Vector3(0, 0.4, 0), String(e.txt), Color(0.65, 0.88, 1.0), 40, 2.8)
+            "invent":
+                _burst(head, Color(1.0, 0.92, 0.5), 60, 4.0, 180.0)
+                _ring_pulse(n.position, Color(1.0, 0.85, 0.4, 0.95))
+                _float_text(head + Vector3(0, 0.5, 0), String(e.txt), Color(1.0, 0.9, 0.5), 44, 5.0)
+                var lt := OmniLight3D.new()
+                lt.light_color = Color(1.0, 0.85, 0.5)
+                lt.light_energy = 6.0
+                lt.omni_range = 9.0
+                lt.position = head + Vector3(0, 0.8, 0)
+                add_child(lt)
+                var tw := create_tween()
+                tw.tween_property(lt, "light_energy", 0.0, 2.5)
+                tw.tween_callback(lt.queue_free)
+                cheer[int(e.id)] = Time.get_ticks_msec() / 1000.0 + 2.5
+                audio.play_at("answered", head, -4.0)
+                if mine and touches.is_empty() and not dragging:
+                    target = n.position
+                    dist = minf(dist, 20.0)
+                    follow = false
+            "learn":
+                if people_nodes.has(int(e.from)):
+                    var src: Node3D = people_nodes[int(e.from)]
+                    _beam(src.position + Vector3(0, 1.8 * src.scale.y, 0), head, Color(1.0, 0.85, 0.4, 0.8))
+                    _burst(head, Color(1.0, 0.85, 0.4), 8, 1.0, 120.0)
+    sim.mind_fx.clear()
 
 
 func _day_night() -> void:
@@ -2376,6 +2572,27 @@ var cam_d := 30.0
 var cam_yaw := 0.0
 var cam_pitch := 0.6
 var cam_ready := false
+var cam_lift := 0.0
+var lift_want := 0.0
+var lift_frame := 0
+
+
+func _canopy_lift(p: Vector3) -> float:
+    # if the eye would sit inside a tree crown, rise above it (checked every few frames)
+    lift_frame += 1
+    if lift_frame % 5 != 0:
+        return lift_want
+    lift_want = 0.0
+    for nd in sim.nodes:
+        if int(nd.t) != Sim.WOOD or float(nd.amt) <= 0.0:
+            continue
+        var dx: float = p.x - float(nd.x)
+        var dz: float = p.z - float(nd.z)
+        if dx * dx + dz * dz > 16.0:
+            continue
+        var top: float = maxf(sim.height_at(float(nd.x), float(nd.z)), 0.0) + 9.0
+        lift_want = maxf(lift_want, top - p.y)
+    return lift_want
 var pan_vel := Vector2.ZERO        # flick momentum, in screen units per second
 var touch_mode := false            # a finger has touched the screen: ignore the mouse events the browser copies from it
 var touch_multi := false           # this gesture has used two fingers: no tap at the end of it
@@ -2409,6 +2626,8 @@ func _update_camera(dt: float) -> void:
     cam_pitch = lerpf(cam_pitch, pitch, k)
     var off := Vector3(cos(cam_pitch) * sin(cam_yaw), sin(cam_pitch), cos(cam_pitch) * cos(cam_yaw)) * cam_d
     cam.position = cam_t + off
+    cam_lift = lerpf(cam_lift, _canopy_lift(cam.position), 1.0 - exp(-dt * 6.0))
+    cam.position.y += cam_lift
     cam.look_at(cam_t, Vector3.UP)
     # with the person sheet open on a phone, lift the view so what you look at sits in the upper half
     var sheet := inspector != null and inspector.visible and ui_root != null and ui_root.size.x < 640.0
