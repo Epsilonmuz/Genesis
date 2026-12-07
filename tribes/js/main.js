@@ -14,7 +14,7 @@ window.addEventListener('unhandledrejection', (e) => showError(String(e.reason &
 
 const params = new URLSearchParams(location.search);
 const phone = Math.min(screen.width, screen.height) < 820 || /iPhone|Android/i.test(navigator.userAgent);
-let qname = params.get('q') || localStorage.getItem('tribes.quality') || (phone ? 'medium' : 'high');
+let qname = params.get('q') || localStorage.getItem('tribes.q2') || 'high';
 
 const sim = new Sim();
 const seed = parseInt(params.get('seed'), 10) || (Date.now() % 100000);
@@ -28,11 +28,11 @@ const audio = new Audio();
 let island, people, fx;
 
 // ---------------------------------------------------------------- camera
-const cam = { target: new THREE.Vector3(sim.tribes[0].cx, 0, sim.tribes[0].cz), yaw: 0.6, pitch: 0.6, dist: 40, intro: true, follow: false };
+const cam = { target: new THREE.Vector3(sim.tribes[0].cx, 0, sim.tribes[0].cz), yaw: 0.6, pitch: 0.74, dist: 120, goal: 44, intro: true, follow: false };
 function placeCamera(dt) {
   const sel = selected();
   if (cam.follow && sel) cam.target.lerp(new THREE.Vector3(sel.x, 0, sel.z), Math.min(1, dt * 4));
-  if (cam.intro) cam.yaw += dt * 0.05;
+  if (cam.intro) { cam.yaw += dt * 0.04; cam.dist += (cam.goal - cam.dist) * Math.min(1, dt * 0.9); }
   cam.target.y = Math.max(0, sim.heightAt(cam.target.x, cam.target.z));
   const sheet = !$('person').hidden && innerWidth < 820;
   const off = new THREE.Vector3(Math.cos(cam.pitch) * Math.sin(cam.yaw), Math.sin(cam.pitch), Math.cos(cam.pitch) * Math.cos(cam.yaw)).multiplyScalar(cam.dist);
@@ -75,7 +75,7 @@ canvas.addEventListener('pointermove', (e) => {
     p.x = e.clientX; p.y = e.clientY;
     const [a2, b2] = [...pointers.values()];
     const d = Math.hypot(a2.x - b2.x, a2.y - b2.y), ang = Math.atan2(b2.y - a2.y, b2.x - a2.x);
-    if (before.d > 10) cam.dist = Math.min(140, Math.max(7, cam.dist * before.d / d));
+    if (before.d > 10) cam.dist = Math.min(150, Math.max(8, cam.dist * before.d / d));
     let da = ang - before.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
     cam.yaw -= da;
     return;
@@ -228,19 +228,20 @@ let bannerT = 0;
 function banner(text) { if (!text) return; const b = $('banner'); b.textContent = text; b.classList.add('show'); bannerT = 4; }
 let feedSeen = 0;
 function updateHud() {
-  const ph = sim.phase(), hr = Math.floor((ph * 24 + 6) % 24);
+  const ph = sim.phase(), hr = Math.floor(ph < 0.8 ? 6 + ph / 0.8 * 13.5 : (19.5 + (ph - 0.8) / 0.2 * 10.5) % 24);
   $('clock').textContent = `Day ${sim.day()} · ${String(hr).padStart(2, '0')}:00`;
-  $('tribes').innerHTML = `<span class="faith">✦ ${Math.floor(sim.faith)} faith</span>` + sim.tribes.map((t) => {
+  $('faith').innerHTML = `<b>✦</b> ${Math.floor(sim.faith)}`;
+  $('tribes').innerHTML = sim.tribes.map((t) => {
     const n = sim.aliveIn(t.id).length;
-    return `<span class="tr"><b style="color:${t.color}">${sim.shortName(t.id)} ${n}</b> <span>🍓${Math.floor(t.stock[0])} 🪵${Math.floor(t.stock[1])} 🪨${Math.floor(t.stock[2])}</span></span>`;
+    return `<span class="tr glass"><i style="background:${t.color}"></i><b>${sim.shortName(t.id)}</b> ${n}<span>🍓${Math.floor(t.stock[0])} 🪵${Math.floor(t.stock[1])}</span></span>`;
   }).join('');
   const ng = sim.nextGoal();
-  $('goal').textContent = ng ? `Goal · ${ng}  (${sim.goals.size}/${GOALS.length})` : `All goals reached (${sim.goals.size}/${GOALS.length})`;
+  $('goal').innerHTML = ng ? `<em>${sim.goals.size}/${GOALS.length}</em>${ng}` : `<em>✓</em>All goals reached`;
   document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('poor', sim.faith < (COST[b.dataset.tool] || 0)));
   // the latest events
   if (sim.eventTotal !== feedSeen) {
     feedSeen = sim.eventTotal;
-    const n = innerWidth < 820 ? 3 : 5;
+    const n = innerWidth < 820 ? 2 : 4;
     $('feed').innerHTML = sim.events.slice(-n).map((e) => `<div style="color:${e.tribe >= 0 ? sim.tribes[e.tribe].color : '#e8f0f6'}">${e.text}</div>`).join('');
   }
   $('feed').hidden = !$('person').hidden && innerWidth < 820;
@@ -271,7 +272,7 @@ $('btnSettings').onclick = () => {
     <div class="muted small">Sound</div><div class="seg" id="segS"><button data-s="on" class="${audio.muted ? '' : 'on'}">On</button><button data-s="off" class="${audio.muted ? 'on' : ''}">Off</button></div>
     <div class="muted small">Music</div><div class="seg" id="segM"><button data-m="on" class="${audio.musicOn ? 'on' : ''}">On</button><button data-m="off" class="${audio.musicOn ? '' : 'on'}">Off</button></div>
     <p class="muted small">Island ${seed}. Add ?seed=${seed} to the address to play this island again.</p>`, [['Done']]);
-  $('segQ').onclick = (e) => { const q = e.target.dataset.q; if (!q) return; world.setQuality(q); localStorage.setItem('tribes.quality', q); $('segQ').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); };
+  $('segQ').onclick = (e) => { const q = e.target.dataset.q; if (!q) return; world.setQuality(q); localStorage.setItem('tribes.q2', q); $('segQ').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); };
   $('segS').onclick = (e) => { const s = e.target.dataset.s; if (!s) return; audio.setMuted(s === 'off'); $('segS').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target)); };
   $('segM').onclick = (e) => { const m = e.target.dataset.m; if (!m) return; audio.setMusic(m === 'on'); $('segM').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.target)); };
 };
@@ -344,8 +345,9 @@ function frame(now) {
   if (steps >= 30) acc = 0;
   const raining = sim.time < sim.rainUntil;
   placeCamera(dt);
-  world.updateDay(sim.phase(), raining, cam.target, dt);
-  island.update(dt, speed, world.dayk, raining, world.time);
+  world.updateDay(sim.phase(), raining, cam.target, dt, cam.dist);
+  world.setLens(cam.dist, !$('person').hidden && innerWidth < 820);
+  island.update(dt, speed, world.dayk, raining, world.time, cam.target);
   people.update(dt, speed, world.time);
   fx.update(dt, sim, cam.target, world.time, speed);
   resT += dt;
@@ -381,8 +383,10 @@ function frame(now) {
 window.addEventListener('resize', () => { world.resize(); if (fx) fx.setScale(world.renderer.domElement.height); });
 
 async function boot() {
-  await assets.load((f) => { $('loadbar').style.width = Math.round(f * 100) + '%'; $('loadtext').textContent = f < 1 ? 'Bringing the people to life…' : 'Ready'; });
-  island = new IslandView(world.scene, sim, assets);
+  await assets.load((f) => { $('loadbar').style.width = Math.round(f * 70) + '%'; $('loadtext').textContent = 'Bringing the people to life…'; });
+  $('loadtext').textContent = 'Growing the island…'; $('loadbar').style.width = '85%';
+  await new Promise((r) => setTimeout(r, 30));
+  island = new IslandView(world.scene, sim, world);
   people = new PeopleView(world.scene, sim, assets);
   fx = new Effects(world.scene, world.renderer);
   fx.setScale(world.renderer.domElement.height);
@@ -392,9 +396,9 @@ async function boot() {
   updateHud();
   $('loading').style.opacity = 0;
   setTimeout(() => $('loading').remove(), 900);
-  banner('Tap a person to see their mind. Drag to move, pinch to zoom.');
+  setTimeout(() => banner('Tap a person to see their mind'), 2500);
   last = performance.now();
   requestAnimationFrame(frame);
-  window.__game = { sim, world, cam, select, tap };
+  window.__game = { sim, world, cam, select, tap, island };
 }
 boot();

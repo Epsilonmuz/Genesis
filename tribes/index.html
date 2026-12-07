@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0b1620">
+<meta name="theme-color" content="#cfe8f6">
 <title>Genesis Tribes</title>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports": {"three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/"}}</script>
@@ -22,16 +22,17 @@
 </div>
 
 <div id="hud" hidden>
-  <header id="top" class="glass">
-    <div class="row">
+  <header id="top">
+    <div class="bar glass">
       <div id="clock">Day 1 · 06:00</div>
+      <div id="faith">✦ 30</div>
       <div class="spacer"></div>
-      <button id="btnSettings" class="icon" aria-label="Settings">⚙</button>
       <button id="btnPause" class="icon" aria-label="Pause">❚❚</button>
-      <button id="btnSpeed" class="pill">1×</button>
+      <button id="btnSpeed" class="icon pill">1×</button>
+      <button id="btnSettings" class="icon" aria-label="Settings">⚙︎</button>
     </div>
-    <div id="tribes" class="row wrap"></div>
-    <button id="goal" class="goal"></button>
+    <div id="tribes"></div>
+    <button id="goal" class="goal glass"></button>
   </header>
 
   <div id="feed"></div>
