@@ -716,7 +716,23 @@ export class Sim {
       if (this.aliveIn(t.id).length) continue;
       let donor = -1, dn = 7;
       for (const o of this.tribes) { const n = this.aliveIn(o.id).length; if (o.id !== t.id && n > dn) { dn = n; donor = o.id; } }
-      if (donor < 0) continue;
+      if (donor < 0) {
+        // nobody can be spared: newcomers arrive by canoe from beyond the sea
+        if (t.rescuedT === undefined || this.time - t.rescuedT > DAY * 2) {
+          t.rescuedT = this.time;
+          for (let i = 0; i < 3; i++) {
+            const nw = this._newPerson(t.id, null, null);
+            nw.age = this.rng.range(5.5, 7.5); nw.stageSeen = this.stage(nw);
+            nw.x = t.cx + this.rng.range(-1, 1); nw.z = t.cz + this.rng.range(-1, 1);
+            this.mile(nw, 'born', `Arrived by canoe to settle the ${this.shortName(t.id)}'s camp`);
+            this._add(nw);
+          }
+          t.stock[FOOD] = Math.max(t.stock[FOOD], 10);
+          this.logEvent(`Newcomers arrive by canoe and settle the ${this.shortName(t.id)}'s empty camp.`, t.id);
+          this.cue('hut', t.cx, t.cz);
+        }
+        continue;
+      }
       const moved = this.aliveIn(donor).filter((q) => this.stage(q) === 3 && q.sick <= 0).slice(0, 2);
       if (moved.length < 2) continue;
       for (const q of moved) {

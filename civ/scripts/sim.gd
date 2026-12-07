@@ -1101,6 +1101,20 @@ func _births() -> void:
                 dn = n
                 donor = o.id
         if donor < 0:
+            # nobody can be spared: newcomers arrive by canoe from beyond the sea
+            if not t.has("rescued_t") or time - float(t.rescued_t) > DAY * 2.0:
+                t.rescued_t = time
+                for i in 3:
+                    var nw := _new_person(t.id, null, null)
+                    nw.age = rng.randf_range(5.5, 7.5)
+                    nw.stage_seen = stage(nw)
+                    nw.x = t.cx + rng.randf_range(-1.0, 1.0)
+                    nw.z = t.cz + rng.randf_range(-1.0, 1.0)
+                    mile(nw, "born", "Arrived by canoe to settle the %s's camp" % short_name(t.id))
+                    people.append(nw)
+                t.stock[FOOD] = maxf(t.stock[FOOD], 10.0)
+                log_event("Newcomers arrive by canoe and settle the %s's empty camp." % short_name(t.id), t.id)
+                cue("hut", t.cx, t.cz)
             continue
         var moved: Array = []
         for q in alive_in(donor):
