@@ -20,8 +20,6 @@ var dist := 75.0
 var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
-var res_mm := {}            # resource type -> MultiMeshInstance3D
-var foliage_mm: MultiMeshInstance3D
 var people_nodes := {}      # id -> Node3D
 var camp_nodes: Array = []  # per tribe: Node3D holding fire, totem and huts
 var fire_lights: Array = []
@@ -311,27 +309,91 @@ func _mm(mesh: Mesh, col_mat := true) -> MultiMeshInstance3D:
     return mmi
 
 
+const KK := "res://assets/kaykit/"
+const TRIBE_KIT := ["blue", "green", "red"]
+var kk_mesh := {}
+var kk_scenes := {}
+var res_groups := {}        # name -> MultiMeshInstance3D
+var atlas_tex: Texture2D
+
+
+func _first_mesh(n: Node) -> MeshInstance3D:
+    if n is MeshInstance3D:
+        return n
+    for c in n.get_children():
+        var r := _first_mesh(c)
+        if r != null:
+            return r
+    return null
+
+
+func _kk_mesh(name: String) -> Mesh:
+    # the mesh of a single-object KayKit model, for multimeshes
+    if kk_mesh.has(name):
+        return kk_mesh[name]
+    var ps: PackedScene = load(KK + "env/" + name + ".gltf")
+    var inst := ps.instantiate()
+    var mi := _first_mesh(inst)
+    var m: Mesh = mi.mesh if mi != null else null
+    inst.free()
+    kk_mesh[name] = m
+    return m
+
+
+func _kk(name: String, sc: float) -> Node3D:
+    # a whole KayKit model (buildings, props), scaled to the island
+    if not kk_scenes.has(name):
+        kk_scenes[name] = load(KK + "env/" + name + ".gltf")
+    var ps: PackedScene = kk_scenes[name]
+    var n: Node3D = ps.instantiate()
+    n.scale = Vector3.ONE * sc
+    return n
+
+
+func _atlas_sway(amount: float) -> ShaderMaterial:
+    # KayKit's colour atlas, with leaves that move in the wind
+    if atlas_tex == null:
+        atlas_tex = load(KK + "env/hexagons_medieval.png")
+    var sh := Shader.new()
+    sh.code = """
+shader_type spatial;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float amount = 0.05;
+uniform float wind = 1.0;
+void vertex() {
+    vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float h = max(VERTEX.y, 0.0);
+    float s = sin(TIME * 1.4 * wind + wp.x * 0.35 + wp.z * 0.27) + 0.4 * sin(TIME * 3.1 + wp.z);
+    VERTEX.x += s * amount * h * h * wind;
+    VERTEX.z += s * amount * 0.6 * h * h * wind;
+}
+void fragment() {
+    ALBEDO = texture(tex, UV).rgb;
+    ROUGHNESS = 0.85;
+}
+"""
+    var m := ShaderMaterial.new()
+    m.shader = sh
+    m.set_shader_parameter("tex", atlas_tex)
+    m.set_shader_parameter("amount", amount)
+    sway_mats.append(m)
+    return m
+
+
+func _group(name: String, mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
+    var mmi := _mm(mesh, false)
+    if mat != null:
+        mmi.material_override = mat
+    res_groups[name] = mmi
+    return mmi
+
+
 func _build_resources() -> void:
-    var trunk := CylinderMesh.new()
-    trunk.top_radius = 0.07
-    trunk.bottom_radius = 0.12
-    trunk.height = 0.9
-    trunk.radial_segments = 6
-    var cone := CylinderMesh.new()
-    cone.top_radius = 0.0
-    cone.bottom_radius = 0.6
-    cone.height = 1.5
-    cone.radial_segments = 7
     var bush := SphereMesh.new()
-    bush.radius = 0.38
-    bush.height = 0.55
+    bush.radius = 0.42
+    bush.height = 0.6
     bush.radial_segments = 8
     bush.rings = 4
-    var rock := SphereMesh.new()
-    rock.radius = 0.4
-    rock.height = 0.6
-    rock.radial_segments = 5
-    rock.rings = 3
     var ore := PrismMesh.new()
     ore.size = Vector3(0.35, 0.7, 0.35)
     var fish := CylinderMesh.new()
@@ -339,56 +401,60 @@ func _build_resources() -> void:
     fish.bottom_radius = 0.45
     fish.height = 0.04
     fish.radial_segments = 12
-    res_mm[Sim.WOOD] = _mm(trunk)
-    foliage_mm = _mm(cone)
-    foliage_mm.material_override = _sway_mat(0.07)
-    res_mm[Sim.FOOD] = _mm(bush)
-    res_mm[Sim.FOOD].material_override = _sway_mat(0.03)
-    res_mm[Sim.STONE] = _mm(rock)
-    res_mm[Sim.ORE] = _mm(ore)
-    res_mm[Sim.FISH] = _mm(fish)
+    _group("treeA", _kk_mesh("tree_single_A"), _atlas_sway(0.045))
+    _group("treeB", _kk_mesh("tree_single_B"), _atlas_sway(0.045))
+    _group("stump", _kk_mesh("tree_single_A_cut"), null)
+    _group("rockA", _kk_mesh("rock_single_A"), null)
+    _group("rockC", _kk_mesh("rock_single_C"), null)
+    _group("rockE", _kk_mesh("rock_single_E"), null)
+    var bm := _mm(bush)
+    bm.material_override = _sway_mat(0.03)
+    res_groups["bush"] = bm
+    res_groups["ore"] = _mm(ore)
+    res_groups["fish"] = _mm(fish)
     _sync_resources()
 
 
 func _sync_resources() -> void:
-    var by := {Sim.FOOD: [], Sim.WOOD: [], Sim.STONE: [], Sim.ORE: [], Sim.FISH: []}
+    var xf := {}
+    var cols := {"bush": [], "ore": [], "fish": []}
+    for k in res_groups.keys():
+        xf[k] = []
     for i in sim.nodes.size():
         var nd: Dictionary = sim.nodes[i]
-        by[int(nd.t)].append(i)
-    for t in by.keys():
-        var list: Array = by[t]
-        var mm: MultiMesh = res_mm[t].multimesh
-        mm.instance_count = list.size()
+        var full: float = clampf(float(nd.amt) / float(nd.max), 0.0, 1.0)
+        var h0: float = sim.height_at(nd.x, nd.z)
+        var rot := float(i % 17) * 0.37
+        var t: int = nd.t
         if t == Sim.WOOD:
-            foliage_mm.multimesh.instance_count = list.size()
-        for k in list.size():
-            var nd: Dictionary = sim.nodes[list[k]]
-            var full: float = clampf(float(nd.amt) / float(nd.max), 0.0, 1.0)
-            var sc := 0.25 + 0.75 * full
-            var h0: float = sim.height_at(nd.x, nd.z)
-            var rot := float(list[k] % 17) * 0.37
-            var bs := Basis(Vector3.UP, rot).scaled(Vector3(sc, sc, sc))
-            var col: Color
-            if t == Sim.WOOD:
-                col = Color(0.42, 0.28, 0.16)
-                mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, rot), Vector3(nd.x, h0 + 0.45, nd.z)))
-                var g := 0.35 + float(list[k] % 7) * 0.03
-                var fol := Color(0.15, g, 0.18) if full > 0.1 else Color(0.25, 0.2, 0.12)
-                foliage_mm.multimesh.set_instance_transform(k, Transform3D(bs.scaled(Vector3(1, 1.0 + 0.2 * float(list[k] % 3), 1)), Vector3(nd.x, h0 + 0.9 + 0.75 * sc, nd.z)))
-                foliage_mm.multimesh.set_instance_color(k, fol)
-            elif t == Sim.FOOD:
-                col = Color(0.75, 0.2, 0.35).lerp(Color(0.3, 0.45, 0.25), 1.0 - full)
-                mm.set_instance_transform(k, Transform3D(bs, Vector3(nd.x, h0 + 0.2, nd.z)))
-            elif t == Sim.STONE:
-                col = Color(0.58, 0.58, 0.6)
-                mm.set_instance_transform(k, Transform3D(bs.scaled(Vector3(1.2, 0.8, 1.0)), Vector3(nd.x, h0 + 0.15, nd.z)))
-            elif t == Sim.ORE:
-                col = Color(0.55, 0.35, 0.9)
-                mm.set_instance_transform(k, Transform3D(bs, Vector3(nd.x, h0 + 0.3, nd.z)))
+            if full > 0.1:
+                var sc := 2.1 * (0.6 + 0.4 * full) * (0.9 + 0.05 * float(i % 5))
+                xf["treeA" if i % 2 == 0 else "treeB"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc, sc)), Vector3(nd.x, h0 - 0.05, nd.z)))
             else:
-                col = Color(0.75, 0.95, 1.0, 0.8) if full > 0.2 else Color(0.5, 0.6, 0.7)
-                mm.set_instance_transform(k, Transform3D(Basis().scaled(Vector3(sc, 1, sc)), Vector3(nd.x, maxf(h0, 0.05) + 0.06, nd.z)))
-            mm.set_instance_color(k, col)
+                xf["stump"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(2.1, 2.1, 2.1)), Vector3(nd.x, h0 - 0.05, nd.z)))
+        elif t == Sim.STONE:
+            var sc2 := 4.2 * (0.45 + 0.55 * full)
+            xf[["rockA", "rockC", "rockE"][i % 3]].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc2, sc2 * 1.4, sc2)), Vector3(nd.x, h0 - 0.02, nd.z)))
+        elif t == Sim.FOOD:
+            var sc3 := 0.35 + 0.65 * full
+            xf["bush"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc3, sc3, sc3)), Vector3(nd.x, h0 + 0.2, nd.z)))
+            cols["bush"].append(Color(0.78, 0.2, 0.35).lerp(Color(0.3, 0.45, 0.25), 1.0 - full))
+        elif t == Sim.ORE:
+            var sc4 := 0.35 + 0.65 * full
+            xf["ore"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc4, sc4, sc4)), Vector3(nd.x, h0 + 0.3, nd.z)))
+            cols["ore"].append(Color(0.55, 0.35, 0.9))
+        else:
+            var sc5 := 0.35 + 0.65 * full
+            xf["fish"].append(Transform3D(Basis().scaled(Vector3(sc5, 1, sc5)), Vector3(nd.x, maxf(h0, 0.05) + 0.06, nd.z)))
+            cols["fish"].append(Color(0.75, 0.95, 1.0, 0.8) if full > 0.2 else Color(0.5, 0.6, 0.7))
+    for k in res_groups.keys():
+        var mm: MultiMesh = res_groups[k].multimesh
+        var list: Array = xf[k]
+        mm.instance_count = list.size()
+        for j in list.size():
+            mm.set_instance_transform(j, list[j])
+            if cols.has(k):
+                mm.set_instance_color(j, cols[k][j])
     sim.nodes_dirty = false
 
 
@@ -400,24 +466,23 @@ func _build_camps() -> void:
         add_child(root)
         camp_nodes.append(root)
         var col: Color = t.color
-        # totem with the tribe's colour
-        var pole := MeshInstance3D.new()
-        var pm := CylinderMesh.new()
-        pm.top_radius = 0.06
-        pm.bottom_radius = 0.09
-        pm.height = 2.6
-        pole.mesh = pm
-        pole.material_override = _mat("pole", Color(0.35, 0.24, 0.15))
-        pole.position = Vector3(1.2, 1.3, 0)
-        root.add_child(pole)
-        var flag := MeshInstance3D.new()
-        var fm := SphereMesh.new()
-        fm.radius = 0.22
-        fm.height = 0.44
-        flag.mesh = fm
-        flag.material_override = _mat("tribe%d" % t.id, col, 1.2)
-        flag.position = Vector3(1.2, 2.7, 0)
+        # the tribe's banner
+        var flag := _kk("flag_" + TRIBE_KIT[t.id], 3.2)
+        flag.position = Vector3(1.4, 0, 0.4)
         root.add_child(flag)
+        # stockpiles that grow with what the tribe has gathered
+        var lumber := _kk("resource_lumber", 2.2)
+        lumber.name = "PileWood"
+        lumber.position = Vector3(-1.6, 0, 1.2)
+        root.add_child(lumber)
+        var stonepile := _kk("resource_stone", 2.2)
+        stonepile.name = "PileStone"
+        stonepile.position = Vector3(-1.8, 0, -1.0)
+        root.add_child(stonepile)
+        var sack := _kk("sack", 2.4)
+        sack.name = "PileFood"
+        sack.position = Vector3(0.9, 0, -1.5)
+        root.add_child(sack)
         # fire pit: flames and smoke once the tribe has discovered fire
         _camp_fx(root, t.id)
         audio.add_fire(root.position + Vector3(0, 0.5, 0))
@@ -431,45 +496,49 @@ func _build_camps() -> void:
     _sync_huts()
 
 
+var hut_style := {}
+
+
 func _sync_huts() -> void:
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         var root: Node3D = camp_nodes[k]
+        var style := "home" if t.tech.has("tools") else "tent"
+        if hut_style.get(k, "") != style:
+            # better homes replace the tents when the tribe learns to work stone and wood
+            for c in root.get_children():
+                if String(c.name).begins_with("Hut"):
+                    c.free()
+            hut_style[k] = style
         var have := 0
         for c in root.get_children():
             if String(c.name).begins_with("Hut"):
                 have += 1
         for n in range(have, int(t.huts)):
-            var hut := Node3D.new()
-            hut.name = "Hut%d" % n
             var a := n * 2.4 + 0.6
-            var r := 3.0 + 0.4 * (n % 3)
+            var r := 3.8 + 0.7 * (n % 3)
             var hx: float = t.cx + cos(a) * r
             var hz: float = t.cz + sin(a) * r
-            hut.position = Vector3(cos(a) * r, sim.height_at(hx, hz) - root.position.y, sin(a) * r)
-            var base := MeshInstance3D.new()
-            var bm := CylinderMesh.new()
-            bm.top_radius = 0.6
-            bm.bottom_radius = 0.65
-            bm.height = 0.7
-            bm.radial_segments = 8
-            base.mesh = bm
-            base.material_override = _mat("hutwall", Color(0.78, 0.66, 0.46))
-            base.position = Vector3(0, 0.35, 0)
-            hut.add_child(base)
-            var roof := MeshInstance3D.new()
-            var rm := CylinderMesh.new()
-            rm.top_radius = 0.0
-            rm.bottom_radius = 0.95
-            rm.height = 0.8
-            rm.radial_segments = 8
-            roof.mesh = rm
-            roof.material_override = _mat("roof%d" % k, (t.color as Color).darkened(0.35))
-            roof.position = Vector3(0, 1.1, 0)
-            hut.add_child(roof)
+            var hut: Node3D
+            if style == "tent":
+                hut = _kk("tent", 3.4)
+            else:
+                hut = _kk("building_home_%s_%s" % ["A" if n % 2 == 0 else "B", TRIBE_KIT[k]], 2.5)
+            hut.name = "Hut%d" % n
+            hut.position = Vector3(cos(a) * r, sim.height_at(hx, hz) - root.position.y - 0.05, sin(a) * r)
+            hut.rotation.y = -a + PI / 2.0
             root.add_child(hut)
         _tech_buildings(k)
     sim.huts_dirty = false
+
+
+func _sync_piles() -> void:
+    for k in sim.tribes.size():
+        var root: Node3D = camp_nodes[k]
+        var st: Array = sim.tribes[k].stock
+        (root.get_node("PileWood") as Node3D).scale = Vector3.ONE * (0.6 + 2.2 * clampf(float(st[1]) / 30.0, 0.0, 1.0))
+        (root.get_node("PileStone") as Node3D).scale = Vector3.ONE * (0.6 + 2.2 * clampf(float(st[2]) / 30.0, 0.0, 1.0))
+        (root.get_node("PileFood") as Node3D).scale = Vector3.ONE * (0.8 + 2.0 * clampf(float(st[0]) / 25.0, 0.0, 1.0))
 
 
 func _build_selection() -> void:
@@ -532,32 +601,52 @@ func _pivot(parent: Node3D, nm: String, pos: Vector3) -> Node3D:
     return p
 
 
+const CHAR_KIT := ["Rogue_Hooded", "Barbarian", "Knight"]
+const HIDE_PARTS := ["Shield", "Sword", "Crossbow", "Knife", "Throwable", "Mug", "Axe", "Spellbook", "Wand", "Staff"]
+var char_scenes := {}
+var cheer := {}          # person id -> time until which they cheer
+
+
 func _person_node(pp) -> Node3D:
-    # a small low-poly person: torso in the tribe's colour, head, hair, and arms and legs on pivots so they can walk and work
+    # each tribe has its own look; about one in five is a shaman in robes
     var n := Node3D.new()
-    var body := _pivot(n, "Body", Vector3.ZERO)
+    var kind: String = "Mage" if pp.id % 5 == 0 else CHAR_KIT[pp.tribe]
+    if not char_scenes.has(kind):
+        var ps: PackedScene = load(KK + "characters/" + kind + ".glb")
+        char_scenes[kind] = ps
+        var probe := ps.instantiate()
+        var aps := probe.find_children("*", "AnimationPlayer", true, false)
+        if aps.size() > 0:
+            var ap0: AnimationPlayer = aps[0]
+            for an in ap0.get_animation_list():
+                if not String(an).contains("Death"):
+                    ap0.get_animation(an).loop_mode = Animation.LOOP_LINEAR
+        probe.free()
+    var model: Node3D = (char_scenes[kind] as PackedScene).instantiate()
+    model.name = "Model"
+    model.scale = Vector3.ONE * 0.64
+    n.add_child(model)
     var tc: Color = sim.tribes[pp.tribe].color
-    var skin := _mat("skin%d" % (pp.id % 3), [Color(0.95, 0.78, 0.62), Color(0.72, 0.52, 0.36), Color(0.5, 0.34, 0.24)][pp.id % 3])
-    var cloth := _mat("cloth%d" % pp.tribe, tc.darkened(0.1))
-    var trous := _mat("trousers", Color(0.32, 0.24, 0.17))
-    var hair := _mat("hair%d" % (pp.id % 4), [Color(0.12, 0.08, 0.05), Color(0.35, 0.2, 0.1), Color(0.75, 0.6, 0.3), Color(0.55, 0.55, 0.55)][pp.id % 4])
-    _part(body, _pm("torso", Vector3(0.34, 0.4, 0.2)), cloth, Vector3(0, 0.62, 0))
-    _part(body, _pm("sph_head", Vector3(0.14, 0.28, 0)), skin, Vector3(0, 0.97, 0))
-    var hr := _part(body, _pm("sph_hair", Vector3(0.15, 0.3, 0)), hair, Vector3(0, 1.03, -0.02))
-    hr.scale = Vector3(1.0, 0.62, 1.0)
-    var al := _pivot(body, "ArmL", Vector3(-0.22, 0.8, 0))
-    _part(al, _pm("arm", Vector3(0.09, 0.36, 0.09)), cloth, Vector3(0, -0.18, 0))
-    var ar := _pivot(body, "ArmR", Vector3(0.22, 0.8, 0))
-    _part(ar, _pm("arm", Vector3(0.09, 0.36, 0.09)), cloth, Vector3(0, -0.18, 0))
-    var tool_n := _pivot(ar, "Tool", Vector3(0, -0.36, 0))
-    _part(tool_n, _pm("stick", Vector3(0.04, 0.04, 0.5)), _mat("wood", Color(0.45, 0.3, 0.16)), Vector3(0, 0, 0.2))
-    _part(tool_n, _pm("toolhead", Vector3(0.05, 0.16, 0.1)), _mat("iron", Color(0.55, 0.58, 0.62)), Vector3(0, 0.03, 0.44), "Head")
-    tool_n.visible = false
-    var ll := _pivot(body, "LegL", Vector3(-0.09, 0.42, 0))
-    _part(ll, _pm("leg", Vector3(0.12, 0.42, 0.13)), trous, Vector3(0, -0.21, 0))
-    var lr := _pivot(body, "LegR", Vector3(0.09, 0.42, 0))
-    _part(lr, _pm("leg", Vector3(0.12, 0.42, 0.13)), trous, Vector3(0, -0.21, 0))
-    var carry := _part(body, _pm("carry", Vector3(0.24, 0.2, 0.2)), skin, Vector3(0, 1.3, 0), "Carry")
+    var axe: Node3D = null
+    for m in model.find_children("*", "MeshInstance3D", true, false):
+        var mi: MeshInstance3D = m
+        var nm := String(mi.name)
+        for hp in HIDE_PARTS:
+            if nm.contains(hp):
+                mi.visible = false
+        if nm == "1H_Axe":
+            axe = mi
+        if nm.contains("Cape") or nm.contains("Hat"):
+            var base := mi.get_active_material(0)
+            if base is StandardMaterial3D:
+                var tm := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+                tm.albedo_color = tc.lightened(0.35)
+                mi.material_override = tm
+    var aps2 := model.find_children("*", "AnimationPlayer", true, false)
+    n.set_meta("ap", aps2[0] if aps2.size() > 0 else null)
+    n.set_meta("axe", axe)
+    n.set_meta("anim", "")
+    var carry := _part(n, _pm("carry", Vector3(0.3, 0.24, 0.24)), _mat("carry0", Color(0.8, 0.2, 0.35)), Vector3(0, 1.62, 0), "Carry")
     carry.visible = false
     var idea := Label3D.new()
     idea.name = "Idea"
@@ -567,63 +656,41 @@ func _person_node(pp) -> Node3D:
     idea.outline_size = 10
     idea.no_depth_test = true
     idea.modulate = Color(1.0, 0.88, 0.45)
-    idea.position = Vector3(0, 1.75, 0)
+    idea.position = Vector3(0, 2.0, 0)
     idea.visible = false
     n.add_child(idea)
     n.position = Vector3(pp.x, sim.height_at(pp.x, pp.z), pp.z)
-    n.scale = Vector3.ONE * 1.5
     add_child(n)
     return n
 
 
 func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
-    var body: Node3D = n.get_node("Body")
-    var al: Node3D = body.get_node("ArmL")
-    var ar: Node3D = body.get_node("ArmR")
-    var ll: Node3D = body.get_node("LegL")
-    var lr: Node3D = body.get_node("LegR")
-    var tool_n: Node3D = ar.get_node("Tool")
-    var ph := tnow * 9.0 + float(pp.id)
-    var a_l := 0.0
-    var a_r := 0.0
-    var l_l := 0.0
-    var l_r := 0.0
-    var sit := 0.0
-    tool_n.visible = (pp.intent == 1 or pp.intent == 2) and not moved
-    if moved:
-        var sw := sin(ph) * 0.65
-        l_l = sw
-        l_r = -sw
-        a_l = -sw * 0.8
-        a_r = sw * 0.8
+    var ap = n.get_meta("ap")
+    var want := "Idle"
+    if cheer.has(pp.id) and tnow < float(cheer[pp.id]):
+        want = "Cheer"
+    elif moved:
+        want = "Running_A" if pp.fear > 0.4 else "Walking_A"
     elif pp.working:
         if pp.intent == 1 or pp.intent == 2:
-            # swing the axe or pick: raise forward, strike down
-            var k := absf(sin(tnow * 5.0 + pp.id))
-            a_r = -2.4 * k - 0.3
-            a_l = -0.6 * k - 0.2
+            want = "1H_Melee_Attack_Chop"
+        elif pp.target >= 0 and pp.target < sim.nodes.size() and int(sim.nodes[pp.target].t) == Sim.FISH:
+            want = "Interact"
         else:
-            a_l = -0.9 + 0.25 * sin(tnow * 6.0 + pp.id)
-            a_r = -0.9 - 0.25 * sin(tnow * 6.0 + pp.id)
+            want = "PickUp"
     elif pp.intent == 4:
-        a_r = -2.0 - 0.3 * absf(sin(tnow * 4.0 + pp.id))
+        want = "Use_Item"
     elif pp.intent == 5:
-        sit = 1.0
-    else:
-        a_l = 0.05 * sin(tnow * 1.5 + pp.id)
-        a_r = -a_l
-    if sit > 0.0:
-        l_l = -1.45
-        l_r = -1.45
-        a_l = -0.3
-        a_r = -0.3
-    al.rotation.x = lerpf(al.rotation.x, a_l, 0.3)
-    ar.rotation.x = lerpf(ar.rotation.x, a_r, 0.3)
-    ll.rotation.x = lerpf(ll.rotation.x, l_l, 0.3)
-    lr.rotation.x = lerpf(lr.rotation.x, l_r, 0.3)
-    body.position.y = lerpf(body.position.y, -0.3 * sit + (absf(sin(ph)) * 0.04 if moved else 0.0), 0.3)
-    var hd: MeshInstance3D = tool_n.get_node("Head")
-    hd.scale = Vector3(1.0, 1.0, 1.0) if pp.intent == 1 else Vector3(1.0, 0.35, 3.0)
+        want = "Lie_Idle" if sim.night() > 0.5 else "Sit_Floor_Idle"
+    if ap != null:
+        var player: AnimationPlayer = ap
+        if String(n.get_meta("anim")) != want and player.has_animation(want):
+            player.play(want, 0.25)
+            n.set_meta("anim", want)
+        player.speed_scale = clampf(speed, 0.0, 2.5)
+    var axe = n.get_meta("axe")
+    if axe != null:
+        (axe as Node3D).visible = pp.intent == 1 and pp.working
     var idea: Label3D = n.get_node("Idea")
     idea.visible = pp.whispered > 0.0
     if idea.visible:
@@ -647,21 +714,13 @@ func _build_fx() -> void:
     var cm := _mat("cloud", Color(1, 1, 1))
     var crng := RandomNumberGenerator.new()
     crng.seed = 5
-    for i in 9:
-        var c := Node3D.new()
-        for k in 5:
-            var mi := MeshInstance3D.new()
-            var sm := SphereMesh.new()
-            sm.radius = crng.randf_range(2.0, 3.6)
-            sm.height = sm.radius * 1.3
-            sm.radial_segments = 7
-            sm.rings = 4
-            mi.mesh = sm
-            mi.material_override = cm
-            mi.position = Vector3(k * 2.6 - 5.0, crng.randf_range(-0.6, 0.8), crng.randf_range(-1.5, 1.5))
-            c.add_child(mi)
+    for i in 10:
+        var c := MeshInstance3D.new()
+        c.mesh = _kk_mesh("cloud_big" if i % 2 == 0 else "cloud_small")
+        c.material_override = cm
         c.position = Vector3(crng.randf_range(-40, 136), crng.randf_range(30, 38), crng.randf_range(-20, 116))
-        c.scale = Vector3.ONE * crng.randf_range(0.8, 1.4)
+        c.scale = Vector3.ONE * crng.randf_range(3.0, 5.0)
+        c.rotation.y = crng.randf() * TAU
         add_child(c)
         clouds.append(c)
     # stars on a far dome, shown at night
@@ -896,6 +955,8 @@ func _sync_fx(dt: float) -> void:
             lbl.text = "The %s pray for\n%s" % [sim.short_name(k), praying]
     if flash > 0.0:
         flash = maxf(0.0, flash - dt * 3.0)
+    for f in fans:
+        (f as Node3D).rotate_object_local(Vector3(0, 0, 1), dt * 1.5 * maxf(speed, 0.2))
 
 
 func _lightning_fx(p: Vector3) -> void:
@@ -946,69 +1007,66 @@ func _sparkle(p: Vector3, col: Color) -> void:
     tw.tween_callback(s.queue_free)
 
 
+var fans: Array = []
+
+
 func _tech_buildings(k: int) -> void:
-    # what a tribe knows shows in its camp: fields, a granary, a forge, drying racks
+    # what a tribe knows shows in its camp: a lumber mill, fields and a windmill, a market, a forge, racks and stores
     var t: Dictionary = sim.tribes[k]
     var root: Node3D = camp_nodes[k]
+    var c: String = TRIBE_KIT[k]
     for id in t.tech.keys():
         var key := "%d:%s" % [k, id]
-        if built.has(key):
+        if built.has(key) or id == "fire":
             continue
         built[key] = true
-        var a := 4.2 + float(Sim.TECHS.map(func(e): return e.id).find(id)) * 0.9
-        var r := 6.0
+        var a := 4.0 + float(Sim.TECHS.map(func(e): return e.id).find(id)) * 1.05
+        var r := 8.0
         var wx: float = t.cx + cos(a) * r
         var wz: float = t.cz + sin(a) * r
         if not sim.land(wx, wz):
-            r = 4.5
+            r = 6.0
             wx = t.cx + cos(a) * r
             wz = t.cz + sin(a) * r
         var node := Node3D.new()
-        node.position = Vector3(cos(a) * r, sim.height_at(wx, wz) - root.position.y, sin(a) * r)
+        node.position = Vector3(cos(a) * r, sim.height_at(wx, wz) - root.position.y - 0.05, sin(a) * r)
+        node.rotation.y = -a - PI / 2.0
         root.add_child(node)
         if id == "farming":
-            for row in 4:
-                var soil := MeshInstance3D.new()
-                soil.mesh = _pm("furrow", Vector3(2.6, 0.12, 0.38))
-                soil.material_override = _mat("soil", Color(0.42, 0.3, 0.18))
-                soil.position = Vector3(0, 0.05, row * 0.55 - 0.8)
-                node.add_child(soil)
-                for c in 5:
-                    var sprout := MeshInstance3D.new()
-                    sprout.mesh = _pm("sph_sprout", Vector3(0.13, 0.3, 0))
-                    sprout.material_override = _mat("crop", Color(0.55, 0.78, 0.25))
-                    sprout.position = Vector3(c * 0.5 - 1.0, 0.2, row * 0.55 - 0.8)
-                    node.add_child(sprout)
+            var field := _kk("building_grain", 2.4)
+            node.add_child(field)
+            var mill := _kk("building_windmill_" + c, 2.4)
+            mill.position = Vector3(2.6, 0, 0)
+            node.add_child(mill)
+            for f in mill.find_children("*fan*", "", true, false):
+                fans.append(f)
         elif id == "granary":
-            for lx in [-0.4, 0.4]:
-                for lz in [-0.4, 0.4]:
-                    _part(node, _pm("stilt", Vector3(0.1, 0.6, 0.1)), _mat("wood", Color(0.45, 0.3, 0.16)), Vector3(lx, 0.3, lz))
-            _part(node, _pm("granbox", Vector3(1.1, 0.8, 1.1)), _mat("hutwall", Color(0.78, 0.66, 0.46)), Vector3(0, 1.0, 0))
-            var roof := _part(node, null, _mat("roof%d" % k, (t.color as Color).darkened(0.35)), Vector3(0, 1.7, 0))
-            var rm := CylinderMesh.new()
-            rm.top_radius = 0.0
-            rm.bottom_radius = 0.95
-            rm.height = 0.7
-            rm.radial_segments = 4
-            roof.mesh = rm
-            roof.rotation.y = PI / 4.0
+            node.add_child(_kk("building_market_" + c, 2.4))
         elif id == "metal":
-            _part(node, _pm("forge", Vector3(1.0, 0.8, 0.9)), _mat("forgestone", Color(0.4, 0.38, 0.37)), Vector3(0, 0.4, 0))
-            _part(node, _pm("forgemouth", Vector3(0.4, 0.3, 0.05)), _mat("embers", Color(1.0, 0.45, 0.1), 4.0), Vector3(0, 0.35, 0.46))
+            node.add_child(_kk("building_blacksmith_" + c, 2.4))
             var sm := _particles(0.2, Color(0.4, 0.4, 0.42), 0.0, 8, 3.0, 0.8, 2.5)
-            sm.position = Vector3(0, 0.9, 0)
+            sm.position = Vector3(0.4, 2.4, 0)
             node.add_child(sm)
-        elif id == "spears" or id == "baskets" or id == "tools":
-            # a rack with what they made
-            _part(node, _pm("rackbar", Vector3(1.4, 0.07, 0.07)), _mat("wood", Color(0.45, 0.3, 0.16)), Vector3(0, 1.0, 0))
-            _part(node, _pm("rackleg", Vector3(0.07, 1.0, 0.07)), _mat("wood", Color(0.45, 0.3, 0.16)), Vector3(-0.65, 0.5, 0))
-            _part(node, _pm("rackleg", Vector3(0.07, 1.0, 0.07)), _mat("wood", Color(0.45, 0.3, 0.16)), Vector3(0.65, 0.5, 0))
-            for i in 3:
-                if id == "baskets":
-                    _part(node, _pm("sph_basket", Vector3(0.18, 0.24, 0)), _mat("straw", Color(0.85, 0.7, 0.4)), Vector3(i * 0.45 - 0.45, 0.12, 0.3))
-                else:
-                    var sp := _part(node, _pm("spear", Vector3(0.04, 1.3, 0.04)), _mat("wood", Color(0.45, 0.3, 0.16)), Vector3(i * 0.4 - 0.4, 0.65, 0.12))
-                    sp.rotation.x = -0.25
+        elif id == "tools":
+            node.add_child(_kk("building_lumbermill_" + c, 2.4))
+        elif id == "baskets":
+            var bar := _kk("barrel", 2.4)
+            bar.position = Vector3(-0.6, 0, 0)
+            node.add_child(bar)
+            var cr := _kk("crate_A_big", 2.4)
+            cr.position = Vector3(0.6, 0, 0.2)
+            node.add_child(cr)
+            node.add_child(_kk("sack", 2.4))
+        elif id == "spears":
+            node.add_child(_kk("weaponrack", 2.6))
+            var bk := _kk("bucket_arrows", 2.6)
+            bk.position = Vector3(1.0, 0, 0.3)
+            node.add_child(bk)
+    if t.tech.size() >= 4 and not built.has("%d:well" % k):
+        built["%d:well" % k] = true
+        var well := _kk("building_well_" + c, 2.2)
+        well.position = Vector3(-3.2, sim.height_at(t.cx - 3.2, t.cz + 2.2) - root.position.y - 0.05, 2.2)
+        root.add_child(well)
 
 
 # ---------------------------------------------------------------- per frame
@@ -1031,6 +1089,7 @@ func _process(dt: float) -> void:
     if res_timer > 0.5 or sim.nodes_dirty:
         res_timer = 0.0
         _sync_resources()
+        _sync_piles()
     if sim.huts_dirty:
         _sync_huts()
     _day_night()
@@ -1065,10 +1124,10 @@ func _sync_people(dt: float) -> void:
         var moved := n.position.distance_to(goal) > 0.01 and speed > 0.0
         n.position = n.position.lerp(goal, minf(1.0, dt * 10.0))
         n.rotation.y = lerp_angle(n.rotation.y, -pp.hd + PI / 2.0, minf(1.0, dt * 8.0))
-        var sc := 0.95 if pp.age < 3.0 else 1.5
+        var sc := 0.65 if pp.age < 3.0 else 1.0
         n.scale = Vector3(sc, sc, sc)
         _animate(n, pp, moved, tnow)
-        var carry: MeshInstance3D = n.get_node("Body/Carry")
+        var carry: MeshInstance3D = n.get_node("Carry")
         carry.visible = pp.carry_a > 0.0
         if carry.visible:
             carry.material_override = _mat("carry%d" % pp.carry_t, [Color(0.8, 0.2, 0.35), Color(0.45, 0.3, 0.15), Color(0.6, 0.6, 0.62), Color(0.55, 0.35, 0.9), Color(0.6, 0.85, 1.0)][clampi(pp.carry_t, 0, 4)])
@@ -1083,7 +1142,7 @@ func _sync_people(dt: float) -> void:
         sel_ring.visible = true
         sel_ring.position = n.position + Vector3(0, 0.05, 0)
         sel_label.visible = true
-        sel_label.position = n.position + Vector3(0, 1.6, 0)
+        sel_label.position = n.position + Vector3(0, 2.1, 0)
     else:
         sel_ring.visible = false
         sel_label.visible = false
@@ -1148,6 +1207,7 @@ func _sounds(dt: float) -> void:
                 audio.play("prayer", -6.0)
             "answered":
                 audio.play("answered", -2.0)
+                _cheer_near(pos, 2.5)
                 _sparkle(pos, Color(1.0, 0.85, 0.4))
             "forgotten":
                 audio.play("death", -10.0, 0.8)
@@ -1155,6 +1215,8 @@ func _sounds(dt: float) -> void:
                 audio.play("goal", -1.0)
             "praise":
                 audio.play("praise", -3.0)
+                if selected_id >= 0:
+                    cheer[selected_id] = Time.get_ticks_msec() / 1000.0 + 1.8
                 _sparkle(pos, Color(1.0, 0.9, 0.5))
             "scold":
                 audio.play("scold", -3.0)
@@ -1186,6 +1248,13 @@ func _sounds(dt: float) -> void:
             elif nt == Sim.FISH:
                 nm = "splash"
             audio.play_at(nm, Vector3(w.x, sim.height_at(w.x, w.z) + 0.8, w.z), -3.0, randf_range(0.9, 1.12))
+
+
+func _cheer_near(pos: Vector3, secs: float) -> void:
+    var until := Time.get_ticks_msec() / 1000.0 + secs
+    for pp in sim.people:
+        if pp.alive and absf(pp.x - pos.x) < 12.0 and absf(pp.z - pos.z) < 12.0:
+            cheer[pp.id] = until
 
 
 func _update_camera(_dt: float) -> void:
