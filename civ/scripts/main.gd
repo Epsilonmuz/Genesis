@@ -644,7 +644,8 @@ func _person_node(pp) -> Node3D:
                 mi.material_override = tm
     var aps2 := model.find_children("*", "AnimationPlayer", true, false)
     n.set_meta("ap", aps2[0] if aps2.size() > 0 else null)
-    n.set_meta("axe", axe)
+    if axe != null:
+        n.set_meta("axe", axe)
     n.set_meta("anim", "")
     var carry := _part(n, _pm("carry", Vector3(0.3, 0.24, 0.24)), _mat("carry0", Color(0.8, 0.2, 0.35)), Vector3(0, 1.62, 0), "Carry")
     carry.visible = false
