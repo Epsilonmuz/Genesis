@@ -165,13 +165,12 @@ func _build_env() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.fog_enabled = true
     env.fog_light_color = Color(0.6, 0.75, 0.9)
-    env.fog_density = 0.004
+    env.fog_density = 0.0025
     env.glow_enabled = true
     env.glow_intensity = 0.7
-    env.glow_bloom = 0.08
     env.adjustment_enabled = true
-    env.adjustment_saturation = 1.15
-    env.adjustment_contrast = 1.06
+    env.adjustment_saturation = 1.2
+    env.adjustment_contrast = 1.1
     we.environment = env
     add_child(we)
     sun = DirectionalLight3D.new()
@@ -1090,7 +1089,7 @@ func _day_night() -> void:
     sky_mat.sky_horizon_color = Color(0.08, 0.08, 0.2).lerp(Color(0.72, 0.82, 0.92), dayk)
     sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
     sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.08).lerp(Color(0.2, 0.3, 0.4), dayk)
-    env.ambient_light_energy = 0.25 + 0.55 * dayk + flash * 2.0
+    env.ambient_light_energy = 0.22 + 0.4 * dayk + flash * 2.0
     env.fog_light_color = Color(0.1, 0.12, 0.25).lerp(Color(0.62, 0.76, 0.9), dayk)
     for l in fire_lights:
         l.light_energy = 0.6 + 2.2 * (1.0 - dayk) + randf() * 0.15
@@ -1466,7 +1465,7 @@ func _build_ui() -> void:
     for tl in [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Lightning", "lightning"]]:
         var id: String = tl[1]
         var cost: float = Sim.COST.get(id, 0.0)
-        var b := _button(tl[0] + ("\n%d" % int(cost) if cost > 0.0 else "\nyou"), func(): _set_tool(id), true)
+        var b := _button(tl[0] + ("\n%d" % int(cost) if cost > 0.0 else "\npeople"), func(): _set_tool(id), true)
         b.custom_minimum_size = Vector2(56, 56)
         b.add_theme_font_size_override("font_size", 13)
         tb.add_child(b)
@@ -1477,8 +1476,10 @@ func _build_ui() -> void:
     prayer_box = VBoxContainer.new()
     prayer_box.anchor_top = 1.0
     prayer_box.anchor_bottom = 1.0
+    prayer_box.anchor_right = 1.0
     prayer_box.offset_left = 10
-    prayer_box.offset_bottom = -88
+    prayer_box.offset_right = -10
+    prayer_box.offset_bottom = -92
     prayer_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
     prayer_box.add_theme_constant_override("separation", 6)
     root.add_child(prayer_box)
@@ -1540,21 +1541,8 @@ func _build_ui() -> void:
     vb.add_child(ins_sub)
     ins_hunger = _bar(vb, "Hunger", Color(1.0, 0.55, 0.45))
     ins_energy = _bar(vb, "Energy", Color(0.45, 0.9, 0.75))
-    ins_text = Label.new()
-    ins_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_text.add_theme_font_size_override("font_size", 15)
-    vb.add_child(ins_text)
-    brain_view = BrainView.new()
-    brain_view.sim = sim
-    vb.add_child(brain_view)
-    ins_reader = Label.new()
-    ins_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_reader.add_theme_font_size_override("font_size", 14)
-    ins_reader.add_theme_color_override("font_color", Color(0.75, 0.7, 1.0))
-    vb.add_child(ins_reader)
-    brain_view.neuron_read.connect(func(txt): ins_reader.text = txt)
     var teach := Label.new()
-    teach.text = "Teach: praise or scold what they are doing right now. It changes their learned weights (gold lines), so they do it more or less in moments like this."
+    teach.text = "Praise or scold what they are doing now: their brain learns to do it more, or less, in moments like this."
     teach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     teach.add_theme_font_size_override("font_size", 13)
     teach.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
@@ -1583,6 +1571,19 @@ func _build_ui() -> void:
     ins_lessons.add_theme_font_size_override("font_size", 13)
     ins_lessons.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
     vb.add_child(ins_lessons)
+    ins_text = Label.new()
+    ins_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ins_text.add_theme_font_size_override("font_size", 15)
+    vb.add_child(ins_text)
+    brain_view = BrainView.new()
+    brain_view.sim = sim
+    vb.add_child(brain_view)
+    ins_reader = Label.new()
+    ins_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ins_reader.add_theme_font_size_override("font_size", 14)
+    ins_reader.add_theme_color_override("font_color", Color(0.75, 0.7, 1.0))
+    vb.add_child(ins_reader)
+    brain_view.neuron_read.connect(func(txt): ins_reader.text = txt)
     var row := HBoxContainer.new()
     vb.add_child(row)
     row.add_child(_button("Follow", func(): follow = not follow))
@@ -1706,7 +1707,9 @@ func _update_ui() -> void:
     if inspector != null:
         inspector.offset_top = below + 10.0
     # on a narrow screen the open inspector and the feed would overlap
-    feed.visible = not (inspector.visible and get_viewport().get_visible_rect().size.x < 820.0)
+    var narrow := get_viewport().get_visible_rect().size.x < 820.0
+    feed.visible = not (inspector.visible and narrow)
+    prayer_box.visible = not ((inspector.visible or goals_panel.visible) and narrow)
     lbl_faith.text = "Faith %d" % int(sim.faith)
     var ng: String = sim.next_goal()
     goal_btn.text = ("Goal: %s  (%d/%d)" % [ng, sim.goals.size(), Sim.GOALS.size()]) if ng != "" else "All goals reached! (%d/%d)" % [sim.goals.size(), Sim.GOALS.size()]
@@ -1786,6 +1789,8 @@ func _update_prayers() -> void:
         var b := Button.new()
         b.focus_mode = Control.FOCUS_NONE
         b.text = "The %s pray for %s  ·  %ds" % [sim.short_name(pr.tribe), pr.kind_name, maxi(0, int(pr.until - sim.time))]
+        b.clip_text = true
+        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
         b.add_theme_font_size_override("font_size", 14)
         b.add_theme_color_override("font_color", (t.color as Color).lightened(0.4))
         b.add_theme_stylebox_override("normal", _panel_style(0.85))

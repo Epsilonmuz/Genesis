@@ -856,11 +856,11 @@ func _new_prayer() -> void:
             if nd.t == FOOD and absf(nd.x - t.cx) < 14.0 and absf(nd.z - t.cz) < 14.0:
                 food_near += nd.amt
         if _need(t, FOOD) > 0.55 or food_near < 10.0:
-            opts.append([t.id, "food", "berries near their home"])
+            opts.append([t.id, "food", "berries"])
         if _need(t, WOOD) > 0.8:
-            opts.append([t.id, "forest", "a forest near their home"])
+            opts.append([t.id, "forest", "a forest"])
         if _need(t, STONE) > 0.85 and t.gathered[WOOD] > 10.0:
-            opts.append([t.id, "stone", "stone near their home"])
+            opts.append([t.id, "stone", "stone"])
         if food_near < 25.0 and time > rain_until:
             opts.append([t.id, "rain", "rain"])
         var hungry := 0
@@ -868,8 +868,8 @@ func _new_prayer() -> void:
             if q.hunger > 0.75:
                 hungry += 1
         if hungry > 0:
-            opts.append([t.id, "bless", "a blessing for the hungry"])
-        opts.append([t.id, "praise", "guidance: praise one of them at work"])
+            opts.append([t.id, "bless", "a blessing"])
+        opts.append([t.id, "praise", "your guidance"])
     if opts.is_empty():
         return
     var o: Array = opts[rng.randi() % opts.size()]
