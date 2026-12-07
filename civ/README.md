@@ -22,6 +22,16 @@ To open it yourself: install Godot 4.4, open `civ/project.godot`.
 - **In a browser or on iPhone Safari:** https://epsilonmuz.github.io/Genesis/tribes/ (add it to the Home Screen for full screen). The site is rebuilt whenever the game changes on main. The `civ-web` branch holds the exported page. It must be served over HTTPS (or `localhost`); opening `index.html` from disk does not work. Add `?seed=1234` to the address to pick an island.
 - **On iPhone:** download the `GenesisTribes-ios-xcode-project` artifact from the latest Actions run, open `GenesisTribes.xcodeproj` in Xcode, choose your Apple ID team under Signing, plug in the phone and press Run.
 
+## A human life
+
+Every person lives a whole life, in game days: **baby** (to 1), **child** (to 3.5), **teenager** (to 5.5), **adult** (to 14), **elder**, then death of old age at about 17 to 23.
+
+- **Five ways to learn.** Trial and reward; copying a role model (babies watch their mother, children often copy a parent); stories from elders by the fire; your praise and scolding; and sleep. How strongly they learn depends on age: most in childhood, least in old age. Teenagers try more things.
+- **Memory and sleep.** New lessons go into short-term memory and fade while awake. Sleeping at night moves them into long-term memory, which children partly inherit.
+- **Personality and needs.** Traits come from the parents: curious or steady, brave or cautious, warm or solitary, patient or restless. Besides hunger and rest they feel loneliness (one of the brain's senses), mood and grief.
+- **Bonds.** Friends from time spent together, falling in love, couples raising children, mothers feeding babies, grief for a parent, child, partner or best friend.
+- **Life story.** The person panel lists their milestones: first steps, first word, first berries, first catch, growing up, friends, love, children, grandchildren, mastery, discoveries, stories told, losses, death. Press **Follow life** to have each milestone announced; when they die you see their epitaph and can follow one of their children.
+
 ## How you play
 
 You are the tribes' god. You have **faith**, shown at the top. Miracles cost faith; you earn it by answering prayers (+15), reaching goals (+10) and, slowly, from a growing people.

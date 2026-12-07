@@ -1,7 +1,8 @@
 name: Genesis Tribes (Godot)
 on:
   push:
-    branches: [civ, civ2, life, main]
+    branches: [main, 'dev-*']
+    tags: ['tribes-v*']
     paths: ['civ/**', '.github/workflows/civ.yml']
   workflow_dispatch:
 permissions:
@@ -48,6 +49,7 @@ jobs:
           test -f build/web/index.wasm
           echo "::notice title=web::$(du -sh build/web | cut -f1) web build"
       - name: Publish the web build to the civ-web branch
+        if: github.ref_type == 'branch'
         run: |
           cd build/web
           # main feeds the website; other branches get their own preview branch
@@ -61,6 +63,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run web-lab.yml --ref main -R "$GITHUB_REPOSITORY"
+      - name: Release packages (tags only)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          (cd build/web && zip -qr ../../GenesisTribes-Web.zip .)
+          python3 -m pip install -q Pillow
+          python3 package_genesis.py
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Genesis Tribes ${GITHUB_REF_NAME#tribes-}" --notes-file civ/RELEASE.md
+          gh release upload "$GITHUB_REF_NAME" GenesisTribes-Web.zip dist/Genesis-Web.zip dist/Genesis-Completo.zip --clobber
   ios:
     runs-on: macos-15
     timeout-minutes: 40
@@ -90,6 +103,16 @@ jobs:
           set -o pipefail
           xcodebuild -project "$P" -scheme "${P%.xcodeproj}" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tail -40
           echo "::notice title=ios::unsigned iPhone build OK"
+      - name: Release the Xcode project (tags only)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd build/ios && zip -qry ../../GenesisTribes-iPhone-Xcode.zip . && cd ../..
+          for i in 1 2 3 4 5 6; do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 60; done
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Genesis Tribes ${GITHUB_REF_NAME#tribes-}" --notes-file civ/RELEASE.md
+          gh release upload "$GITHUB_REF_NAME" GenesisTribes-iPhone-Xcode.zip --clobber
       - name: Keep the Xcode project
         if: always()
         uses: actions/upload-artifact@v4
