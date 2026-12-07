@@ -124,6 +124,7 @@ func _ready() -> void:
     if OS.has_feature("web"):
         var qd = JavaScriptBridge.eval("new URLSearchParams(location.search).get('days') || ''", true)
         if qd is String and String(qd).is_valid_float():
+            sim.choose(0)
             while sim.time < Sim.DAY * (0.1 + float(qd)):
                 sim.step(0.1)
             if sim.breakthroughs.size() > 1:
@@ -3319,7 +3320,7 @@ func _update_ui() -> void:
             flags += " · drought"
         if sick > 0:
             flags += " · fever"
-        (card.name as Label).text = "%s%s %d · %s%s" % ["You: " if k == sim.chosen else "", sim.display_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
+        (card.name as Label).text = "%s%s %d · %s%s" % ["You: " if k == sim.chosen else "", (String(t.own) if String(t.own) != "" else sim.short_name(k)), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
         (card.bar as ProgressBar).value = sim.idea_progress(t)
         (card.hint as Label).text = sim.idea_hint(t)
         var wide: bool = (card.btn as Button).size.x > 150.0
