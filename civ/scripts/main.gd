@@ -19,7 +19,7 @@ var pitch := 0.95
 var dist := 75.0
 var sun: DirectionalLight3D
 var env: Environment
-var sky_mat: ProceduralSkyMaterial
+var sky_mat: ShaderMaterial
 var people_nodes := {}      # id -> Node3D
 var camp_nodes: Array = []  # per tribe: Node3D holding fire, totem and huts
 var fire_lights: Array = []
@@ -124,6 +124,7 @@ func _ready() -> void:
     if OS.has_feature("web"):
         var qd = JavaScriptBridge.eval("new URLSearchParams(location.search).get('days') || ''", true)
         if qd is String and String(qd).is_valid_float():
+            sim.choose(0)
             while sim.time < Sim.DAY * (0.1 + float(qd)):
                 sim.step(0.1)
             if sim.breakthroughs.size() > 1:
@@ -135,13 +136,21 @@ func _ready() -> void:
     _build_env()
     _build_terrain()
     _build_water()
-    _build_foam()
     _build_fx()
     _build_resources()
     _build_grass()
+    _build_far_isle()
     _build_camps()
     _build_selection()
     cam = Camera3D.new()
+    if hq:
+        # a camera lens: the far distance softens, like a real photograph
+        var ca := CameraAttributesPractical.new()
+        ca.dof_blur_far_enabled = true
+        ca.dof_blur_far_distance = 70.0
+        ca.dof_blur_far_transition = 50.0
+        ca.dof_blur_amount = 0.05
+        cam.attributes = ca
     cam.fov = 50.0
     cam.far = 800.0
     add_child(cam)
@@ -182,8 +191,37 @@ func _build_env() -> void:
     env = Environment.new()
     env.background_mode = Environment.BG_SKY
     var sky := Sky.new()
-    sky_mat = ProceduralSkyMaterial.new()
+    var ssh := Shader.new()
+    ssh.code = """
+shader_type sky;
+uniform sampler2D pano : source_color, filter_linear;
+uniform float day = 1.0;
+uniform float warm = 0.0;
+uniform vec3 tint = vec3(1.0);
+void sky() {
+    vec3 d = EYEDIR;
+    float u = atan(d.x, -d.z) / 6.2831853 + 0.5;
+    float v = acos(clamp(d.y, -1.0, 1.0)) / 3.14159265;
+    vec3 hd = min(texture(pano, vec2(u, min(v, 0.497))).rgb, vec3(4.0));
+    float hz = 1.0 - clamp(d.y * 3.0, 0.0, 1.0);
+    hd = mix(hd, hd * vec3(1.45, 0.82, 0.55), warm * hz);
+    hd = mix(hd, hd * vec3(1.15, 0.9, 0.8), warm * 0.5);
+    vec3 night = mix(vec3(0.02, 0.03, 0.07), vec3(0.004, 0.008, 0.025), clamp(d.y, 0.0, 1.0));
+    float star = step(0.9982, fract(sin(dot(floor(d * 320.0), vec3(12.9898, 78.233, 45.164))) * 43758.5453));
+    night += star * clamp(d.y * 4.0, 0.0, 1.0) * 0.9;
+    vec3 col = mix(night, hd * tint, day);
+    if (LIGHT0_ENABLED) {
+        float s = dot(d, LIGHT0_DIRECTION);
+        col += LIGHT0_COLOR * (smoothstep(0.9994, 0.9998, s) * 8.0 + pow(max(s, 0.0), 200.0) * 0.6) * day;
+    }
+    COLOR = col;
+}
+"""
+    sky_mat = ShaderMaterial.new()
+    sky_mat.shader = ssh
+    sky_mat.set_shader_parameter("pano", load(REAL + "sky/kloofendal_48d_partly_cloudy_puresky.hdr"))
     sky.sky_material = sky_mat
+    sky.radiance_size = Sky.RADIANCE_SIZE_256
     env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_energy = 0.7
@@ -222,6 +260,8 @@ func _build_env() -> void:
         env.tonemap_mode = Environment.TONE_MAPPER_ACES
         env.tonemap_white = 6.0
         env.glow_intensity = 0.8
+        env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+        env.ambient_light_sky_contribution = 0.85
         sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
         sun.shadow_blur = 1.6
         RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
@@ -270,22 +310,171 @@ func _gv(x: int, z: int) -> Vector3:
     return Vector3(x + 0.5, sim.heights[z * Sim.W + x] * Sim.HS, z + 0.5)
 
 
+const REAL := "res://assets/real/"
+
+
+func _rtex(name: String) -> Texture2D:
+    return load(REAL + "textures/" + name)
+
+
+func _real_meshes(id: String) -> Array:
+    # every mesh of a photo-scanned Poly Haven model, each centred on its own origin
+    var ps: PackedScene = load(REAL + "models/%s/%s.gltf" % [id, id])
+    var inst := ps.instantiate()
+    var out: Array = []
+    _collect_meshes(inst, out)
+    inst.free()
+    return out
+
+
+func _collect_meshes(n: Node, out: Array) -> void:
+    if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+        out.append((n as MeshInstance3D).mesh)
+    for c in n.get_children():
+        _collect_meshes(c, out)
+
+
+func _biome_w(b: int) -> Color:
+    # how much sand, meadow, forest floor and rock a biome shows
+    if b == Sim.B_WATER or b == Sim.B_BEACH:
+        return Color(1, 0, 0, 0)
+    if b == Sim.B_GRASS:
+        return Color(0, 1, 0, 0)
+    if b == Sim.B_FOREST:
+        return Color(0, 0.2, 0.8, 0)
+    if b == Sim.B_HILLS:
+        return Color(0, 0.55, 0.1, 0.35)
+    return Color(0, 0.1, 0, 0.9)
+
+
+func _cell_w(wts: Array, x: float, z: float) -> Color:
+    var n := Sim.W
+    var fx := clampf(x - 0.5, 0.0, n - 1.001)
+    var fz := clampf(z - 0.5, 0.0, n - 1.001)
+    var x0 := int(fx)
+    var z0 := int(fz)
+    var tx := fx - x0
+    var tz := fz - z0
+    var a: Color = wts[z0 * n + x0]
+    var b: Color = wts[z0 * n + x0 + 1]
+    var c: Color = wts[(z0 + 1) * n + x0]
+    var d: Color = wts[(z0 + 1) * n + x0 + 1]
+    return a.lerp(b, tx).lerp(c.lerp(d, tx), tz)
+
+
 func _build_terrain() -> void:
+    # smooth ground painted with photo-scanned sand, meadow, forest floor and rock, blended by biome and slope
+    var n := Sim.W
+    var wts: Array = []
+    wts.resize(n * n)
+    var snow_h := 1e9
+    for z in n:
+        for x in n:
+            var acc := Color(0, 0, 0, 0)
+            for dz in range(-1, 2):
+                for dx in range(-1, 2):
+                    acc += _biome_w(sim.biomes[clampi(z + dz, 0, n - 1) * n + clampi(x + dx, 0, n - 1)])
+            wts[z * n + x] = acc / 9.0
+            if sim.biomes[z * n + x] == Sim.B_SNOW:
+                snow_h = minf(snow_h, sim.heights[z * n + x] * Sim.HS)
     var st := SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
-    for z in Sim.W - 1:
-        for x in Sim.W - 1:
-            var i: int = z * Sim.W + x
-            var col := _biome_color(sim.biomes[i], sim.heights[i], i)
-            var a := _gv(x, z)
-            var b := _gv(x + 1, z)
-            var c := _gv(x + 1, z + 1)
-            var d := _gv(x, z + 1)
-            _tri(st, a, b, c, _slope_col(col, a, b, c, sim.biomes[i]))
-            _tri(st, a, c, d, _slope_col(col, a, c, d, sim.biomes[i]).darkened(0.04))
+    var step := 0.5
+    var cnt := int((n - 1) / step) + 1
+    for j in cnt:
+        for i in cnt:
+            var x := 0.5 + i * step
+            var z := 0.5 + j * step
+            var h: float = sim.height_at(x, z)
+            var gx: float = sim.height_at(x + 0.5, z) - sim.height_at(x - 0.5, z)
+            var gz: float = sim.height_at(x, z + 0.5) - sim.height_at(x, z - 0.5)
+            var nrm := Vector3(-gx, 1.0, -gz).normalized()
+            var w := _cell_w(wts, x, z)
+            var steep := clampf((0.88 - nrm.y) * 4.0, 0.0, 1.0)
+            if h > 0.3:
+                w = w.lerp(Color(0, 0, 0, 1), steep)
+            st.set_color(w)
+            st.set_normal(nrm)
+            st.set_uv(Vector2(x, z))
+            st.add_vertex(Vector3(x, h, z))
+    for j in cnt - 1:
+        for i in cnt - 1:
+            var a := j * cnt + i
+            var b := a + 1
+            var c := a + cnt
+            var d := c + 1
+            st.add_index(a)
+            st.add_index(b)
+            st.add_index(d)
+            st.add_index(a)
+            st.add_index(d)
+            st.add_index(c)
+    st.generate_tangents()
     var mi := MeshInstance3D.new()
     mi.mesh = st.commit()
-    mi.material_override = _vc_mat()
+    var sh := Shader.new()
+    sh.code = """
+shader_type spatial;
+uniform sampler2D sand_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D forest_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_a : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D vary : filter_linear, repeat_enable;
+uniform float tile = 0.32;
+uniform float snow_h = 1000.0;
+varying vec3 wpos;
+varying vec3 wnrm;
+void vertex() {
+    wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    wnrm = NORMAL;
+}
+void fragment() {
+    vec2 uv = wpos.xz * tile;
+    vec2 uv2 = wpos.xz * tile * 0.29 + vec2(0.31, 0.77);
+    vec4 w = max(COLOR, vec4(0.0));
+    float big = texture(vary, wpos.xz * 0.012).r;
+    vec3 sa = mix(texture(sand_a, uv).rgb, texture(sand_a, uv2).rgb, 0.45);
+    vec3 ga = mix(texture(grass_a, uv).rgb, texture(grass_a, uv2).rgb, 0.45);
+    vec3 fa = mix(texture(forest_a, uv).rgb, texture(forest_a, uv2).rgb, 0.45);
+    vec3 ra = mix(texture(rock_a, uv * 0.5).rgb, texture(rock_a, uv2 * 0.5).rgb, 0.35);
+    // height blending: the brighter, raised parts of each material win at the edges, like real ground
+    vec4 hw = w * vec4(dot(sa, vec3(0.33)) + 0.35, dot(ga, vec3(0.33)) + 0.35, dot(fa, vec3(0.33)) + 0.35, dot(ra, vec3(0.33)) + 0.35);
+    hw = pow(hw, vec4(4.0));
+    hw /= max(hw.x + hw.y + hw.z + hw.w, 1e-5);
+    vec3 alb = sa * hw.x + ga * hw.y + fa * hw.z + ra * hw.w;
+    vec3 nm = texture(sand_n, uv).rgb * hw.x + texture(grass_n, uv).rgb * hw.y + texture(forest_n, uv).rgb * hw.z + texture(rock_n, uv * 0.5).rgb * hw.w;
+    alb *= 0.8 + 0.4 * big;
+    float wet = (1.0 - smoothstep(-0.1, 0.5, wpos.y)) * hw.x;
+    alb *= mix(1.0, 0.52, wet);
+    float snow = smoothstep(snow_h - 0.6, snow_h + 0.8, wpos.y + big * 1.5) * smoothstep(0.55, 0.8, wnrm.y);
+    alb = mix(alb, vec3(0.92, 0.94, 0.98), snow);
+    ALBEDO = alb;
+    NORMAL_MAP = mix(nm, vec3(0.5, 0.5, 1.0), snow * 0.7);
+    NORMAL_MAP_DEPTH = 1.2;
+    ROUGHNESS = mix(mix(0.92, 0.28, wet), 0.6, snow);
+    SPECULAR = 0.35;
+}
+"""
+    var m := ShaderMaterial.new()
+    m.shader = sh
+    for pair in [["sand", "coast_sand_01"], ["grass", "rocky_terrain_02"], ["forest", "forest_leaves_02"], ["rock", "aerial_rocks_02"]]:
+        m.set_shader_parameter(pair[0] + "_a", _rtex(pair[1] + "_Diffuse.jpg"))
+        m.set_shader_parameter(pair[0] + "_n", _rtex(pair[1] + "_nor_gl.jpg"))
+    var nz := NoiseTexture2D.new()
+    nz.width = 256
+    nz.height = 256
+    nz.seamless = true
+    var fn := FastNoiseLite.new()
+    fn.frequency = 0.012
+    fn.fractal_octaves = 3
+    nz.noise = fn
+    m.set_shader_parameter("vary", nz)
+    m.set_shader_parameter("snow_h", snow_h)
+    mi.material_override = m
     add_child(mi)
 
 
@@ -306,6 +495,7 @@ func _build_water() -> void:
         for x in Sim.W:
             var h: float = sim.heights[z * Sim.W + x]
             img.set_pixel(x, z, Color(clampf(h + 0.6, 0.0, 1.0), 0, 0))
+    img.resize(Sim.W * 4, Sim.W * 4, Image.INTERPOLATE_CUBIC)
     var hmap := ImageTexture.create_from_image(img)
     var pm := PlaneMesh.new()
     pm.size = Vector2(420, 420)
@@ -320,6 +510,9 @@ uniform float W = 96.0;
 uniform vec3 deep : source_color = vec3(0.02, 0.12, 0.3);
 uniform vec3 mid : source_color = vec3(0.03, 0.38, 0.52);
 uniform vec3 shallow : source_color = vec3(0.3, 0.8, 0.74);
+uniform sampler2D n1 : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D n2 : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D foamtex : filter_linear_mipmap, repeat_enable;
 varying vec3 wpos;
 void vertex() {
     VERTEX.y += sin(VERTEX.x * 0.18 + TIME * 1.1) * 0.07 + cos(VERTEX.z * 0.14 + TIME * 0.8) * 0.07;
@@ -337,18 +530,43 @@ void fragment() {
     float ripple = sin(wpos.x * 1.3 + TIME * 1.7) * sin(wpos.z * 1.1 - TIME * 1.3) * 0.5 + 0.5;
     float caustic = pow(sin(wpos.x * 2.1 + TIME * 1.2 + sin(wpos.z * 1.7 + TIME)) * 0.5 + 0.5, 6.0) * (1.0 - depth);
     float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-    col += ripple * 0.025 + caustic * 0.12;
-    col = mix(col, vec3(0.72, 0.84, 0.95), f * 0.4);
+    col += ripple * 0.015 + caustic * 0.1;
+    col = mix(col, vec3(0.66, 0.78, 0.9), f * 0.35);
+    vec3 na = texture(n1, wpos.xz * 0.045 + vec2(TIME * 0.011, TIME * 0.006)).rgb;
+    vec3 nb = texture(n2, wpos.xz * 0.09 - vec2(TIME * 0.008, -TIME * 0.012)).rgb;
+    NORMAL_MAP = normalize((na + nb) * 0.5 * 2.0 - 1.0) * 0.5 + 0.5;
+    NORMAL_MAP_DEPTH = 0.7;
+    // foam: a broken white line that breathes along the shore
+    float shore = 1.0 - smoothstep(0.0, 0.16, depth);
+    float fpat = texture(foamtex, wpos.xz * 0.22 + vec2(TIME * 0.02, 0.0)).r;
+    float wave = 0.5 + 0.5 * sin(TIME * 1.3 - depth * 45.0);
+    float foam = shore * smoothstep(0.42, 0.7, fpat * 0.8 + wave * 0.45);
+    col = mix(col, vec3(0.95, 0.97, 0.98), foam * 0.85);
     ALBEDO = col;
-    ALPHA = mix(0.5, 0.93, depth);
-    ROUGHNESS = 0.04;
-    SPECULAR = 0.85;
+    ALPHA = max(mix(0.55, 0.94, depth), foam);
+    ROUGHNESS = mix(0.02, 0.7, foam);
+    SPECULAR = 0.9;
 }
 """
     var sm := ShaderMaterial.new()
     sm.shader = sh
     sm.set_shader_parameter("hmap", hmap)
     sm.set_shader_parameter("W", float(Sim.W))
+    for k in 3:
+        var nt := NoiseTexture2D.new()
+        nt.width = 512
+        nt.height = 512
+        nt.seamless = true
+        var wn := FastNoiseLite.new()
+        wn.frequency = [0.02, 0.035, 0.05][k]
+        wn.fractal_octaves = 4
+        wn.seed = 7 + k
+        nt.noise = wn
+        if k < 2:
+            nt.as_normal_map = true
+            nt.bump_strength = 6.0
+        nt.generate_mipmaps = true
+        sm.set_shader_parameter(["n1", "n2", "foamtex"][k], nt)
     pm.material = sm
     var mi := MeshInstance3D.new()
     mi.mesh = pm
@@ -478,7 +696,157 @@ func _group(name: String, mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
     return mmi
 
 
+var tree_meshes: Array = []
+
+
+func _bark_mat() -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_texture = _rtex("bark_brown_02_Diffuse.jpg")
+    m.normal_enabled = true
+    m.normal_texture = _rtex("bark_brown_02_nor_gl.jpg")
+    m.uv1_scale = Vector3(2.0, 1.0, 1.0)
+    m.albedo_color = Color(1.45, 1.35, 1.25)
+    m.roughness = 0.9
+    m.rim_enabled = true
+    m.rim = 0.25
+    m.cull_mode = BaseMaterial3D.CULL_DISABLED
+    m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+    return m
+
+
+func _leaf_mat(tex: Texture2D, tint: Color) -> ShaderMaterial:
+    var sh := Shader.new()
+    sh.code = """
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D leaves : source_color, filter_linear_mipmap;
+uniform vec3 tint = vec3(1.0);
+uniform float wind = 1.0;
+void vertex() {
+    vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float h = max(VERTEX.y - 1.2, 0.0);
+    float s = sin(TIME * 1.3 * wind + wp.x * 0.3 + wp.z * 0.4) + 0.5 * sin(TIME * 2.9 + VERTEX.x * 2.0 + wp.z);
+    VERTEX.x += s * 0.035 * h * wind;
+    VERTEX.z += s * 0.025 * h * wind;
+}
+void fragment() {
+    vec4 c = texture(leaves, UV);
+    ALBEDO = c.rgb * tint;
+    ALPHA = c.a;
+    ALPHA_SCISSOR_THRESHOLD = 0.5;
+    ROUGHNESS = 0.7;
+    SPECULAR = 0.25;
+}
+"""
+    var m := ShaderMaterial.new()
+    m.shader = sh
+    m.set_shader_parameter("leaves", tex)
+    m.set_shader_parameter("tint", tint)
+    sway_mats.append(m)
+    return m
+
+
+func _tube(st: SurfaceTool, pts: Array, r0: float, r1: float, seg: int, vlen: float) -> void:
+    # a tapered tube along a list of points (a trunk or a branch)
+    var base := st.get_meta("vcount", 0) as int
+    var rings := pts.size()
+    for r in rings:
+        var t := float(r) / float(rings - 1)
+        var c: Vector3 = pts[r]
+        var dir: Vector3 = ((pts[mini(r + 1, rings - 1)] as Vector3) - (pts[maxi(r - 1, 0)] as Vector3)).normalized()
+        var side := dir.cross(Vector3.FORWARD if absf(dir.z) < 0.9 else Vector3.RIGHT).normalized()
+        var up := side.cross(dir).normalized()
+        var rad := lerpf(r0, r1, t)
+        for k in seg + 1:
+            var a := float(k) / float(seg) * TAU
+            var nrm := (side * cos(a) + up * sin(a)).normalized()
+            st.set_normal(nrm)
+            st.set_uv(Vector2(float(k) / float(seg), t * vlen))
+            st.add_vertex(c + nrm * rad)
+    for r in rings - 1:
+        for k in seg:
+            var a := base + r * (seg + 1) + k
+            var b := a + seg + 1
+            st.add_index(a)
+            st.add_index(b)
+            st.add_index(a + 1)
+            st.add_index(a + 1)
+            st.add_index(b)
+            st.add_index(b + 1)
+    st.set_meta("vcount", base + rings * (seg + 1))
+
+
+func _make_tree(seed: int, bark: Material, leaves: Material) -> ArrayMesh:
+    # a tree from real bark and real leaves: a leaning trunk, a few limbs and a crown of leaf clusters
+    var rng := RandomNumberGenerator.new()
+    rng.seed = seed
+    var am := ArrayMesh.new()
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var hgt := rng.randf_range(2.8, 3.6)
+    var lean := Vector3(rng.randf_range(-0.35, 0.35), 0, rng.randf_range(-0.35, 0.35))
+    var pts: Array = []
+    for r in 7:
+        var t := float(r) / 6.0
+        pts.append(lean * t * t + Vector3(0, hgt * t, 0))
+    _tube(st, pts, 0.2, 0.07, 8, hgt * 0.6)
+    var top: Vector3 = pts[6]
+    var limbs: Array = []
+    for b in 4:
+        var t0 := rng.randf_range(0.55, 0.85)
+        var p0: Vector3 = lean * t0 * t0 + Vector3(0, hgt * t0, 0)
+        var ang := rng.randf() * TAU
+        var d := Vector3(cos(ang), rng.randf_range(0.5, 0.9), sin(ang)).normalized()
+        var ln := rng.randf_range(0.9, 1.4)
+        _tube(st, [p0, p0 + d * ln * 0.5 + Vector3(0, 0.1, 0), p0 + d * ln + Vector3(0, 0.25, 0)], 0.07, 0.025, 5, ln * 0.6)
+        limbs.append(p0 + d * ln + Vector3(0, 0.25, 0))
+    st.generate_tangents()
+    st.commit(am)
+    am.surface_set_material(0, bark)
+    var cst := SurfaceTool.new()
+    cst.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var centre := top + Vector3(0, 0.3, 0)
+    var rad := rng.randf_range(1.5, 1.9)
+    var vi := 0
+    var anchors: Array = [centre]
+    anchors.append_array(limbs)
+    for k in 30:
+        var anc: Vector3 = anchors[k % anchors.size()]
+        var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.5, 1.0), rng.randf_range(-1, 1)).normalized()
+        var p := anc.lerp(centre, 0.4) + Vector3(dir.x * rad, dir.y * rad * 0.7, dir.z * rad) * rng.randf_range(0.3, 0.85)
+        var sz := rng.randf_range(1.1, 1.6)
+        var face := (p - centre + Vector3(rng.randf_range(-0.6, 0.6), 0.6, rng.randf_range(-0.6, 0.6))).normalized()
+        var t1 := face.cross(Vector3.UP if absf(face.y) < 0.95 else Vector3.RIGHT).normalized()
+        var t2 := face.cross(t1).normalized()
+        var rot := rng.randf() * TAU
+        var u := t1 * cos(rot) + t2 * sin(rot)
+        var v := u.cross(face).normalized()
+        var corners := [p - u * sz * 0.5 - v * sz * 0.5, p + u * sz * 0.5 - v * sz * 0.5, p + u * sz * 0.5 + v * sz * 0.5, p - u * sz * 0.5 + v * sz * 0.5]
+        var uvs := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
+        # both sides of the card, each lit as part of a round crown
+        for side in 2:
+            for q in 4:
+                var cp: Vector3 = corners[q]
+                cst.set_normal(((cp - centre) * Vector3(1, 1.3, 1)).normalized())
+                cst.set_uv(uvs[q])
+                cst.add_vertex(cp)
+            if side == 0:
+                for ix in [0, 1, 2, 0, 2, 3]:
+                    cst.add_index(vi + ix)
+            else:
+                for ix in [0, 2, 1, 0, 3, 2]:
+                    cst.add_index(vi + ix)
+            vi += 4
+    cst.commit(am)
+    am.surface_set_material(1, leaves)
+    return am
+
+
 func _build_resources() -> void:
+    var bark := _bark_mat()
+    var la := _leaf_mat(_rtex("leaf_cluster_a.png"), Color(1, 1, 1))
+    var lb := _leaf_mat(_rtex("leaf_cluster_b.png"), Color(0.95, 1.0, 0.9))
+    tree_meshes = [_make_tree(11, bark, la), _make_tree(23, bark, lb), _make_tree(37, bark, la)]
     var bush := SphereMesh.new()
     bush.radius = 0.5
     bush.height = 0.8
@@ -491,20 +859,19 @@ func _build_resources() -> void:
     berry.rings = 3
     var ore := PrismMesh.new()
     ore.size = Vector3(0.35, 0.7, 0.35)
-    var fish := CylinderMesh.new()
-    fish.top_radius = 0.45
-    fish.bottom_radius = 0.45
-    fish.height = 0.04
-    fish.radial_segments = 12
-    _group("treeA", _kk_mesh("tree_single_A"), _atlas_sway(0.045))
-    _group("treeB", _kk_mesh("tree_single_B"), _atlas_sway(0.045))
-    _group("stump", _kk_mesh("tree_single_A_cut"), null)
-    _group("rockA", _kk_mesh("rock_single_A"), null)
-    _group("rockC", _kk_mesh("rock_single_C"), null)
-    _group("rockE", _kk_mesh("rock_single_E"), null)
-    var bm := _mm(bush)
-    bm.material_override = _sway_mat(0.03)
-    res_groups["bush"] = bm
+    var fish := SphereMesh.new()
+    fish.radius = 0.1
+    fish.height = 0.2
+    fish.radial_segments = 6
+    fish.rings = 3
+    for k in 3:
+        _group(["treeA", "treeB", "treeC"][k], tree_meshes[k], null)
+    _group("stump", _real_meshes("tree_stump_01")[0], null)
+    var rocks := _real_meshes("rock_moss_set_02")
+    _group("rockA", rocks[0], null)
+    _group("rockC", rocks[2], null)
+    _group("rockE", rocks[4 % rocks.size()], null)
+    _group("bush", _real_meshes("shrub_03")[0], null)
     var brm := _mm(berry)
     brm.material_override = _vc_mat()
     (brm.material_override as StandardMaterial3D).roughness = 0.35
@@ -516,7 +883,7 @@ func _build_resources() -> void:
 
 func _sync_resources() -> void:
     var xf := {}
-    var cols := {"bush": [], "berry": [], "ore": [], "fish": []}
+    var cols := {"berry": [], "ore": [], "fish": []}
     for k in res_groups.keys():
         xf[k] = []
     for i in sim.nodes.size():
@@ -527,32 +894,36 @@ func _sync_resources() -> void:
         var t: int = nd.t
         if t == Sim.WOOD:
             if full > 0.1:
-                var sc := 2.1 * (0.6 + 0.4 * full) * (0.9 + 0.05 * float(i % 5))
-                xf["treeA" if i % 2 == 0 else "treeB"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc, sc)), Vector3(nd.x, h0 - 0.05, nd.z)))
+                var sc := (0.7 + 0.35 * full) * (0.9 + 0.05 * float(i % 5))
+                xf[["treeA", "treeB", "treeC"][i % 3]].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc, sc, sc)), Vector3(nd.x, h0 - 0.05, nd.z)))
             else:
-                xf["stump"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(2.1, 2.1, 2.1)), Vector3(nd.x, h0 - 0.05, nd.z)))
+                xf["stump"].append(Transform3D(Basis(Vector3.UP, rot), Vector3(nd.x, h0 + 0.1, nd.z)))
         elif t == Sim.STONE:
-            var sc2 := 2.6 * (0.45 + 0.55 * full)
-            xf[["rockA", "rockC", "rockE"][i % 3]].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc2, sc2 * 1.4, sc2)), Vector3(nd.x, h0 - 0.02, nd.z)))
+            var sc2 := 1.7 * (0.45 + 0.55 * full)
+            xf[["rockA", "rockC", "rockE"][i % 3]].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc2, sc2 * 1.3, sc2)), Vector3(nd.x, h0 - 0.08, nd.z)))
         elif t == Sim.FOOD:
-            var sc3 := 0.75 + 0.25 * full
-            xf["bush"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc3, sc3 * 0.85, sc3)), Vector3(nd.x, h0 + 0.22, nd.z)))
-            cols["bush"].append(Color(0.2, 0.46, 0.2).lerp(Color(0.32, 0.42, 0.2), float(i % 7) / 7.0))
+            var sc3 := 2.6 + 0.6 * full
+            xf["bush"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc3, sc3, sc3)), Vector3(nd.x, h0 - 0.02, nd.z)))
+            sc3 = 0.75 + 0.25 * full
             var nb := int(round(full * 7.0))
             for q in nb:
                 var ba := rot + float(q) * 2.4
                 var bh := 0.12 + 0.22 * float((q * 3) % 4) / 3.0
                 var br := 0.42 * sc3 * (1.0 - bh * 0.8)
-                xf["berry"].append(Transform3D(Basis(), Vector3(nd.x + cos(ba) * br, h0 + 0.22 + bh * sc3 + 0.05, nd.z + sin(ba) * br)))
+                xf["berry"].append(Transform3D(Basis(), Vector3(nd.x + cos(ba) * br * 0.8, h0 + 0.25 + bh * sc3 * 1.2, nd.z + sin(ba) * br * 0.8)))
                 cols["berry"].append(Color(0.86, 0.08, 0.22) if q % 3 != 0 else Color(0.55, 0.12, 0.5))
         elif t == Sim.ORE:
             var sc4 := 0.35 + 0.65 * full
             xf["ore"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc4, sc4, sc4)), Vector3(nd.x, h0 + 0.3, nd.z)))
             cols["ore"].append(Color(0.55, 0.35, 0.9))
         else:
-            var sc5 := 0.35 + 0.65 * full
-            xf["fish"].append(Transform3D(Basis().scaled(Vector3(sc5, 1, sc5)), Vector3(nd.x, maxf(h0, 0.05) + 0.06, nd.z)))
-            cols["fish"].append(Color(0.75, 0.95, 1.0, 0.8) if full > 0.2 else Color(0.5, 0.6, 0.7))
+            # a small school of dark fish just under the surface; fewer as they are caught
+            var nf := int(round(1.0 + full * 5.0))
+            for q in nf:
+                var fa: float = rot + float(q) * 1.26 + float(sim.time) * 0.15
+                var fr := 0.35 + 0.25 * float(q % 3)
+                xf["fish"].append(Transform3D(Basis(Vector3.UP, -fa).scaled(Vector3(1.0, 0.45, 2.6)), Vector3(nd.x + cos(fa) * fr, -0.22 - 0.06 * float(q % 2), nd.z + sin(fa) * fr)))
+                cols["fish"].append(Color(0.16, 0.22, 0.26))
     for k in res_groups.keys():
         var mm: MultiMesh = res_groups[k].multimesh
         var list: Array = xf[k]
@@ -616,7 +987,7 @@ void fragment() {
     var gc: Array = []
     var fx: Array = []
     var fc: Array = []
-    var tries := 26000 if hq else 12000
+    var tries := 9000 if hq else 4000
     var petals := [Color(1, 1, 0.95), Color(1.0, 0.85, 0.3), Color(1.0, 0.55, 0.7), Color(0.7, 0.6, 1.0), Color(1.0, 0.45, 0.35)]
     for n in tries:
         var x := rng.randf_range(1.0, Sim.W - 1.0)
@@ -642,12 +1013,54 @@ void fragment() {
             continue
         var sc := rng.randf_range(0.7, 1.5)
         var i: int = sim.cell(x, z)
-        var base := _biome_color(b, sim.heights[i], i).lightened(0.14)
+        var base := _biome_color(b, sim.heights[i], i).lerp(Color(0.5, 0.55, 0.3), 0.6).lightened(0.12)
         gx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc)), Vector3(x, y - 0.03, z)))
         gc.append(base)
-        if b == Sim.B_GRASS and rng.randf() < 0.07:
+        if b == Sim.B_GRASS and rng.randf() < 0.025:
             fx.append(Transform3D(Basis(), Vector3(x + 0.15, y + 0.32 * sc, z)))
             fc.append(petals[rng.randi() % petals.size()])
+    # a real forest around the trees people can chop, and scanned grass and ferns on the ground
+    var forest: Array = [[], [], []]
+    var clumps: Array = [[], []]
+    var ferns: Array = [[], []]
+    var n_trees := 700 if hq else 320
+    var n_clumps := 1500 if hq else 300
+    var n_ferns := 500 if hq else 120
+    var tries2 := 0
+    while tries2 < 40000 and (n_trees > 0 or n_clumps > 0 or n_ferns > 0):
+        tries2 += 1
+        var x := rng.randf_range(1.0, Sim.W - 1.0)
+        var z := rng.randf_range(1.0, Sim.W - 1.0)
+        var b: int = sim.biome_at(x, z)
+        var y: float = sim.height_at(x, z)
+        if y < 0.35:
+            continue
+        var camp := false
+        for t in sim.tribes:
+            if absf(t.cx - x) < 4.0 and absf(t.cz - z) < 4.0:
+                camp = true
+        if b == Sim.B_FOREST and n_trees > 0 and not camp and rng.randf() < 0.6:
+            var sc := rng.randf_range(0.8, 1.25)
+            forest[rng.randi() % 3].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), Vector3(x, y - 0.05, z)))
+            n_trees -= 1
+        elif (b == Sim.B_GRASS or b == Sim.B_HILLS) and n_clumps > 0:
+            var sc := rng.randf_range(2.0, 3.2)
+            clumps[rng.randi() % 2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(x, y - 0.02, z)))
+            n_clumps -= 1
+        elif b == Sim.B_FOREST and n_ferns > 0:
+            var sc := rng.randf_range(1.4, 2.2)
+            ferns[rng.randi() % 2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc, sc)), Vector3(x, y - 0.03, z)))
+            n_ferns -= 1
+    var gm2 := _real_meshes("grass_medium_02")
+    var fm := _real_meshes("fern_02")
+    var sets := [[tree_meshes[0], forest[0]], [tree_meshes[1], forest[1]], [tree_meshes[2], forest[2]],
+        [gm2[3 % gm2.size()], clumps[0]], [gm2[4 % gm2.size()], clumps[1]], [fm[0], ferns[0]], [fm[1 % fm.size()], ferns[1]]]
+    for pair in sets:
+        var mmi := _mm(pair[0], false)
+        var arr: Array = pair[1]
+        mmi.multimesh.instance_count = arr.size()
+        for j in arr.size():
+            mmi.multimesh.set_instance_transform(j, arr[j])
     grass.multimesh.instance_count = gx.size()
     for j in gx.size():
         grass.multimesh.set_instance_transform(j, gx[j])
@@ -667,19 +1080,19 @@ func _build_camps() -> void:
         camp_nodes.append(root)
         var col: Color = t.color
         # the tribe's banner
-        var flag := _kk("flag_" + TRIBE_KIT[t.id], 3.2)
+        var flag := _banner(col)
         flag.position = Vector3(1.4, 0, 0.4)
         root.add_child(flag)
         # stockpiles that grow with what the tribe has gathered
-        var lumber := _kk("resource_lumber", 2.2)
+        var lumber := _log_pile()
         lumber.name = "PileWood"
         lumber.position = Vector3(-1.6, 0, 1.2)
         root.add_child(lumber)
-        var stonepile := _kk("resource_stone", 2.2)
+        var stonepile := _stone_pile()
         stonepile.name = "PileStone"
         stonepile.position = Vector3(-1.8, 0, -1.0)
         root.add_child(stonepile)
-        var sack := _kk("sack", 2.4)
+        var sack := _food_baskets()
         sack.name = "PileFood"
         sack.position = Vector3(0.9, 0, -1.5)
         root.add_child(sack)
@@ -703,7 +1116,8 @@ func _sync_huts() -> void:
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         var root: Node3D = camp_nodes[k]
-        var style := "home" if t.tech.has("tools") else "tent"
+        var ag: int = sim.age_index(t)
+        var style := "round" if ag < 2 else ("timber" if ag < 4 else "stone")
         if hut_style.get(k, "") != style:
             # better homes replace the tents when the tribe learns to work stone and wood
             for c in root.get_children():
@@ -719,11 +1133,15 @@ func _sync_huts() -> void:
             var r := 3.8 + 0.7 * (n % 3)
             var hx: float = t.cx + cos(a) * r
             var hz: float = t.cz + sin(a) * r
-            var hut: Node3D
-            if style == "tent":
-                hut = _kk("tent", 3.4)
-            else:
-                hut = _kk("building_home_%s_%s" % ["A" if n % 2 == 0 else "B", TRIBE_KIT[k]], 2.5)
+            # homes stand on dry land: turn around the camp until there is ground
+            for tries in 12:
+                if sim.land(hx, hz) and sim.height_at(hx, hz) > 0.25:
+                    break
+                a += 0.55
+                r = maxf(2.8, r - 0.1)
+                hx = t.cx + cos(a) * r
+                hz = t.cz + sin(a) * r
+            var hut: Node3D = _home(style, n)
             hut.name = "Hut%d" % n
             hut.position = Vector3(cos(a) * r, sim.height_at(hx, hz) - root.position.y - 0.05, sin(a) * r)
             hut.rotation.y = -a + PI / 2.0
@@ -736,9 +1154,9 @@ func _sync_piles() -> void:
     for k in sim.tribes.size():
         var root: Node3D = camp_nodes[k]
         var st: Array = sim.tribes[k].stock
-        (root.get_node("PileWood") as Node3D).scale = Vector3.ONE * (0.6 + 2.2 * clampf(float(st[1]) / 30.0, 0.0, 1.0))
-        (root.get_node("PileStone") as Node3D).scale = Vector3.ONE * (0.6 + 2.2 * clampf(float(st[2]) / 30.0, 0.0, 1.0))
-        (root.get_node("PileFood") as Node3D).scale = Vector3.ONE * (0.8 + 2.0 * clampf(float(st[0]) / 25.0, 0.0, 1.0))
+        (root.get_node("PileWood") as Node3D).scale = Vector3.ONE * (0.5 + 1.0 * clampf(float(st[1]) / 30.0, 0.0, 1.0))
+        (root.get_node("PileStone") as Node3D).scale = Vector3.ONE * (0.5 + 1.0 * clampf(float(st[2]) / 30.0, 0.0, 1.0))
+        (root.get_node("PileFood") as Node3D).scale = Vector3.ONE * (0.7 + 0.8 * clampf(float(st[0]) / 25.0, 0.0, 1.0))
 
 
 func _build_selection() -> void:
@@ -892,10 +1310,17 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     var axe = n.get_meta("axe") if n.has_meta("axe") else null
     if axe != null:
         (axe as Node3D).visible = pp.intent == 1 and pp.working
+    n.visible = pp.away <= 0.0
     var idea: Label3D = n.get_node("Idea")
-    idea.visible = pp.whispered > 0.0
-    if idea.visible:
+    var forming: String = next_inventor.get(pp.tribe, {}).get(pp.id, "")
+    idea.visible = pp.whispered > 0.0 or forming != ""
+    if pp.whispered > 0.0:
         idea.text = Sim.INTENTS[pp.intent]
+        idea.modulate = Color(1.0, 0.88, 0.45)
+    elif forming != "":
+        # their mind is close to the tribe's next breakthrough
+        idea.text = "Idea forming: %s" % forming
+        idea.modulate = Color(1.0, 0.95, 0.6, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 250.0))
 
 
 # ---------------------------------------------------------------- weather, sky and effects
@@ -1212,68 +1637,470 @@ var fans: Array = []
 
 
 func _tech_buildings(k: int) -> void:
-    # what a tribe knows shows in its camp: a lumber mill, fields and a windmill, a market, a forge, racks and stores
+    # every breakthrough changes the camp: a workbench, baskets, a spear rack, a granary on stilts, fields of grain,
+    # a forge, canoes on the shore, an herb garden and a carved stone of stories
     var t: Dictionary = sim.tribes[k]
     var root: Node3D = camp_nodes[k]
-    var c: String = TRIBE_KIT[k]
     for id in t.tech.keys():
         var key := "%d:%s" % [k, id]
         if built.has(key) or id == "fire":
             continue
         built[key] = true
-        var a := 4.0 + float(Sim.TECHS.map(func(e): return e.id).find(id)) * 1.05
-        var r := 8.0
+        var a := 4.0 + float(Sim.TECHS.map(func(e): return e.id).find(id)) * 0.95
+        var r := 7.5
         var wx: float = t.cx + cos(a) * r
         var wz: float = t.cz + sin(a) * r
-        if not sim.land(wx, wz):
-            r = 6.0
+        if id == "boats":
+            # down to the nearest water
+            for tries in 24:
+                var aa := float(tries) / 24.0 * TAU
+                for rr in [6.0, 8.0, 10.0, 12.0]:
+                    var x2: float = t.cx + cos(aa) * rr
+                    var z2: float = t.cz + sin(aa) * rr
+                    if not sim.land(x2, z2):
+                        a = aa
+                        r = rr - 1.2
+                        break
+                if r != 7.5:
+                    break
+            wx = t.cx + cos(a) * r
+            wz = t.cz + sin(a) * r
+        elif not sim.land(wx, wz):
+            r = 5.5
             wx = t.cx + cos(a) * r
             wz = t.cz + sin(a) * r
         var node := Node3D.new()
         node.position = Vector3(cos(a) * r, sim.height_at(wx, wz) - root.position.y - 0.05, sin(a) * r)
         node.rotation.y = -a - PI / 2.0
         root.add_child(node)
-        if id == "farming":
-            var field := _kk("building_grain", 2.4)
-            node.add_child(field)
-            var mill := _kk("building_windmill_" + c, 2.4)
-            mill.position = Vector3(2.6, 0, 0)
-            node.add_child(mill)
-            for f in mill.find_children("*fan*", "", true, false):
-                fans.append(f)
-        elif id == "granary":
-            node.add_child(_kk("building_market_" + c, 2.4))
-        elif id == "metal":
-            node.add_child(_kk("building_blacksmith_" + c, 2.4))
-            var sm := _particles(0.2, Color(0.4, 0.4, 0.42), 0.0, 8, 3.0, 0.8, 2.5)
-            sm.position = Vector3(0.4, 2.4, 0)
-            node.add_child(sm)
-        elif id == "tools":
-            node.add_child(_kk("building_lumbermill_" + c, 2.4))
-        elif id == "baskets":
-            var bar := _kk("barrel", 2.4)
-            bar.position = Vector3(-0.6, 0, 0)
-            node.add_child(bar)
-            var cr := _kk("crate_A_big", 2.4)
-            cr.position = Vector3(0.6, 0, 0.2)
-            node.add_child(cr)
-            node.add_child(_kk("sack", 2.4))
-        elif id == "spears":
-            node.add_child(_kk("weaponrack", 2.6))
-            var bk := _kk("bucket_arrows", 2.6)
-            bk.position = Vector3(1.0, 0, 0.3)
-            node.add_child(bk)
-    if t.tech.size() >= 4 and not built.has("%d:well" % k):
-        built["%d:well" % k] = true
-        var well := _kk("building_well_" + c, 2.2)
-        well.position = Vector3(-3.2, sim.height_at(t.cx - 3.2, t.cz + 2.2) - root.position.y - 0.05, 2.2)
-        root.add_child(well)
+        match id:
+            "tools":
+                node.add_child(_workbench())
+            "baskets":
+                node.add_child(_food_baskets())
+            "spears":
+                node.add_child(_spear_rack())
+            "granary":
+                node.add_child(_granary())
+            "farming":
+                node.add_child(_field())
+            "metal":
+                node.add_child(_forge())
+                var sm := _particles(0.2, Color(0.4, 0.4, 0.42), 0.0, 8, 3.0, 0.8, 2.5)
+                sm.position = Vector3(0.3, 1.8, 0)
+                node.add_child(sm)
+            "boats":
+                node.add_child(_canoe())
+                var c2 := _canoe()
+                c2.position = Vector3(1.2, 0, 0.6)
+                c2.rotation.y = 0.3
+                node.add_child(c2)
+            "medicine":
+                node.add_child(_herb_garden())
+            "writing":
+                node.add_child(_story_stone())
+            "walls":
+                # a palisade all round the camp, with a gate
+                node.position = Vector3.ZERO
+                node.rotation = Vector3.ZERO
+                node.add_child(_palisade(t))
+            "wheel":
+                node.add_child(_cart())
+            "sailing":
+                node.add_child(_sailboat())
+            "temple":
+                node.add_child(_temple())
+            "library":
+                node.add_child(_library())
+            "astronomy":
+                node.add_child(_observatory())
+        # the new building rises out of the ground
+        node.scale = Vector3(1, 0.05, 1)
+        create_tween().tween_property(node, "scale", Vector3.ONE, 1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+var sea_boats := {}     # expedition start time -> canoe node
+var caves := {}
+
+
+func _build_far_isle() -> void:
+    # an island on the horizon that canoes can reach once a tribe knows boats
+    var isle := Node3D.new()
+    isle.position = Vector3(Sim.ISLE.x, -1.2, Sim.ISLE.y)
+    add_child(isle)
+    var mound := SphereMesh.new()
+    mound.radius = 16.0
+    mound.height = 9.0
+    mound.radial_segments = 32
+    mound.rings = 12
+    _mpart(isle, mound, _rmat("coast_sand_01", 0.25, Color(0.95, 0.9, 0.8)), Vector3.ZERO)
+    var top := SphereMesh.new()
+    top.radius = 11.0
+    top.height = 7.5
+    top.radial_segments = 28
+    top.rings = 10
+    _mpart(isle, top, _rmat("rocky_terrain_02", 0.25), Vector3(1.5, 2.2, -1.0))
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 404
+    for i in 26:
+        var a := rng.randf() * TAU
+        var r := rng.randf_range(2.0, 9.0)
+        var tr := MeshInstance3D.new()
+        tr.mesh = tree_meshes[i % tree_meshes.size()]
+        tr.position = Vector3(cos(a) * r + 1.5, 4.6 - r * 0.25, sin(a) * r - 1.0)
+        tr.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
+        tr.rotation.y = rng.randf() * TAU
+        isle.add_child(tr)
+
+
+func _sync_sea() -> void:
+    # canoes paddling out and back; caves opening in the hills
+    var live := {}
+    for e in sim.expeditions:
+        var key := "%d:%.1f" % [int(e.tribe), float(e.t0)]
+        live[key] = true
+        if not sea_boats.has(key):
+            var b := _canoe()
+            add_child(b)
+            sea_boats[key] = b
+        var f := clampf((sim.time - float(e.t0)) / float(e.dur), 0.0, 1.0)
+        var go := f < 0.5
+        var k := f * 2.0 if go else (1.0 - f) * 2.0
+        var a := Vector3(float(e.sx), 0.05, float(e.sz))
+        var to := Vector3(Sim.ISLE.x - 14.0, 0.05, Sim.ISLE.y)
+        var boat: Node3D = sea_boats[key]
+        boat.position = a.lerp(to, smoothstep(0.0, 1.0, k)) + Vector3(0, sin(Time.get_ticks_msec() / 400.0) * 0.06, 0)
+        var dir := (to - a) if go else (a - to)
+        boat.rotation.y = atan2(dir.x, dir.z)
+    for key in sea_boats.keys():
+        if not live.has(key):
+            (sea_boats[key] as Node3D).queue_free()
+            sea_boats.erase(key)
+    for t in sim.tribes:
+        if t.cave and not caves.has(t.id):
+            var c := Node3D.new()
+            c.position = Vector3(float(t.cave_x), sim.height_at(float(t.cave_x), float(t.cave_z)) - 0.3, float(t.cave_z))
+            add_child(c)
+            var arch := SphereMesh.new()
+            arch.radius = 1.6
+            arch.height = 2.6
+            _mpart(c, arch, _rmat("aerial_rocks_02", 0.4), Vector3.ZERO)
+            _mpart(c, _box(Vector3(1.1, 1.3, 0.3)), _mat("cave_dark", Color(0.03, 0.03, 0.03)), Vector3(0, 0.5, 1.45))
+            caves[t.id] = c
+
+
+# ---------------------------------------------------------------- real-material buildings
+var rmats := {}
+
+
+func _rmat(name: String, scale := 1.0, tint := Color.WHITE) -> StandardMaterial3D:
+    # a photo-scanned material that wraps any shape (triplanar), so simple shapes read as real thatch, timber and stone
+    var key := "%s:%.2f:%s" % [name, scale, tint.to_html()]
+    if rmats.has(key):
+        return rmats[key]
+    var m := StandardMaterial3D.new()
+    var path := REAL + "textures/" + name + "_Diffuse.jpg"
+    if ResourceLoader.exists(path):
+        m.albedo_texture = load(path)
+        if ResourceLoader.exists(REAL + "textures/" + name + "_nor_gl.jpg"):
+            m.normal_enabled = true
+            m.normal_texture = load(REAL + "textures/" + name + "_nor_gl.jpg")
+    m.albedo_color = tint
+    m.uv1_triplanar = true
+    m.uv1_world_triplanar = true
+    m.uv1_scale = Vector3.ONE * scale
+    m.roughness = 0.9
+    m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+    rmats[key] = m
+    return m
+
+
+func _mpart(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+    var mi := MeshInstance3D.new()
+    mi.mesh = mesh
+    mi.material_override = mat
+    mi.position = pos
+    mi.rotation = rot
+    parent.add_child(mi)
+    return mi
+
+
+func _cyl(r0: float, r1: float, h: float, seg := 12) -> CylinderMesh:
+    var c := CylinderMesh.new()
+    c.top_radius = r0
+    c.bottom_radius = r1
+    c.height = h
+    c.radial_segments = seg
+    c.rings = 1
+    return c
+
+
+func _box(sz: Vector3) -> BoxMesh:
+    var b := BoxMesh.new()
+    b.size = sz
+    return b
+
+
+func _home(style: String, n: int) -> Node3D:
+    var h := Node3D.new()
+    var thatch := _rmat("thatch_roof_angled", 0.9, Color(1.05, 1.0, 0.9))
+    var dark := _mat("doorway", Color(0.06, 0.05, 0.04))
+    if style == "round":
+        # a round hut of mud and timber under a thick thatch cone
+        _mpart(h, _cyl(1.15, 1.2, 1.2, 14), _rmat("wood_planks_dirt", 0.8, Color(0.9, 0.85, 0.78)), Vector3(0, 0.6, 0))
+        _mpart(h, _cyl(0.06, 1.65, 1.5, 16), thatch, Vector3(0, 1.95, 0))
+        _mpart(h, _box(Vector3(0.55, 0.85, 0.12)), dark, Vector3(0, 0.43, 1.15))
+    elif style == "timber":
+        # a timber house with a pitched thatch roof
+        _mpart(h, _box(Vector3(2.6, 1.5, 2.0)), _rmat("wood_planks_dirt", 0.7), Vector3(0, 0.75, 0))
+        var roof := PrismMesh.new()
+        roof.size = Vector3(3.1, 1.2, 2.4)
+        _mpart(h, roof, thatch, Vector3(0, 2.1, 0))
+        _mpart(h, _box(Vector3(0.6, 1.0, 0.1)), dark, Vector3(0, 0.5, 1.01))
+        _mpart(h, _box(Vector3(0.45, 0.4, 0.1)), dark, Vector3(0.85, 0.95, 1.01))
+    else:
+        # a stone house with a chimney
+        _mpart(h, _box(Vector3(2.8, 1.7, 2.2)), _rmat("rock_wall_08", 0.5), Vector3(0, 0.85, 0))
+        var roof2 := PrismMesh.new()
+        roof2.size = Vector3(3.3, 1.3, 2.6)
+        _mpart(h, roof2, thatch, Vector3(0, 2.35, 0))
+        _mpart(h, _box(Vector3(0.45, 1.4, 0.45)), _rmat("rock_wall_08", 0.5), Vector3(0.9, 2.5, -0.4))
+        _mpart(h, _box(Vector3(0.65, 1.05, 0.1)), dark, Vector3(-0.4, 0.52, 1.11))
+        _mpart(h, _box(Vector3(0.45, 0.45, 0.1)), _mat("window_glow", Color(1.0, 0.75, 0.4), 1.5), Vector3(0.7, 1.05, 1.11))
+    h.scale = Vector3.ONE * (0.95 + 0.1 * float(n % 3))
+    return h
+
+
+func _banner(col: Color) -> Node3D:
+    var f := Node3D.new()
+    _mpart(f, _cyl(0.05, 0.07, 3.4, 6), _rmat("rough_wood", 1.0), Vector3(0, 1.7, 0))
+    _mpart(f, _box(Vector3(1.2, 0.8, 0.03)), _mat("banner%s" % col.to_html(), col), Vector3(0.62, 2.9, 0))
+    return f
+
+
+func _log_pile() -> Node3D:
+    var p := Node3D.new()
+    var bark := _bark_mat()
+    for i in 6:
+        var row := 0 if i < 3 else (1 if i < 5 else 2)
+        var off: float = float(i - [0, 3, 5][row]) - [1.0, 0.5, 0.0][row]
+        _mpart(p, _cyl(0.17, 0.17, 1.8, 8), bark, Vector3(off * 0.36, 0.17 + 0.3 * row, 0), Vector3(PI / 2.0, 0, 0))
+    return p
+
+
+func _stone_pile() -> Node3D:
+    var p := Node3D.new()
+    var rocks := _real_meshes("rock_moss_set_02")
+    for i in 4:
+        var mi := MeshInstance3D.new()
+        mi.mesh = rocks[i % rocks.size()]
+        mi.scale = Vector3.ONE * (0.45 - 0.05 * i)
+        mi.position = Vector3([0.0, 0.5, -0.4, 0.1][i], 0.0 if i < 3 else 0.25, [0.0, 0.3, 0.35, 0.15][i])
+        mi.rotation.y = float(i) * 1.7
+        p.add_child(mi)
+    return p
+
+
+func _food_baskets() -> Node3D:
+    var p := Node3D.new()
+    var weave := _rmat("thatch_roof_angled", 3.0, Color(0.95, 0.8, 0.6))
+    var berry := _mat("berrypile", Color(0.75, 0.08, 0.2))
+    for i in 3:
+        var bp := Vector3([0.0, 0.6, -0.4][i], 0, [0.0, 0.2, 0.5][i])
+        _mpart(p, _cyl(0.32, 0.24, 0.4, 12), weave, bp + Vector3(0, 0.2, 0))
+        var top := SphereMesh.new()
+        top.radius = 0.28
+        top.height = 0.22
+        _mpart(p, top, berry, bp + Vector3(0, 0.4, 0))
+    return p
+
+
+func _workbench() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("rough_wood", 1.2)
+    _mpart(p, _box(Vector3(1.6, 0.12, 0.8)), _rmat("wood_planks_dirt", 1.0), Vector3(0, 0.82, 0))
+    for lx in [-0.7, 0.7]:
+        for lz in [-0.32, 0.32]:
+            _mpart(p, _box(Vector3(0.1, 0.8, 0.1)), wood, Vector3(lx, 0.4, lz))
+    _mpart(p, _cyl(0.35, 0.38, 0.6, 10), _bark_mat(), Vector3(1.4, 0.3, 0.2))
+    _mpart(p, _box(Vector3(0.3, 0.12, 0.2)), _rmat("rock_wall_08", 2.0), Vector3(0.2, 0.94, 0.1))
+    return p
+
+
+func _spear_rack() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("rough_wood", 1.2)
+    for px in [-0.7, 0.7]:
+        _mpart(p, _cyl(0.05, 0.06, 1.5, 6), wood, Vector3(px, 0.75, 0))
+    _mpart(p, _cyl(0.04, 0.04, 1.6, 6), wood, Vector3(0, 1.35, 0), Vector3(0, 0, PI / 2.0))
+    for i in 5:
+        _mpart(p, _cyl(0.02, 0.03, 2.1, 5), wood, Vector3(-0.5 + 0.25 * i, 1.0, -0.25), Vector3(-0.25, 0, 0))
+        _mpart(p, _cyl(0.0, 0.05, 0.2, 5), _rmat("rock_wall_08", 2.0), Vector3(-0.5 + 0.25 * i, 2.04, -0.0), Vector3(-0.25, 0, 0))
+    return p
+
+
+func _granary() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("rough_wood", 1.0)
+    for sx in [-0.6, 0.6]:
+        for sz in [-0.6, 0.6]:
+            _mpart(p, _cyl(0.07, 0.08, 1.0, 6), wood, Vector3(sx, 0.5, sz))
+    var hut := _home("round", 0)
+    hut.scale = Vector3(0.75, 0.8, 0.75)
+    hut.position = Vector3(0, 1.0, 0)
+    p.add_child(hut)
+    return p
+
+
+func _field() -> Node3D:
+    # ploughed soil with rows of grain
+    var p := Node3D.new()
+    var soil := "plowed_field" if ResourceLoader.exists(REAL + "textures/plowed_field_Diffuse.jpg") else "brown_mud_02"
+    _mpart(p, _box(Vector3(5.0, 0.15, 3.6)), _rmat(soil, 0.5), Vector3(0, 0.02, 0))
+    var gm := _real_meshes("grass_medium_02")
+    var mm := MultiMesh.new()
+    mm.transform_format = MultiMesh.TRANSFORM_3D
+    mm.mesh = gm[4 % gm.size()]
+    mm.instance_count = 8 * 6
+    for i in 8:
+        for j in 6:
+            mm.set_instance_transform(i * 6 + j, Transform3D(Basis(Vector3.UP, float(i * 7 + j) * 0.9).scaled(Vector3(2.2, 3.0, 2.2)), Vector3(-2.1 + 0.6 * i, 0.08, -1.4 + 0.56 * j)))
+    var mmi := MultiMeshInstance3D.new()
+    mmi.multimesh = mm
+    var src := mm.mesh.surface_get_material(0)
+    if src is StandardMaterial3D:
+        # ripening grain: the same scanned grass, turned gold
+        var gold := (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+        gold.albedo_color = Color(1.25, 0.95, 0.45)
+        mmi.material_override = gold
+    p.add_child(mmi)
+    return p
+
+
+func _forge() -> Node3D:
+    var p := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.6)
+    _mpart(p, _box(Vector3(1.6, 1.1, 1.3)), stone, Vector3(0, 0.55, 0))
+    _mpart(p, _cyl(0.25, 0.32, 1.2, 8), stone, Vector3(0.3, 1.6, -0.2))
+    _mpart(p, _box(Vector3(0.6, 0.45, 0.1)), _mat("forge_glow", Color(1.0, 0.45, 0.1), 4.0), Vector3(0, 0.45, 0.66))
+    _mpart(p, _box(Vector3(0.5, 0.35, 0.3)), _rmat("rock_wall_08", 2.0, Color(0.35, 0.35, 0.38)), Vector3(1.2, 0.18, 0.4))
+    var l := OmniLight3D.new()
+    l.light_color = Color(1.0, 0.5, 0.2)
+    l.light_energy = 1.6
+    l.omni_range = 4.0
+    l.position = Vector3(0, 0.6, 1.0)
+    p.add_child(l)
+    return p
+
+
+func _canoe() -> Node3D:
+    var p := Node3D.new()
+    var hull := _mpart(p, _cyl(0.42, 0.42, 3.4, 12), _rmat("rough_wood", 1.0, Color(0.8, 0.65, 0.5)), Vector3(0, 0.05, 0), Vector3(PI / 2.0, 0, 0))
+    hull.scale = Vector3(1.0, 1.0, 0.45)
+    _mpart(p, _cyl(0.025, 0.025, 1.8, 5), _rmat("rough_wood", 1.0), Vector3(0.5, 0.25, 0.3), Vector3(0.3, 0, 1.2))
+    return p
+
+
+func _herb_garden() -> Node3D:
+    var p := Node3D.new()
+    _mpart(p, _box(Vector3(2.4, 0.12, 1.6)), _rmat("brown_mud_02", 0.6), Vector3(0, 0.02, 0))
+    var fm := _real_meshes("fern_02")
+    for i in 6:
+        var mi := MeshInstance3D.new()
+        mi.mesh = fm[i % fm.size()]
+        mi.scale = Vector3.ONE * 1.2
+        mi.position = Vector3(-0.8 + 0.8 * (i % 3), 0.08, -0.4 + 0.8 * (i / 3))
+        p.add_child(mi)
+    return p
+
+
+func _palisade(t: Dictionary) -> Node3D:
+    var p := Node3D.new()
+    var wood := _bark_mat()
+    var rad := 9.5
+    var n := 64
+    var root_y: float = sim.height_at(t.cx, t.cz)
+    for i in n:
+        var a := float(i) / float(n) * TAU
+        if absf(wrapf(a - 0.6, -PI, PI)) < 0.16:
+            continue   # the gate
+        var x: float = t.cx + cos(a) * rad
+        var z: float = t.cz + sin(a) * rad
+        if not sim.land(x, z):
+            continue
+        var h := 1.9 + 0.25 * sin(float(i) * 3.7)
+        _mpart(p, _cyl(0.07, 0.13, h, 6), wood, Vector3(cos(a) * rad, sim.height_at(x, z) - root_y + h * 0.5 - 0.1, sin(a) * rad))
+    return p
+
+
+func _cart() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("wood_planks_dirt", 1.0)
+    _mpart(p, _box(Vector3(1.6, 0.35, 1.0)), wood, Vector3(0, 0.75, 0))
+    for wx in [-0.55, 0.55]:
+        for wz in [-0.56, 0.56]:
+            _mpart(p, _cyl(0.38, 0.38, 0.08, 14), _rmat("rough_wood", 1.0), Vector3(wx, 0.38, wz), Vector3(PI / 2.0, 0, 0))
+    _mpart(p, _cyl(0.04, 0.04, 1.4, 5), _rmat("rough_wood", 1.0), Vector3(1.4, 0.6, 0), Vector3(0, 0, PI / 2.0 - 0.3))
+    for i in 3:
+        _mpart(p, _cyl(0.12, 0.12, 1.2, 6), _bark_mat(), Vector3(-0.3 + 0.3 * i, 1.05, 0), Vector3(PI / 2.0, 0, 0))
+    return p
+
+
+func _sailboat() -> Node3D:
+    var p := _canoe()
+    p.scale = Vector3(1.3, 1.3, 1.3)
+    _mpart(p, _cyl(0.04, 0.05, 2.8, 6), _rmat("rough_wood", 1.0), Vector3(0, 1.4, 0))
+    var sail := _mpart(p, _box(Vector3(0.02, 1.9, 1.3)), _mat("sail", Color(0.92, 0.88, 0.78)), Vector3(0.05, 1.7, 0.5))
+    sail.rotation.y = 0.1
+    return p
+
+
+func _temple() -> Node3D:
+    var p := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.45, Color(1.05, 1.02, 0.97))
+    _mpart(p, _box(Vector3(4.2, 0.4, 3.2)), stone, Vector3(0, 0.2, 0))
+    _mpart(p, _box(Vector3(3.6, 0.3, 2.6)), stone, Vector3(0, 0.55, 0))
+    for px in [-1.4, -0.47, 0.47, 1.4]:
+        for pz in [-1.0, 1.0]:
+            _mpart(p, _cyl(0.17, 0.2, 2.2, 10), stone, Vector3(px, 1.8, pz))
+    var roof := PrismMesh.new()
+    roof.size = Vector3(4.0, 0.9, 2.9)
+    _mpart(p, roof, stone, Vector3(0, 3.35, 0))
+    _mpart(p, _box(Vector3(0.5, 0.5, 0.5)), _mat("altar_glow", Color(1.0, 0.85, 0.5), 2.5), Vector3(0, 1.0, 0))
+    return p
+
+
+func _library() -> Node3D:
+    var p := _home("stone", 0)
+    p.scale = Vector3(1.15, 1.25, 1.15)
+    _mpart(p, _box(Vector3(0.9, 0.12, 0.6)), _rmat("wood_planks_dirt", 1.0), Vector3(-1.9, 0.55, 0.6))
+    return p
+
+
+func _observatory() -> Node3D:
+    var p := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.5)
+    _mpart(p, _cyl(0.9, 1.1, 3.6, 14), stone, Vector3(0, 1.8, 0))
+    var dome := SphereMesh.new()
+    dome.radius = 1.0
+    dome.height = 1.2
+    _mpart(p, dome, _rmat("thatch_roof_angled", 0.9), Vector3(0, 3.7, 0))
+    _mpart(p, _cyl(0.06, 0.08, 1.4, 6), _rmat("rough_wood", 1.0), Vector3(0.5, 4.3, 0.2), Vector3(0.5, 0, 0.6))
+    return p
+
+
+func _story_stone() -> Node3D:
+    var p := Node3D.new()
+    _mpart(p, _box(Vector3(0.9, 2.6, 0.5)), _rmat("rock_wall_08", 0.35, Color(0.85, 0.83, 0.8)), Vector3(0, 1.25, 0), Vector3(0, 0, 0.04))
+    _mpart(p, _box(Vector3(1.6, 0.3, 1.0)), _rmat("rock_wall_08", 0.6), Vector3(0, 0.1, 0))
+    return p
 
 
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
     _celebrate(dt)
     _fade_toasts()
+    _sync_sea()
     var sp := speed
     if slow_t > 0.0:
         # a breakthrough: the world slows down for a moment
@@ -1373,10 +2200,9 @@ func _day_night() -> void:
     sun.rotation = Vector3(deg_to_rad(-8.0 - 62.0 * clampf(e, 0.0, 1.0)), deg_to_rad(ph * 360.0), 0)
     var top := Color(0.02, 0.03, 0.1).lerp(Color(0.24, 0.48, 0.86), dayk)
     var hor := Color(0.08, 0.08, 0.2).lerp(Color(0.74, 0.84, 0.94), dayk)
-    sky_mat.sky_top_color = top.lerp(Color(0.32, 0.36, 0.62), warm * 0.4)
-    sky_mat.sky_horizon_color = hor.lerp(Color(1.0, 0.62, 0.42), warm * 0.75)
-    sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-    sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.08).lerp(Color(0.2, 0.3, 0.4), dayk)
+    sky_mat.set_shader_parameter("day", dayk)
+    sky_mat.set_shader_parameter("warm", warm)
+    sky_mat.set_shader_parameter("tint", Color(1, 1, 1).lerp(Color(0.55, 0.58, 0.64), 1.0 - wet) if wet < 1.0 else Color(1, 1, 1))
     env.ambient_light_energy = 0.32 + 0.32 * dayk + flash * 2.0
     env.ambient_light_color = Color(0.3, 0.36, 0.6).lerp(Color(0.64, 0.68, 0.72), dayk).lerp(Color(0.85, 0.62, 0.5), warm * 0.4)
     env.fog_light_color = Color(0.1, 0.12, 0.25).lerp(Color(0.66, 0.78, 0.92), dayk).lerp(Color(0.98, 0.68, 0.5), warm * 0.6)
@@ -1452,6 +2278,14 @@ func _sounds(dt: float) -> void:
             "milestone":
                 audio.play("born", -8.0, 1.25)
                 _sparkle(pos, Color(0.6, 0.85, 1.0))
+            "raid":
+                audio.play("deny", -2.0, 0.6)
+                _haptic(40)
+            "spark":
+                audio.play("discover", -9.0, 1.6)
+                _sparkle(pos + Vector3(0, 1.6, 0), Color(1.0, 0.92, 0.5))
+                _sparkle(pos + Vector3(0, 2.2, 0), Color(1.0, 1.0, 0.8))
+                _haptic(15)
             "meet":
                 audio.play_at("born", pos, -8.0, 1.5)
                 _sparkle(pos, Color(0.9, 0.9, 1.0))
@@ -2401,7 +3235,22 @@ func _clock() -> String:
     return "%02d:%02d" % [int(hr), mins]
 
 
+var next_inventor := {}   # tribe -> {person id: idea name} for whoever is about to invent
+
+
 func _update_ui() -> void:
+    next_inventor.clear()
+    for t in sim.tribes:
+        var nx: String = sim.next_idea(t)
+        if nx == "" or sim.idea_progress(t) < 0.7:
+            continue
+        var best = null
+        for q in sim.alive_in(t.id):
+            if sim.stage(q) >= 2 and (best == null or q.insight + (10000.0 if q.inspired > 0.0 else 0.0) > best.insight + (10000.0 if best.inspired > 0.0 else 0.0)):
+                best = q
+        if best != null:
+            next_inventor[t.id] = {best.id: sim.tech_name(nx)}
+    _check_choice_and_end()
     lbl_day.text = "Day %d · %s" % [sim.day(), _clock()]
     _layout()
     while not sim.life_feed.is_empty():
@@ -2442,6 +3291,16 @@ func _update_ui() -> void:
     if goals_panel.visible:
         for c in goals_list.get_children():
             c.queue_free()
+        var mine_t: Dictionary = sim.tribes[maxi(sim.chosen, 0)]
+        var sh := _label("Secrets %d/%d" % [mine_t.secrets.size(), Sim.SECRETS.size()], 16, C_GOLD)
+        goals_list.add_child(sh)
+        for sct in Sim.SECRETS:
+            var got: bool = mine_t.secrets.has(sct[0])
+            var sl := _label(("Found: %s. %s" % [sct[1], sct[3]]) if got else ("?  %s" % sct[2]), 13, Color(1.0, 0.9, 0.6) if got else Color(0.75, 0.72, 0.85))
+            sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            sl.custom_minimum_size = Vector2(300, 0)
+            goals_list.add_child(sl)
+        goals_list.add_child(_label("Quests", 16, C_GOLD))
         for g in Sim.GOALS:
             var done: bool = sim.goals.has(g.id)
             var gl := _label(("Done  " if done else "·  ") + String(g.text), 14, Color(0.6, 1.0, 0.6) if done else Color(0.78, 0.8, 0.84))
@@ -2461,7 +3320,7 @@ func _update_ui() -> void:
             flags += " · drought"
         if sick > 0:
             flags += " · fever"
-        (card.name as Label).text = "%s %d · %s%s" % [sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
+        (card.name as Label).text = "%s%s %d · %s%s" % ["You: " if k == sim.chosen else "", (String(t.own) if String(t.own) != "" else sim.short_name(k)), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
         (card.bar as ProgressBar).value = sim.idea_progress(t)
         (card.hint as Label).text = sim.idea_hint(t)
         var wide: bool = (card.btn as Button).size.x > 150.0
@@ -2475,7 +3334,7 @@ func _update_ui() -> void:
             if " pray for " in tx or tx.begins_with("Breakthrough!") or tx.begins_with("New power"):
                 continue
             var tk: int = e.tribe
-            var gold := tx.begins_with("Goal reached") or " enter the Age" in tx
+            var gold := tx.begins_with("Goal reached") or " enter the Age" in tx or tx.begins_with("Spark!")
             if tx.begins_with("Goal reached"):
                 tx = tx.replace("Goal reached:", "Quest done:")
             var tcol := C_TEXT
@@ -2535,6 +3394,12 @@ func _update_ui() -> void:
     ins_energy.value = pp.energy
     var br = pp.brain
     var know := ", ".join(pp.discoveries) if pp.discoveries.size() > 0 else "nothing yet"
+    var ways: Array = []
+    for m in Sim.MINDS:
+        if pp.minds.has(m[0]):
+            ways.append(m[1])
+    if not ways.is_empty():
+        know += "\nWays of thinking: " + ", ".join(ways)
     var carry_txt := ""
     if pp.carry_a > 0.0:
         carry_txt = " (carrying %.1f %s)" % [pp.carry_a, Sim.RES_NAMES[pp.carry_t]]
@@ -2606,6 +3471,106 @@ func _follow_child() -> void:
     _show_banner("No child of theirs is alive. Tap someone to follow a new life.")
 
 
+var choice_panel: PanelContainer
+var end_panel: PanelContainer
+var end_label: Label
+var end_title: Label
+var end_shown := false
+
+
+func _check_choice_and_end() -> void:
+    if sim.chosen < 0 and choice_panel == null and OS.has_feature("web") and String(JavaScriptBridge.eval("new URLSearchParams(location.search).get('days') || ''", true)) != "":
+        _choose(0)
+    if sim.chosen < 0 and choice_panel == null:
+        _build_choice()
+    if sim.ended and not end_shown and bt_queue.is_empty() and bt_t <= 0.0:
+        end_shown = true
+        _show_end()
+
+
+func _build_choice() -> void:
+    choice_panel = PanelContainer.new()
+    choice_panel.add_theme_stylebox_override("panel", _panel_style(0.92, 24, Color(1.0, 0.84, 0.45, 0.6)))
+    choice_panel.anchor_left = 0.5
+    choice_panel.anchor_right = 0.5
+    choice_panel.anchor_top = 0.5
+    choice_panel.anchor_bottom = 0.5
+    choice_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    choice_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    ui_root.add_child(choice_panel)
+    var v := VBoxContainer.new()
+    v.add_theme_constant_override("separation", 8)
+    choice_panel.add_child(v)
+    var t1 := _label("Choose your people", 26, C_GOLD)
+    t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    v.add_child(t1)
+    var t2 := _label("Three tribes race to the Age of Legends. Lead one: teach their minds, spark their ideas, answer their prayers. The others have no god.", 13, C_MUTED)
+    t2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    t2.custom_minimum_size = Vector2(300, 0)
+    t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    v.add_child(t2)
+    var about := ["Fish and sand. Quick to fishing spears and boats.", "Deep forest. Wood for homes, baskets and tools.", "Hills of stone. Tools, granaries and metal."]
+    for k in sim.tribes.size():
+        var kk: int = k
+        var t: Dictionary = sim.tribes[k]
+        var b := _button("%s\n%s" % [t.name, about[k % 3]], func(): _choose(kk))
+        b.custom_minimum_size = Vector2(300, 58)
+        b.add_theme_font_size_override("font_size", 14)
+        b.add_theme_color_override("font_color", (t.color as Color).lightened(0.35))
+        v.add_child(b)
+
+
+func _choose(k: int) -> void:
+    _show_banner(sim.choose(k))
+    if choice_panel != null:
+        choice_panel.queue_free()
+    choice_panel = PanelContainer.new()
+    choice_panel.visible = false
+    ui_root.add_child(choice_panel)
+    _fly_to_tribe(k)
+    _haptic(30)
+
+
+func _show_end() -> void:
+    var won: bool = sim.winner == sim.chosen
+    end_panel = PanelContainer.new()
+    end_panel.add_theme_stylebox_override("panel", _panel_style(0.94, 26, Color(1.0, 0.84, 0.45, 0.9)))
+    end_panel.anchor_left = 0.5
+    end_panel.anchor_right = 0.5
+    end_panel.anchor_top = 0.5
+    end_panel.anchor_bottom = 0.5
+    end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    ui_root.add_child(end_panel)
+    var v := VBoxContainer.new()
+    v.add_theme_constant_override("separation", 8)
+    end_panel.add_child(v)
+    end_title = _label("Victory" if won else "The race is lost", 32, C_GOLD if won else Color(0.95, 0.7, 0.6))
+    end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    v.add_child(end_title)
+    var mine: Dictionary = sim.tribes[maxi(sim.chosen, 0)]
+    var inventors: Array = []
+    for q in sim.people:
+        if q.tribe == mine.id and q.discoveries.size() > 0:
+            inventors.append("%s (%s)" % [q.name, ", ".join(q.discoveries)])
+    end_label = _label("%s\n\nDay %d · %d ideas · %d sparks on the island · %d people alive\nYour inventors: %s" % [
+        ("Your people reached the Age of Legends first." if won else "The %s reached the Age of Legends first. Your people know %d of %d ideas." % [sim.tribes[sim.winner].name, mine.tech.size(), Sim.TECHS.size()]),
+        sim.day(), mine.tech.size(), sim.sparks_total, sim.alive_in(mine.id).size(), ", ".join(inventors.slice(0, 6)) if not inventors.is_empty() else "none yet"], 14, C_TEXT)
+    end_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    end_label.custom_minimum_size = Vector2(310, 0)
+    v.add_child(end_label)
+    var row := HBoxContainer.new()
+    v.add_child(row)
+    var b1 := _button("New island", func(): get_tree().reload_current_scene())
+    b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(b1)
+    var b2 := _button("Keep playing", func(): end_panel.visible = false)
+    b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row.add_child(b2)
+    audio.play("cheer" if won else "deny", -2.0)
+    _haptic(80 if won else 40)
+
+
 # ---------------------------------------------------------------- breakthroughs and omens
 func _celebrate(dt: float) -> void:
     # one breakthrough at a time: the world slows, the camera flies to the inventor, a pillar of light and a card
@@ -2620,13 +3585,22 @@ func _celebrate(dt: float) -> void:
         var b: Dictionary = bt_queue.pop_front()
         var tk: int = int(b.tribe)
         var col: Color = sim.tribes[tk].color
-        bt_kicker.text = "FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH"
+        var rival: bool = sim.chosen >= 0 and tk != sim.chosen
+        var kind: String = b.get("kind", "idea")
+        var kick := {"mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
+        bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else (kick[kind] if kick.has(kind) else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH")))
+        bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
-        bt_sub.text = "%s of the %s" % [b.who, sim.short_name(tk)]
+        bt_sub.text = ("%s of the %s" % [b.who, sim.short_name(tk)]) if String(b.who) != "" else "The %s" % sim.display_name(tk)
         bt_sub.add_theme_color_override("font_color", col.lightened(0.35))
         bt_desc.text = String(b.desc)
-        if b.age_up:
+        if kind != "idea":
+            bt_age.text = "+8 faith"
+        elif b.age_up:
             bt_age.text = "The %s enter the %s" % [sim.short_name(tk), b.age_name]
+        elif rival:
+            var mine: Dictionary = sim.tribes[sim.chosen]
+            bt_age.text = "Your people know %d ideas, they know %d" % [mine.tech.size(), sim.tribes[tk].tech.size()]
         else:
             bt_age.text = "+%d faith" % (20 if b.first else 12)
         bt_panel.visible = true
@@ -2636,9 +3610,14 @@ func _celebrate(dt: float) -> void:
         var tw := create_tween().set_parallel(true)
         tw.tween_property(bt_panel, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
         tw.tween_property(bt_panel, "modulate:a", 1.0, 0.3)
-        bt_t = 5.5
-        slow_t = 2.6
+        bt_t = 3.2 if rival else 5.5
+        slow_t = 0.0 if rival else 2.6
         var pos := Vector3(float(b.x), sim.height_at(float(b.x), float(b.z)), float(b.z))
+        if rival:
+            # a rival's breakthrough is news, not a celebration: no camera flight, a warning tone
+            audio.play("deny", -6.0, 0.8)
+            _haptic(20)
+            return
         target = Vector3(pos.x, 0, pos.z)
         dist = 18.0
         pitch = 0.5

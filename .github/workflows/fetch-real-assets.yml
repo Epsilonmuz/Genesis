@@ -1,0 +1,67 @@
+name: Fetch realistic assets (Poly Haven, CC0)
+
+# Downloads photo-scanned CC0 textures, sky and light models from Poly Haven into civ/assets/real
+# and commits them to the branch. Models heavier than the phone budget are skipped and reported.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev-real*']
+    paths: ['.github/workflows/fetch-real-assets.yml', '.github/real-assets.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          set -u
+          D=civ/assets/real
+          mkdir -p $D/textures $D/models $D/sky
+          api() { curl -fsS --retry 3 "https://api.polyhaven.com/files/$1"; }
+          tex() {
+            local id=$1 j
+            j=$(api "$id") || { echo "MISS texture $id"; return; }
+            for k in Diffuse nor_gl; do
+              u=$(echo "$j" | jq -r --arg k "$k" '.[$k]["1k"].jpg.url // empty')
+              [ -n "$u" ] && curl -fsSL --retry 3 "$u" -o "$D/textures/${id}_${k}.jpg"
+            done
+            echo "OK texture $id"
+          }
+          model() {
+            local id=$1 max=$2 j g total
+            j=$(api "$id") || { echo "MISS model $id"; return; }
+            g=$(echo "$j" | jq -r '.gltf["1k"].gltf.url // empty')
+            [ -z "$g" ] && { echo "MISS model $id (no gltf)"; return; }
+            total=$(echo "$j" | jq '[.gltf["1k"].gltf.include[].size] | add')
+            if [ "$total" -gt "$max" ]; then echo "SKIP model $id: $total bytes"; return; fi
+            mkdir -p "$D/models/$id"
+            curl -fsSL --retry 3 "$g" -o "$D/models/$id/$id.gltf"
+            echo "$j" | jq -r '.gltf["1k"].gltf.include | to_entries[] | "\(.key) \(.value.url)"' | while read -r rel url; do
+              mkdir -p "$D/models/$id/$(dirname "$rel")"
+              curl -fsSL --retry 3 "$url" -o "$D/models/$id/$rel"
+            done
+            echo "OK model $id: $total bytes"
+          }
+          sky() {
+            local id=$1 j u
+            j=$(api "$id") || { echo "MISS sky $id"; return; }
+            u=$(echo "$j" | jq -r '.hdri["2k"].hdr.url // empty')
+            [ -n "$u" ] && curl -fsSL --retry 3 "$u" -o "$D/sky/$id.hdr" && echo "OK sky $id"
+          }
+          # only what the game needs next (listed in .github/real-assets.txt): kind id
+          while read -r kind id; do
+            case "$kind" in tex) tex "$id";; model) model "$id" 12000000;; sky) sky "$id";; esac
+          done < .github/real-assets.txt
+          du -sh $D/* || true
+          find $D -type f | wc -l
+      - name: Commit
+        run: |
+          git config user.name "genesis-bot"
+          git config user.email "genesis-bot@users.noreply.github.com"
+          git add civ/assets/real
+          git commit -m "Realistic assets from Poly Haven (CC0)" || echo "nothing new"
+          git push

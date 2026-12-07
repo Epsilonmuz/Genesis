@@ -180,6 +180,70 @@ func _initialize() -> void:
     for t in sim.tribes:
         print("STAT %s: %s, inspiration %.0f of %.0f, %s" % [t.name, sim.age_name(t), t.insp, sim.idea_cost(t), sim.idea_hint(t)])
     check(sim.breakthroughs.size() >= 2, "breakthroughs happen and are queued for the celebration")
+    print("STAT sparks in 30 days: %d" % sim.sparks_total)
+    check(sim.sparks_total >= 3, "minds make sparks: small inventions from their own practice")
+    # the new kinds of breakthrough over 30 days
+    var minds_n := 0
+    var culture_max := 0
+    for t in sim.tribes:
+        minds_n += t.minds.size()
+        culture_max = maxi(culture_max, int(t.clevel))
+        print("STAT %s: minds %s, culture %d (%.0f), cave %s, far island %s, own name '%s'" % [t.name, str(t.minds.keys()), t.clevel, t.culture, t.cave, t.isle, t.own])
+    print("STAT relations %s, expeditions under way %d" % [str(sim.relation), sim.expeditions.size()])
+    check(minds_n >= 2, "minds grow into new ways of thinking (mind breakthroughs)")
+    check(culture_max >= 2, "tribes climb the culture ladder")
+    # secrets: only the player can cause them
+    var sg = Sim.new()
+    sg.generate(31)
+    sg.choose(0)
+    for i in 200:
+        sg.step(0.1)
+    sg.faith = 100.0
+    var g0 = sg.alive_in(0)[0]
+    sg.time = Sim.DAY * 2.0 + Sim.DAY * 0.05   # dawn
+    for i in 3:
+        g0.intent = 0
+        sg.praise(g0, 1.0)
+    check(sg.tribes[0].secrets.has("dawn"), "praising a gatherer three times at dawn reveals a secret")
+    for i in 3:
+        var sp = sg.alive_in(0)[i]
+        sp.sick = 20.0
+        sg.faith = 100.0
+        sg.bless(sp)
+    check(sg.tribes[0].secrets.has("herbs"), "healing three fevers reveals herbal lore")
+    # a raid on a well-stocked camp, then walls stop the next
+    var rg = Sim.new()
+    rg.generate(32)
+    for i in 100:
+        rg.step(0.1)
+    rg.tribes[0].stock[0] = 0.0
+    rg.tribes[1].stock[0] = 60.0
+    rg.time = Sim.DAY * 3.0 + Sim.DAY * 0.9
+    var raided := false
+    for i in 40:
+        rg._rivalry()
+        if float(rg.tribes[1].stock[0]) < 60.0 or float(rg.tribes[2].stock[0]) < 0.0:
+            raided = true
+            break
+    check(raided or rg.tribes[2].raided, "hungry tribes raid a rich neighbour at night")
+    var race = Sim.new()
+    race.generate(777)
+    race.choose(1)
+    var only_mine := true
+    var days_to_end := -1.0
+    for i in 60 * 60 * 15:
+        race.step(0.1)
+        for pr in race.prayers:
+            if pr.tribe != 1:
+                only_mine = false
+        if race.ended:
+            days_to_end = race.time / Sim.DAY
+            break
+    print("STAT race: winner %s after %.1f days, %d sparks" % [race.short_name(race.winner) if race.winner >= 0 else "none", days_to_end, race.sparks_total])
+    for t in race.tribes:
+        print("STAT race %s: %d ideas %s, pop %d, %s" % [t.name, t.tech.size(), str(t.tech.keys()), race.alive_in(t.id).size(), race.idea_hint(t)])
+    check(only_mine, "once you lead a tribe, only your people pray to you")
+    check(race.ended and race.winner >= 0, "the race to the Age of Legends ends within 90 days")
     check(not sim.omen.is_empty(), "omens strike the island (last: %s)" % str(sim.omen.get("kind", "none")))
     var h = Sim.new()
     h.generate(4242)

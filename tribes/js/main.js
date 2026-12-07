@@ -1,6 +1,6 @@
 // Genesis Tribes: the game. Ties the simulation, the 3D world, the people, sound and the interface together.
 import * as THREE from 'three';
-import { Sim, DAY, INTENTS, COST, GOALS, RES_NAMES, SKILL_NAMES } from './sim.js';
+import { Sim, DAY, INTENTS, COST, GOALS, RES_NAMES, SKILL_NAMES, TECHS } from './sim.js';
 const buzz = (ms) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no vibration here */ } };
 import { World } from './world.js';
 import { Assets, IslandView, PeopleView } from './models.js';
@@ -22,6 +22,7 @@ const seed = parseInt(params.get('seed'), 10) || (Date.now() % 100000);
 sim.generate(seed);
 sim.time = DAY * 0.1; // begin in the early morning
 // ?days=N skips ahead to preview a later island; the latest breakthrough is still celebrated
+if (!params.get('days')) setTimeout(chooseScreen, 1200); else sim.choose(0);
 if (params.get('days')) { while (sim.time < DAY * (0.1 + +params.get('days'))) sim.step(0.1); sim.breakthroughs.splice(0, sim.breakthroughs.length - 1); sim.faith = Math.max(sim.faith, 60); }
 console.log('island seed', seed);
 
@@ -240,7 +241,7 @@ function updateHud() {
   $('tribes').innerHTML = sim.tribes.map((t) => {
     const pop = sim.aliveIn(t.id), sick = pop.filter((q) => q.sick > 0).length;
     const flags = (sim.time < t.droughtUntil ? ' <b>drought</b>' : '') + (sick ? ' <b>fever</b>' : '');
-    return `<button class="card glass" data-t="${t.id}" style="--tc:${t.color}"><span class="n">${sim.shortName(t.id)} ${pop.length} <small>· ${sim.ageName(t).replace('Age of ', '')}</small></span>`
+    return `<button class="card glass" data-t="${t.id}" style="--tc:${t.color}"><span class="n">${t.id === sim.chosen ? 'You: ' : ''}${sim.shortName(t.id)} ${pop.length} <small>· ${sim.ageName(t).replace('Age of ', '')}</small></span>`
       + `<span class="p"><i style="width:${Math.round(sim.ideaProgress(t) * 100)}%"></i></span><span class="h">${sim.ideaHint(t)}</span>`
       + `<span class="s">🍓${Math.floor(t.stock[0])} 🪵${Math.floor(t.stock[1])} 🪨${Math.floor(t.stock[2])}${flags}</span></button>`;
   }).join('');
@@ -256,7 +257,7 @@ function updateHud() {
     const n = innerWidth < 820 ? 2 : 4;
     const shown = sim.events.filter((e) => !/ pray for |^Breakthrough!|^New power/.test(e.text)).slice(-n);
     $('feed').innerHTML = shown.map((e) => {
-      const gold = /^Goal reached| enter the Age/.test(e.text);
+      const gold = /^Goal reached| enter the Age|^Spark!/.test(e.text);
       return `<div class="${gold ? 'gold' : ''}" style="color:${e.tribe >= 0 ? sim.tribes[e.tribe].color : '#e8f0f6'}">${e.text.replace('Goal reached:', 'Quest done:')}</div>`;
     }).join('');
   }
@@ -309,9 +310,28 @@ function celebrate(dt) {
     audio.chime('discover'); audio.play('choir', 0.5); audio.play('cheer', 0.35);
     buzz([40, 120, 90]);
   }
+  checkEnd();
   if (sim.omen && sim.omen.until !== omenSeen) { omenSeen = sim.omen.until; banner(sim.omen.text); bannerT = 6; buzz(30); }
 }
 $('bt').addEventListener('pointerdown', (e) => { e.stopPropagation(); btT = Math.min(btT, 0.3); });
+
+// ---------------------------------------------------------------- choose your people; the end of the race
+let endShown = false;
+function chooseScreen() {
+  const about = ['Fish and sand. Quick to fishing spears and boats.', 'Deep forest. Wood for homes, baskets and tools.', 'Hills of stone. Tools, granaries and metal.'];
+  modal('Choose your people', '<p class="muted">Three tribes race to the Age of Legends. Lead one: teach their minds, spark their ideas, answer their prayers. The others have no god.</p>',
+    sim.tribes.map((t) => [`${t.name} · ${about[t.id % 3]}`, () => { banner(sim.choose(t.id)); cam.target.set(t.cx, 0, t.cz); cam.goal = Math.min(cam.goal, 30); cam.intro = false; buzz(30); }]));
+}
+function checkEnd() {
+  if (!sim.ended || endShown || btQueue.length || btT > 0) return;
+  endShown = true;
+  const won = sim.winner === sim.chosen, mine = sim.tribes[Math.max(sim.chosen, 0)];
+  const inv = sim.people.filter((q) => q.tribe === mine.id && q.discoveries.length).slice(0, 6).map((q) => `${q.name} (${q.discoveries.join(', ')})`);
+  modal(won ? 'Victory' : 'The race is lost', `<p>${won ? 'Your people reached the Age of Legends first.' : `The ${sim.tribes[sim.winner].name} reached the Age of Legends first. Your people know ${mine.tech.size} of ${TECHS.length} ideas.`}</p>
+    <p class="muted">Day ${sim.day()} · ${mine.tech.size} ideas · ${sim.sparksTotal} sparks on the island · ${sim.aliveIn(mine.id).length} people alive</p><p>Your inventors: ${inv.join(', ') || 'none yet'}</p>`,
+    [['New island', () => { const u = new URL(location.href); u.searchParams.delete('seed'); u.searchParams.delete('days'); location.href = u.toString(); }], ['Keep playing']]);
+  audio.play(won ? 'cheer' : 'thunder', 0.6); buzz(won ? 80 : 40);
+}
 
 function modal(title, html, buttons) {
   $('mTitle').textContent = title; $('mBody').innerHTML = html;
@@ -358,6 +378,7 @@ function drainCues() {
       case 'bless': audio.chime('bless'); fx.sparkle(pos.x, pos.y, pos.z, [0.6, 1, 0.8]); break;
       case 'deny': audio.chime('deny'); break;
       case 'milestone': audio.chime('milestone'); fx.sparkle(pos.x, pos.y, pos.z, [0.6, 0.85, 1], 24); break;
+      case 'spark': audio.chime('discover'); fx.sparkle(pos.x, pos.y + 1.6, pos.z, [1, 0.92, 0.5], 40); buzz(15); break;
       case 'meet': fx.sparkle(pos.x, pos.y, pos.z, [0.9, 0.9, 1], 20); if (d < 40) audio.chime('milestone'); break;
       case 'inspire': audio.chime('discover'); fx.sparkle(pos.x, pos.y, pos.z, [1, 0.9, 0.4], 50); buzz(25); break;
       case 'feast': audio.play('cheer', 0.6); audio.chime('answered'); people.cheerNear(pos.x, pos.z, 5, now); for (let i = 0; i < 5; i++) fx.sparkle(pos.x + (Math.random() - 0.5) * 6, pos.y, pos.z + (Math.random() - 0.5) * 6, [[1, 0.6, 0.3], [1, 0.9, 0.4], [0.9, 0.5, 1]][i % 3], 40); buzz(30); break;

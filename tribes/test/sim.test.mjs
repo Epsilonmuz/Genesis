@@ -1,5 +1,5 @@
 // Checks for the Genesis Tribes simulation. Run: node tribes/test/sim.test.mjs
-import { Sim, W, FOOD, WOOD, STONE, ORE, FISH, B_WATER, INTENTS } from '../js/sim.js';
+import { DAY, Sim, W, FOOD, WOOD, STONE, ORE, FISH, B_WATER, INTENTS } from '../js/sim.js';
 import { Brain } from '../js/brain.js';
 
 let fails = 0;
@@ -91,6 +91,14 @@ while (w30.time < 60 * 30) w30.step(0.1);
 console.log('STAT breakthroughs in 30 days: ' + w30.breakthroughs.map((b) => `${b.name} (${w30.shortName(b.tribe)})`).join(' | '));
 check(w30.breakthroughs.length >= 2, 'breakthroughs happen and are queued for the celebration');
 check(!!w30.omen, 'omens strike the island');
+console.log('STAT sparks in 30 days: ' + w30.sparksTotal);
+check(w30.sparksTotal >= 3, 'minds make sparks: small inventions from their own practice');
+const race = new Sim(); race.generate(777); race.choose(1);
+let onlyMine = true;
+for (let i = 0; i < 60 * 60 * 10 && !race.ended; i++) { race.step(0.1); if (race.prayers.some((p) => p.tribe !== 1)) onlyMine = false; }
+console.log(`STAT race: winner ${race.winner >= 0 ? race.shortName(race.winner) : 'none'} after ${(race.time / DAY).toFixed(1)} days, ${race.sparksTotal} sparks`);
+check(onlyMine, 'once you lead a tribe, only your people pray to you');
+check(race.ended && race.winner >= 0, 'the race to the Age of Legends ends within 60 days');
 check(w30.tribes.every((t) => w30.aliveIn(t.id).length > 0), 'no tribe stays extinct: settlers rebuild an empty camp');
 g.faith = 0;
 const n0 = g.nodes.length;
