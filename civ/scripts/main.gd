@@ -666,7 +666,7 @@ func _person_node(pp) -> Node3D:
 
 
 func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
-    var ap = n.get_meta("ap", null)
+    var ap = n.get_meta("ap") if n.has_meta("ap") else null
     var want := "Idle"
     if cheer.has(pp.id) and tnow < float(cheer[pp.id]):
         want = "Cheer"
@@ -689,7 +689,7 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
             player.play(want, 0.25)
             n.set_meta("anim", want)
         player.speed_scale = clampf(speed, 0.0, 2.5)
-    var axe = n.get_meta("axe", null)
+    var axe = n.get_meta("axe") if n.has_meta("axe") else null
     if axe != null:
         (axe as Node3D).visible = pp.intent == 1 and pp.working
     var idea: Label3D = n.get_node("Idea")
