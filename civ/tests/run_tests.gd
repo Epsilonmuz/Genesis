@@ -170,6 +170,7 @@ func _initialize() -> void:
     # every sound can be synthesised, has a sensible length and is not silent or clipped flat
     var au = load("res://scripts/audio.gd").new()
     au.jobs = []
+    au.use_files = false
     var names: Array = ["ocean", "pad_day", "click", "chop", "mine", "rustle", "splash", "bird0", "bird1", "bird2",
         "p0", "p9", "wind", "pad_night", "fire", "crickets", "rain", "prayer", "answered", "praise", "scold", "whisper",
         "born", "death", "discover", "goal", "hut", "bloom", "grove", "rumble", "thunder", "deny", "bless"]

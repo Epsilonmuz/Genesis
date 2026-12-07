@@ -433,7 +433,7 @@ func _sync_resources() -> void:
             else:
                 xf["stump"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(2.1, 2.1, 2.1)), Vector3(nd.x, h0 - 0.05, nd.z)))
         elif t == Sim.STONE:
-            var sc2 := 4.2 * (0.45 + 0.55 * full)
+            var sc2 := 2.6 * (0.45 + 0.55 * full)
             xf[["rockA", "rockC", "rockE"][i % 3]].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc2, sc2 * 1.4, sc2)), Vector3(nd.x, h0 - 0.02, nd.z)))
         elif t == Sim.FOOD:
             var sc3 := 0.35 + 0.65 * full
@@ -1206,13 +1206,15 @@ func _sounds(dt: float) -> void:
             "prayer":
                 audio.play("prayer", -6.0)
             "answered":
-                audio.play("answered", -2.0)
+                audio.play("answered", -4.0)
+                audio.play("cheer", -6.0)
                 _cheer_near(pos, 2.5)
                 _sparkle(pos, Color(1.0, 0.85, 0.4))
             "forgotten":
                 audio.play("death", -10.0, 0.8)
             "goal":
                 audio.play("goal", -1.0)
+                audio.play("cheer", -10.0)
             "praise":
                 audio.play("praise", -3.0)
                 if selected_id >= 0:
