@@ -1190,7 +1190,7 @@ func _pm(key: String, size: Vector3) -> Mesh:
     return m
 
 
-func _mpart(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, nm := "") -> MeshInstance3D:
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, nm := "") -> MeshInstance3D:
     var mi := MeshInstance3D.new()
     mi.mesh = mesh
     mi.material_override = mat
@@ -1719,7 +1719,7 @@ func _rmat(name: String, scale := 1.0, tint := Color.WHITE) -> StandardMaterial3
     return m
 
 
-func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+func _mpart(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
     var mi := MeshInstance3D.new()
     mi.mesh = mesh
     mi.material_override = mat
