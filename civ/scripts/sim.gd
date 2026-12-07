@@ -31,7 +31,15 @@ const TECHS := [
     {"id": "granary", "name": "Granary", "desc": "Stored food no longer spoils."},
     {"id": "farming", "name": "Farming", "desc": "Berries near home regrow three times faster."},
     {"id": "metal", "name": "Metalwork", "desc": "Ore tools make every gathering 40% faster."},
+    {"id": "boats", "name": "Boats", "desc": "Fishers paddle out to richer water: fishing 50% better."},
+    {"id": "medicine", "name": "Medicine", "desc": "Herbs cure fevers, the starving hold on longer and children live longer."},
+    {"id": "writing", "name": "Writing", "desc": "Stories outlive their tellers: children learn twice as fast by the fire and ideas come quicker."},
 ]
+# a tribe's age follows how many ideas it knows
+const AGES := [[0, "Age of Wanderers"], [1, "Age of Fire"], [3, "Age of Tools"], [5, "Age of Harvest"], [7, "Age of Metal"], [9, "Age of Legends"]]
+const REQ := {"fire": "gather 15 wood", "tools": "gather 12 stone and 12 wood", "baskets": "gather 30 wood", "spears": "catch 12 fish",
+    "granary": "know Stone tools and gather 25 stone", "farming": "gather 40 food and grow skilled foragers", "metal": "know Stone tools and store 6 ore",
+    "boats": "know Fishing spears, catch 25 fish and gather 40 wood", "medicine": "know Fire, gather 60 food and have an elder", "writing": "know five ideas"}
 
 # a human life, in days: baby, child, teenager, adult, elder
 const STAGES := ["baby", "child", "teenager", "adult", "elder"]
@@ -41,7 +49,7 @@ const IMITATE := [0.0, 0.55, 0.2, 0.05, 0.05]      # how often each stage copies
 const FIRST_GATHER := ["Picked their first berries", "Cut their first tree", "Broke their first stone", "Found their first ore", "Caught their first fish"]
 const SKILL_NAMES := ["foraging", "woodcutting", "stoneworking", "fishing"]
 const TASK_T := [14.0, 14.0, 14.0, 14.0, 10.0, 12.0, 4.0]   # how long a person sticks with each intent at most
-const COST := {"food": 8.0, "forest": 10.0, "stone": 10.0, "rain": 15.0, "lightning": 12.0, "bless": 5.0, "whisper": 2.0, "praise": 0.0, "scold": 0.0}
+const COST := {"food": 8.0, "forest": 10.0, "stone": 10.0, "rain": 15.0, "lightning": 12.0, "bless": 5.0, "whisper": 2.0, "inspire": 12.0, "feast": 15.0, "praise": 0.0, "scold": 0.0}
 const FAITH_MAX := 120.0
 const GOALS := [
     {"id": "look", "text": "Tap a person to see their mind"},
@@ -49,17 +57,20 @@ const GOALS := [
     {"id": "pray", "text": "Answer a tribe's prayer"},
     {"id": "whisper", "text": "Whisper an idea to someone"},
     {"id": "follow", "text": "Follow a life: tap someone, then Follow life"},
+    {"id": "fire", "text": "A tribe has its first breakthrough: fire"},
     {"id": "love", "text": "Two people fall in love"},
-    {"id": "fire", "text": "A tribe discovers fire"},
+    {"id": "inspire", "text": "Inspire someone with a new idea"},
     {"id": "born", "text": "A child is born"},
     {"id": "hut", "text": "A tribe builds a new hut"},
     {"id": "pray5", "text": "Answer five prayers"},
+    {"id": "age", "text": "A tribe reaches the Age of Tools"},
+    {"id": "feast", "text": "Hold a feast at a camp"},
     {"id": "skill", "text": "Someone masters a skill (60%)"},
     {"id": "story", "text": "A life story reaches 15 milestones"},
     {"id": "pop30", "text": "The island reaches 30 people"},
     {"id": "gen3", "text": "A child of the third generation"},
     {"id": "ideas3", "text": "Every tribe knows three ideas"},
-    {"id": "all", "text": "One tribe knows all seven ideas"},
+    {"id": "all", "text": "One tribe knows every idea"},
 ]
 
 class Person:
@@ -114,6 +125,9 @@ class Person:
     var cool_until := 0.0      # a couple waits a while between children
     var epitaph := ""
     var social_t := 0.0
+    var sick := 0.0            # days of fever left (in seconds)
+    var sick_fatal := false
+    var inspired := 0.0        # the god gave them an idea: they lead the next breakthrough
 
 var rng := RandomNumberGenerator.new()
 var seed_value := 0
@@ -149,6 +163,14 @@ var huts_dirty := true
 var followed := -1             # the life the player follows: their milestones are announced
 var life_feed: Array = []      # milestone texts for the view to show
 var loves := 0
+var breakthroughs: Array = []  # discoveries for the view to celebrate: {tribe, id, name, desc, who, who_id, x, z, first, age_up, age_name}
+var omen := {}                 # the latest omen: {kind, text, tribe, until}
+var storm_until := 0.0
+var _strike_t := 0.0
+var _omen_t := 0.0
+var _next_omen := DAY * 1.5
+var _meet_t := 0.0
+var _met := {}
 
 const SYL := [["ka", "lo", "mi", "ra", "nu", "te", "sa", "vo"], ["bri", "ol", "an", "fe", "dur", "wyn", "ev", "ty"], ["zo", "ark", "ul", "ix", "ma", "gor", "eth", "pa"]]
 
@@ -324,7 +346,7 @@ func _make_tribes() -> void:
                 best = Vector2(xx + 0.5, zz + 0.5)
         homes.append(best)
         var tribe := {"id": k, "name": names[k], "color": cols[k], "cx": best.x, "cz": best.y,
-            "stock": [6.0, 4.0, 0.0, 0.0], "tech": {}, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
+            "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
         tribes.append(tribe)
         for i in 6:
             var pp := _new_person(k, null, null)
@@ -345,6 +367,8 @@ func _new_person(tk: int, a, b) -> Person:
     pp.z = t.cz + rng.randf_range(-1.5, 1.5)
     pp.hd = rng.randf() * TAU
     pp.life = rng.randf_range(17.0, 23.0)
+    if tribes[tk].tech.has("medicine"):
+        pp.life += 2.5
     pp.brain = Brain.new()
     var syl: Array = SYL[tk]
     pp.name = (syl[rng.randi() % syl.size()] + syl[rng.randi() % syl.size()]).capitalize()
@@ -493,6 +517,8 @@ func _epitaph(pp: Person, why: String) -> String:
     parts.append("%s of the %s lived %d days" % [pp.name, short_name(pp.tribe), int(pp.age)])
     if why == "starved":
         parts[0] += " and died of hunger"
+    elif why == "fever":
+        parts[0] += " and died of a fever"
     if pp.kids > 0:
         parts.append("raised %d %s%s" % [pp.kids, "child" if pp.kids == 1 else "children", (" and saw %d grandchildren" % pp.grandkids) if pp.grandkids > 0 else ""])
     var bs := 0
@@ -600,12 +626,18 @@ func step(dt: float) -> void:
             t.stock[FOOD] *= (1.0 - 0.0015 * dt)
     # regrowth
     var boost := 5.0 if time < rain_until else 1.0
+    for t in tribes:
+        if time < rain_until:
+            t.drought_until = minf(t.drought_until, time)
     for nd in nodes:
         if nd.rg > 0.0 and nd.amt < nd.max:
             var g: float = nd.rg * boost
             if nd.t == FOOD:
                 for t in tribes:
-                    if t.tech.has("farming") and Vector2(nd.x - t.cx, nd.z - t.cz).length() < 14.0:
+                    var near_home: bool = absf(nd.x - t.cx) < 14.0 and absf(nd.z - t.cz) < 14.0
+                    if near_home and time < t.drought_until:
+                        g = 0.0
+                    elif t.tech.has("farming") and near_home and Vector2(nd.x - t.cx, nd.z - t.cz).length() < 14.0:
                         g *= 3.0
             nd.amt = minf(nd.max, nd.amt + g * dt)
     for pp in people:
@@ -635,6 +667,20 @@ func step(dt: float) -> void:
         _tech_t = 0.0
         _discover()
         _build()
+    _meet_t += dt
+    if _meet_t > 5.0:
+        _meet_t = 0.0
+        _meetings()
+    _omen_t += dt
+    if _omen_t > _next_omen:
+        _omen_t = 0.0
+        _next_omen = DAY * rng.randf_range(1.0, 1.6)
+        _omen()
+    if time < storm_until:
+        _strike_t -= dt
+        if _strike_t <= 0.0:
+            _strike_t = rng.randf_range(4.0, 8.0)
+            _storm_strike()
 
 
 func _tech_mult(t: Dictionary, kind: int) -> float:
@@ -643,6 +689,8 @@ func _tech_mult(t: Dictionary, kind: int) -> float:
         m *= 1.5
     if kind == FISH and t.tech.has("spears"):
         m *= 2.0
+    if kind == FISH and t.tech.has("boats"):
+        m *= 1.5
     if t.tech.has("metal"):
         m *= 1.4
     return m
@@ -695,6 +743,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     var t: Dictionary = tribes[pp.tribe]
     pp.working = false
     pp.whispered = maxf(0.0, pp.whispered - dt)
+    pp.inspired = maxf(0.0, pp.inspired - dt)
     pp.age += dt / DAY
     var stg := stage(pp)
     pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt)
@@ -704,9 +753,21 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         pp.reward -= 0.05 * dt
     else:
         pp.starving = maxf(0.0, pp.starving - dt)
-    if pp.starving > 25.0 or pp.age > pp.life:
-        _die(pp, "starved" if pp.starving > 25.0 else "old age")
+    var hold := 35.0 if t.tech.has("medicine") else 25.0
+    if pp.starving > hold or pp.age > pp.life:
+        _die(pp, "starved" if pp.starving > hold else "old age")
         return
+    if pp.sick > 0.0:
+        # a fever: weak and slow; it passes, or it kills unless the god heals them or the tribe knows medicine
+        pp.sick -= dt * (3.0 if t.tech.has("medicine") else 1.0)
+        pp.energy = maxf(0.05, pp.energy - 0.012 * dt)
+        pp.mood = maxf(-1.0, pp.mood - 0.01 * dt)
+        if pp.sick <= 0.0:
+            pp.sick = 0.0
+            if pp.sick_fatal and not t.tech.has("medicine"):
+                _die(pp, "fever")
+                return
+            mile(pp, "recovered", "Survived a fever")
     _social(pp, dt)
     if stg != pp.stage_seen:
         pp.stage_seen = stg
@@ -893,7 +954,7 @@ func _teach(pp: Person, dt: float) -> void:
                 if q.skills[s] > pp.skills[s]:
                     pp.skills[s] += (q.skills[s] - pp.skills[s]) * 0.02 * dt
             if stage(q) == 4 or q.brain.learned_total > pp.brain.learned_total * 2.0:
-                pp.brain.hear(q.brain, (0.012 if stage(q) == 4 else 0.004) * dt)
+                pp.brain.hear(q.brain, (0.012 if stage(q) == 4 else 0.004) * dt * (2.0 if t.tech.has("writing") else 1.0))
                 if not q.told.has(pp.id):
                     q.told[pp.id] = true
                     mile(q, "tell", "Told stories to %s by the fire" % pp.name)
@@ -930,9 +991,11 @@ func _die(pp: Person, why: String) -> void:
     deaths += 1
     tribes[pp.tribe].died += 1
     pp.epitaph = _epitaph(pp, why)
-    mile(pp, "", "Died %s at %d" % ["of hunger" if why == "starved" else "of old age", int(pp.age)])
+    mile(pp, "", "Died %s at %d" % [{"starved": "of hunger", "fever": "of a fever"}.get(why, "of old age"), int(pp.age)])
     if why == "starved":
         log_event("%s of the %s starved." % [pp.name, short_name(pp.tribe)], pp.tribe)
+    elif why == "fever":
+        log_event("%s of the %s died of the fever." % [pp.name, short_name(pp.tribe)], pp.tribe)
     elif pp.kids >= 3 or pp.discoveries.size() > 0 or pp.id == followed:
         log_event(pp.epitaph, pp.tribe)
     if pp.id == followed:
@@ -964,13 +1027,16 @@ func _births() -> void:
             else:
                 single.append(q)
         if couples.is_empty():
-            if single.size() >= 2:
+            # love takes time: nobody pairs up on their first day, and at first only good friends do
+            if single.size() >= 2 and time > DAY * 1.2:
                 var a0 = single[rng.randi() % single.size()]
                 var best = null
                 var bs := -1.0
                 for q in single:
                     if q != a0 and q.id != a0.mom and q.id != a0.dad and q.mom != a0.id and q.dad != a0.id and not (q.mom >= 0 and q.mom == a0.mom):
                         var f: float = float(a0.friends.get(q.id, 0.0)) + rng.randf() * 5.0
+                        if f < 12.0 and time < DAY * 3.0:
+                            continue
                         if f > bs:
                             bs = f
                             best = q
@@ -987,8 +1053,8 @@ func _births() -> void:
         var cp: Array = couples[rng.randi() % couples.size()]
         var a = cp[0]
         var b = cp[1]
-        a.cool_until = time + DAY * 0.6
-        b.cool_until = time + DAY * 0.6
+        a.cool_until = time + DAY * 0.9
+        b.cool_until = time + DAY * 0.9
         var c := _new_person(t.id, a, b)
         c.age = 0.0
         people.append(c)
@@ -1014,31 +1080,226 @@ func _births() -> void:
         people = keep
 
 
+# ---- breakthroughs: each tribe builds up inspiration; when it is full and an idea is within reach, they discover it
+func idea_cost(t: Dictionary) -> float:
+    return 30.0 + 20.0 * float(t.tech.size())
+
+
+func age_index(t: Dictionary) -> int:
+    var n: int = t.tech.size()
+    var a := 0
+    for i in AGES.size():
+        if n >= int(AGES[i][0]):
+            a = i
+    return a
+
+
+func age_name(t: Dictionary) -> String:
+    return AGES[age_index(t)][1]
+
+
+func island_ideas() -> int:
+    var n := 0
+    for t in tribes:
+        n += t.tech.size()
+    return n
+
+
+func unlocked(kind: String) -> bool:
+    if kind == "inspire":
+        return island_ideas() >= 1
+    if kind == "feast":
+        return island_ideas() >= 3
+    return true
+
+
+func next_idea(t: Dictionary) -> String:
+    var pop := alive_in(t.id)
+    if pop.is_empty():
+        return ""
+    for tech in TECHS:
+        if not t.tech.has(tech.id) and _can(t, tech.id, pop):
+            return tech.id
+    return ""
+
+
+func tech_name(id: String) -> String:
+    for tech in TECHS:
+        if tech.id == id:
+            return tech.name
+    return id
+
+
+func idea_hint(t: Dictionary) -> String:
+    # what the tribe is working toward, for the interface
+    var nx := next_idea(t)
+    if nx != "":
+        return "Next: %s" % tech_name(nx)
+    for tech in TECHS:
+        if not t.tech.has(tech.id):
+            return "%s: %s" % [tech.name, REQ.get(tech.id, "")]
+    return "Every idea known"
+
+
+func idea_progress(t: Dictionary) -> float:
+    return clampf(float(t.insp) / idea_cost(t), 0.0, 1.0)
+
+
 func _discover() -> void:
     for t in tribes:
         var pop := alive_in(t.id)
         if pop.is_empty():
             continue
         var curious := 0.0
+        var elders := 0
         for q in pop:
             curious += q.brain.cur
+            if stage(q) == 4:
+                elders += 1
         curious /= pop.size()
-        for tech in TECHS:
-            var id: String = tech.id
-            if t.tech.has(id) or not _can(t, id, pop):
+        var rate := 0.12 * (0.6 + curious) * sqrt(float(pop.size())) + 0.04 * elders
+        if t.tech.has("writing"):
+            rate *= 1.3
+        t.insp = minf(float(t.insp) + rate * 10.0, idea_cost(t) * 1.5)
+        var nx := next_idea(t)
+        if nx != "" and float(t.insp) >= idea_cost(t):
+            t.insp = float(t.insp) - idea_cost(t)
+            _breakthrough(t, nx, pop)
+
+
+func _breakthrough(t: Dictionary, id: String, pop: Array) -> void:
+    var tech: Dictionary = {}
+    for e in TECHS:
+        if e.id == id:
+            tech = e
+    var first := true
+    for o in tribes:
+        if o.tech.has(id):
+            first = false
+    var age0 := age_index(t)
+    var ideas0 := island_ideas()
+    t.tech[id] = time
+    # the inventor: someone the god inspired, otherwise the most curious hard worker
+    var best = pop[0]
+    var bs := -1.0
+    for q in pop:
+        var sc: float = q.gathered * (0.5 + q.brain.cur) + (10000.0 if q.inspired > 0.0 else 0.0) + (0.0 if stage(q) >= 2 else -5000.0)
+        if sc > bs:
+            bs = sc
+            best = q
+    best.discoveries.append(tech.name)
+    best.inspired = 0.0
+    best.mood = 1.0
+    var bonus := 20.0 if first else 12.0
+    faith = minf(FAITH_MAX, faith + bonus)
+    log_event("Breakthrough! %s of the %s discovered %s.%s +%d faith" % [best.name, short_name(t.id), tech.name, " First on the island!" if first else "", int(bonus)], t.id)
+    mile(best, "disc_" + id, "Discovered %s" % String(tech.name).to_lower())
+    for q in pop:
+        q.reward += 0.4
+        q.mood = minf(1.0, q.mood + 0.3)
+    var up := age_index(t) > age0
+    if up:
+        log_event("The %s enter the %s." % [short_name(t.id), age_name(t)], t.id)
+        if age_index(t) >= 2:
+            complete_goal("age")
+    breakthroughs.append({"tribe": t.id, "id": id, "name": tech.name, "desc": tech.desc, "who": best.name, "who_id": best.id,
+        "x": best.x, "z": best.z, "first": first, "age_up": up, "age_name": age_name(t)})
+    if ideas0 < 1 and island_ideas() >= 1:
+        log_event("New power: Inspire. Tap someone to give them an idea and speed up their tribe's next breakthrough.", -1)
+    if ideas0 < 3 and island_ideas() >= 3:
+        log_event("New power: Feast. Tap a camp to throw a feast: joy, love and new ideas.", -1)
+    cue("discover", t.cx, t.cz)
+    huts_dirty = true
+
+
+func _meetings() -> void:
+    # people of different tribes who meet share what they know: ideas spread across the island
+    for a in people:
+        if not a.alive or stage(a) < 2:
+            continue
+        for b in people:
+            if not b.alive or b.tribe <= a.tribe or stage(b) < 2:
                 continue
-            if rng.randf() < 0.12 + 0.3 * curious:
-                t.tech[id] = time
-                var best = pop[0]
-                for q in pop:
-                    if q.gathered > best.gathered:
-                        best = q
-                best.discoveries.append(tech.name)
-                log_event("%s of the %s discovered %s! %s" % [best.name, short_name(t.id), tech.name, tech.desc], t.id)
-                mile(best, "disc_" + id, "Discovered %s" % String(tech.name).to_lower())
-                cue("discover", t.cx, t.cz)
-                huts_dirty = true
-                break
+            if absf(a.x - b.x) > 3.0 or absf(a.z - b.z) > 3.0:
+                continue
+            var key := "%d:%d" % [a.tribe, b.tribe]
+            if time - float(_met.get(key, -1e9)) < DAY:
+                continue
+            _met[key] = time
+            mile(a, "met%d" % b.tribe, "Met %s of the %s" % [b.name, short_name(b.tribe)])
+            mile(b, "met%d" % a.tribe, "Met %s of the %s" % [a.name, short_name(a.tribe)])
+            var ta: Dictionary = tribes[a.tribe]
+            var tb: Dictionary = tribes[b.tribe]
+            var heard: Array = []
+            for pair in [[ta, tb], [tb, ta]]:
+                var src: Dictionary = pair[0]
+                var dst: Dictionary = pair[1]
+                for tech in TECHS:
+                    if src.tech.has(tech.id) and not dst.tech.has(tech.id):
+                        dst.insp = float(dst.insp) + 12.0
+                        heard.append("the %s heard about %s" % [short_name(dst.id), tech.name])
+                        break
+            if heard.is_empty():
+                log_event("%s of the %s and %s of the %s met and shared a meal." % [a.name, short_name(a.tribe), b.name, short_name(b.tribe)], -1)
+            else:
+                log_event("%s and %s met: %s." % [a.name, b.name, " and ".join(PackedStringArray(heard))], -1)
+            cue("meet", a.x, a.z)
+
+
+# ---- omens: the island is not always kind
+func _omen() -> void:
+    var opts := ["storm", "drought", "fever", "comet"]
+    var k: String = opts[rng.randi() % opts.size()]
+    var tk := rng.randi() % tribes.size()
+    var t: Dictionary = tribes[tk]
+    var pop := alive_in(tk)
+    if pop.is_empty():
+        return
+    var text := ""
+    match k:
+        "storm":
+            storm_until = time + 25.0
+            rain_until = maxf(rain_until, time + 25.0)
+            _strike_t = 2.0
+            text = "A storm rolls over the island. Lightning hunts the forests."
+            tk = -1
+        "drought":
+            t.drought_until = time + DAY
+            text = "Drought at the %s's camp: the berries stop growing. Send rain." % short_name(tk)
+            prayers.append({"tribe": tk, "kind": "rain", "kind_name": "rain to end the drought", "until": time + DAY * 0.8})
+        "fever":
+            var who = null
+            for q in pop:
+                if stage(q) >= 2 and q.sick <= 0.0:
+                    who = q
+                    break
+            if who == null:
+                return
+            who.sick = DAY * 0.6
+            who.sick_fatal = rng.randf() < 0.5
+            mile(who, "fever", "Fell ill with a fever")
+            text = "%s of the %s has a fever. Tap them and Bless to heal them." % [who.name, short_name(tk)]
+            prayers.append({"tribe": tk, "kind": "bless", "kind_name": "healing for %s" % who.name, "until": time + DAY * 0.55})
+        "comet":
+            for o in tribes:
+                o.insp = float(o.insp) + 15.0
+            text = "A comet crosses the sky. Every tribe dreams of new ideas."
+            tk = -1
+    omen = {"kind": k, "text": text, "tribe": tk, "until": time + 20.0}
+    log_event(text, tk)
+    cue("omen_" + k, t.cx, t.cz)
+
+
+func _storm_strike() -> void:
+    var tries := 0
+    while tries < 20:
+        tries += 1
+        var idx := rng.randi() % maxi(1, nodes.size())
+        var nd: Dictionary = nodes[idx]
+        if nd.t == WOOD and nd.amt > 1.0:
+            _power("lightning", nd.x, nd.z)
+            cue("lightning", nd.x, nd.z)
+            return
 
 
 func _can(t: Dictionary, id: String, pop: Array) -> bool:
@@ -1062,6 +1323,16 @@ func _can(t: Dictionary, id: String, pop: Array) -> bool:
             return g[FOOD] >= 40.0 and sk / pop.size() > 0.3
         "metal":
             return s[ORE] >= 6.0 and t.tech.has("tools")
+        "boats":
+            return g[FISH] >= 25.0 and g[WOOD] >= 40.0 and t.tech.has("spears")
+        "medicine":
+            var elder := false
+            for q in pop:
+                if stage(q) == 4:
+                    elder = true
+            return elder and g[FOOD] >= 60.0 and t.tech.has("fire")
+        "writing":
+            return t.tech.size() >= 5
     return false
 
 
@@ -1083,14 +1354,81 @@ func can_afford(kind: String) -> bool:
 
 func power(kind: String, x: float, z: float) -> String:
     var cost: float = COST.get(kind, 0.0)
+    if not unlocked(kind):
+        cue("deny")
+        return "%s unlocks after %s." % [kind.capitalize(), "the island's first breakthrough" if kind == "inspire" else "three breakthroughs"]
     if faith < cost:
         cue("deny")
         return "Not enough faith: %s needs %d. Answer prayers and reach goals to earn more." % [kind.capitalize(), int(cost)]
+    if kind == "inspire":
+        return _inspire(x, z)
+    if kind == "feast":
+        return _feast(x, z)
     faith -= cost
     var msg := _power(kind, x, z)
     cue(kind, x, z)
     _answer(kind, x, z, -1)
     return msg
+
+
+func nearest_person(x: float, z: float, r: float) -> Person:
+    var best: Person = null
+    var bd := r
+    for q in people:
+        if q.alive:
+            var d := Vector2(q.x - x, q.z - z).length()
+            if d < bd:
+                bd = d
+                best = q
+    return best
+
+
+func _inspire(x: float, z: float) -> String:
+    var pp := nearest_person(x, z, 3.0)
+    if pp == null or stage(pp) < 2:
+        cue("deny")
+        return "Tap a grown-up or a teenager to inspire them."
+    faith -= COST.inspire
+    var t: Dictionary = tribes[pp.tribe]
+    pp.inspired = DAY
+    pp.mood = minf(1.0, pp.mood + 0.3)
+    t.insp = float(t.insp) + idea_cost(t) * 0.35
+    mile(pp, "inspired", "Was struck by an idea from the god")
+    complete_goal("inspire")
+    cue("inspire", pp.x, pp.z)
+    _answer("inspire", pp.x, pp.z, pp.tribe)
+    var nx := next_idea(t)
+    return "%s is inspired! %s" % [pp.name, ("The %s are close to %s." % [short_name(pp.tribe), tech_name(nx)]) if nx != "" else "They will lead their tribe's next breakthrough."]
+
+
+func _feast(x: float, z: float) -> String:
+    var tk := -1
+    var bd := 16.0
+    for t in tribes:
+        var d := Vector2(t.cx - x, t.cz - z).length()
+        if d < bd:
+            bd = d
+            tk = t.id
+    if tk < 0:
+        cue("deny")
+        return "Tap close to a tribe's camp to throw a feast."
+    faith -= COST.feast
+    var t: Dictionary = tribes[tk]
+    var pop := alive_in(tk)
+    for q in pop:
+        q.mood = minf(1.0, q.mood + 0.5)
+        q.lonely = 0.0
+        q.hunger = maxf(0.0, q.hunger - 0.3)
+        q.cool_until = minf(q.cool_until, time)
+        for o in pop:
+            if o != q:
+                q.friends[o.id] = float(q.friends.get(o.id, 0.0)) + 8.0
+        mile(q, "feast", "Danced at a feast the god gave")
+    t.insp = float(t.insp) + 10.0
+    complete_goal("feast")
+    log_event("The %s feast and dance around the fire." % short_name(tk), tk)
+    cue("feast", t.cx, t.cz)
+    return "The %s hold a feast: joy, new friendships and new ideas." % short_name(tk)
 
 
 func _power(kind: String, x: float, z: float) -> String:
@@ -1118,6 +1456,8 @@ func _power(kind: String, x: float, z: float) -> String:
             return "Stone and ore rise from the ground."
         "rain":
             rain_until = time + 20.0
+            for t in tribes:
+                t.drought_until = 0.0
             return "Rain: everything regrows five times faster for a while."
         "lightning":
             for q in people:
@@ -1164,6 +1504,8 @@ func _new_prayer() -> void:
                 hungry += 1
         if hungry > 0:
             opts.append([t.id, "bless", "a blessing"])
+        if unlocked("inspire") and next_idea(t) != "":
+            opts.append([t.id, "inspire", "a new idea"])
         opts.append([t.id, "praise", "your guidance"])
     if opts.is_empty():
         return
@@ -1183,7 +1525,7 @@ func _answer(kind: String, x: float, z: float, tk: int) -> void:
         var ok := false
         if kind == "rain":
             ok = true
-        elif kind == "bless" or kind == "praise":
+        elif kind == "bless" or kind == "praise" or kind == "inspire":
             ok = tk == pr.tribe
         else:
             ok = Vector2(x - t.cx, z - t.cz).length() < 16.0
@@ -1243,6 +1585,10 @@ func bless(pp: Person) -> String:
     pp.hunger = 0.0
     pp.energy = 1.0
     pp.fear = 0.0
+    if pp.sick > 0.0:
+        pp.sick = 0.0
+        pp.sick_fatal = false
+        mile(pp, "healed", "Was healed of a fever by the god")
     mile(pp, "blessed", "Was blessed by the god")
     cue("bless", pp.x, pp.z)
     _answer("bless", pp.x, pp.z, pp.tribe)

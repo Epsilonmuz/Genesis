@@ -91,6 +91,11 @@ jobs:
           mkdir -p build/ios
           "$G" --headless --path civ --export-release "iOS" ../build/ios/GenesisTribes.ipa 2>&1 | tail -30
           ls -la build/ios
+          # ProMotion: let the game run at 120 frames a second on iPhone Pro
+          for pl in $(find build/ios -maxdepth 2 -name "*-Info.plist"); do
+            /usr/libexec/PlistBuddy -c "Add :CADisableMinimumFrameDurationOnPhone bool true" "$pl" || true
+            echo "::notice title=ios::ProMotion enabled in $pl"
+          done
       - name: Build for iPhone (unsigned)
         run: |
           cd build/ios

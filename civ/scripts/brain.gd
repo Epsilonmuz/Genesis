@@ -15,7 +15,7 @@ const NH := 8
 const NO := 7
 
 const IN_NAMES := ["Hunger", "Tired", "Carrying", "Night", "Food near", "Wood near", "Stone near", "Home near",
-    "Tribe needs food", "Tribe needs wood", "Tribe needs stone", "Age", "Fear", "Lonely", "Last reward", "Holds food"]
+    "Tribe: food", "Tribe: wood", "Tribe: stone", "Age", "Fear", "Lonely", "Last reward", "Holds food"]
 const OUT_NAMES := ["Forage", "Chop wood", "Mine", "Go home", "Eat", "Rest", "Explore"]
 
 var wi := PackedFloat32Array()
