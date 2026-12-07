@@ -103,10 +103,14 @@ func _fit_ui() -> void:
 
 
 var hq := false       # Forward+ on the iPhone's Metal GPU (or a desktop): ambient occlusion, bounce light, volumetric fog
+var phone_web := false  # a phone's browser: lighter scenery, slightly lower resolution
 
 
 func _ready() -> void:
     hq = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+    phone_web = OS.has_feature("web_ios") or OS.has_feature("web_android")
+    if phone_web:
+        get_viewport().scaling_3d_scale = 0.8
     if OS.has_feature("ios"):
         Engine.max_fps = 120   # ProMotion
     get_tree().root.size_changed.connect(_fit_ui)
@@ -239,7 +243,7 @@ void sky() {
     env.adjustment_contrast = 1.06
     sun = DirectionalLight3D.new()
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 110.0
+    sun.directional_shadow_max_distance = 70.0 if OS.has_feature("web_ios") or OS.has_feature("web_android") else 110.0
     sun.light_energy = 1.2
     sun.shadow_blur = 1.2
     if hq:
@@ -987,7 +991,7 @@ void fragment() {
     var gc: Array = []
     var fx: Array = []
     var fc: Array = []
-    var tries := 9000 if hq else 4000
+    var tries := 9000 if hq else (1500 if phone_web else 4000)
     var petals := [Color(1, 1, 0.95), Color(1.0, 0.85, 0.3), Color(1.0, 0.55, 0.7), Color(0.7, 0.6, 1.0), Color(1.0, 0.45, 0.35)]
     for n in tries:
         var x := rng.randf_range(1.0, Sim.W - 1.0)
@@ -1023,9 +1027,9 @@ void fragment() {
     var forest: Array = [[], [], []]
     var clumps: Array = [[], []]
     var ferns: Array = [[], []]
-    var n_trees := 700 if hq else 320
-    var n_clumps := 1500 if hq else 300
-    var n_ferns := 500 if hq else 120
+    var n_trees := 700 if hq else (160 if phone_web else 320)
+    var n_clumps := 1500 if hq else (90 if phone_web else 300)
+    var n_ferns := 500 if hq else (40 if phone_web else 120)
     var tries2 := 0
     while tries2 < 40000 and (n_trees > 0 or n_clumps > 0 or n_ferns > 0):
         tries2 += 1
@@ -1228,7 +1232,11 @@ var cheer := {}          # person id -> time until which they cheer
 func _person_node(pp) -> Node3D:
     # each tribe has its own look; about one in five is a shaman in robes
     var n := Node3D.new()
-    var kind: String = "Mage" if pp.id % 5 == 0 else CHAR_KIT[pp.tribe]
+    # everyone looks different: body, height, build and colouring vary person to person
+    var hrng := RandomNumberGenerator.new()
+    hrng.seed = int(pp.id) * 7919 + 13
+    var kinds := ["Rogue_Hooded", "Barbarian", "Knight", "Mage"]
+    var kind: String = kinds[hrng.randi() % kinds.size()]
     if not char_scenes.has(kind):
         var ps: PackedScene = load(KK + "characters/" + kind + ".glb")
         char_scenes[kind] = ps
@@ -1245,6 +1253,26 @@ func _person_node(pp) -> Node3D:
     model.scale = Vector3.ONE * 0.8
     n.add_child(model)
     var tc: Color = sim.tribes[pp.tribe].color
+    var tones := [Color(1.0, 0.92, 0.84), Color(0.86, 0.72, 0.6), Color(0.7, 0.55, 0.44), Color(0.55, 0.42, 0.34), Color(0.95, 0.85, 0.75), Color(0.8, 0.66, 0.52)]
+    var person_tint: Color = (tones[hrng.randi() % tones.size()] as Color).lerp(tc, 0.18)
+    n.set_meta("h", hrng.randf_range(0.88, 1.1))
+    n.set_meta("w", hrng.randf_range(0.9, 1.12))
+    # a disc of tribe colour at their feet, so you can tell the tribes apart
+    var disc := MeshInstance3D.new()
+    var dm := CylinderMesh.new()
+    dm.top_radius = 0.42
+    dm.bottom_radius = 0.42
+    dm.height = 0.02
+    dm.radial_segments = 16
+    disc.mesh = dm
+    var dmat := StandardMaterial3D.new()
+    dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    dmat.albedo_color = Color(tc.r, tc.g, tc.b, 0.45)
+    disc.material_override = dmat
+    disc.position = Vector3(0, 0.04, 0)
+    disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    n.add_child(disc)
     var axe: Node3D = null
     for m in model.find_children("*", "MeshInstance3D", true, false):
         var mi: MeshInstance3D = m
@@ -1254,12 +1282,14 @@ func _person_node(pp) -> Node3D:
                 mi.visible = false
         if nm == "1H_Axe":
             axe = mi
-        if nm.contains("Cape") or nm.contains("Hat"):
-            var base := mi.get_active_material(0)
-            if base is StandardMaterial3D:
-                var tm := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+        var base := mi.get_active_material(0)
+        if base is StandardMaterial3D:
+            var tm := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+            if nm.contains("Cape") or nm.contains("Hat"):
                 tm.albedo_color = tc.lightened(0.35)
-                mi.material_override = tm
+            else:
+                tm.albedo_color = person_tint
+            mi.material_override = tm
     var aps2 := model.find_children("*", "AnimationPlayer", true, false)
     n.set_meta("ap", aps2[0] if aps2.size() > 0 else null)
     if axe != null:
@@ -1347,6 +1377,8 @@ func _build_fx() -> void:
         c.position = Vector3(crng.randf_range(-40, 136), crng.randf_range(30, 38), crng.randf_range(-20, 116))
         c.scale = Vector3.ONE * crng.randf_range(3.0, 5.0)
         c.rotation.y = crng.randf() * TAU
+        # never seen, never in the way: the real sky has the clouds; these only cast their moving shadows
+        c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
         add_child(c)
         clouds.append(c)
     # stars on a far dome, shown at night
@@ -2159,8 +2191,10 @@ func _sync_people(dt: float) -> void:
         var moved := n.position.distance_to(goal) > 0.01 and speed > 0.0
         n.position = n.position.lerp(goal, minf(1.0, dt * 10.0))
         n.rotation.y = lerp_angle(n.rotation.y, -pp.hd + PI / 2.0, minf(1.0, dt * 8.0))
-        var sc: float = [0.45, 0.65, 0.85, 1.0, 0.95][sim.stage(pp)]
-        n.scale = Vector3(sc, sc, sc)
+        var sc: float = [0.45, 0.65, 0.85, 1.0, 0.93][sim.stage(pp)]
+        var hh: float = n.get_meta("h", 1.0)
+        var ww: float = n.get_meta("w", 1.0)
+        n.scale = Vector3(sc * ww, sc * hh, sc * ww)
         _animate(n, pp, moved, tnow)
         var carry: MeshInstance3D = n.get_node("Carry")
         carry.visible = pp.carry_a > 0.0
@@ -2541,6 +2575,20 @@ func _person_at_screen(sp: Vector2):
     return best
 
 
+func _pick(sp: Vector2) -> Vector3:
+    var o := cam.project_ray_origin(sp)
+    var d := cam.project_ray_normal(sp)
+    var t := 0.0
+    while t < 500.0:
+        var p := o + d * t
+        var inside := p.x > 0 and p.z > 0 and p.x < Sim.W and p.z < Sim.W
+        var hh := maxf(sim.height_at(p.x, p.z), 0.0) if inside else 0.0
+        if p.y <= hh:
+            return p
+        t += 0.35
+    return Vector3(-1, -1, -1)
+
+
 func _tap(sp: Vector2) -> void:
     var best = _person_at_screen(sp)
     if tool == "select" or tool == "inspire":
@@ -2613,6 +2661,13 @@ const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"],
 const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast"}
 
 var ui_root: Control
+var btn_plan: Button
+var next_row: HBoxContainer
+var next_lbl: Label
+var next_bar: ProgressBar
+var plan_panel: PanelContainer
+var plan_list: VBoxContainer
+var plan_focus: Array = []
 var safe := Vector4.ZERO          # left, top, right, bottom margins in UI units
 var top_row: HBoxContainer
 var quest_row: HBoxContainer
@@ -2760,6 +2815,21 @@ func _build_ui() -> void:
     top_row.add_child(goal_btn)
     quest_row = HBoxContainer.new()
     tv.add_child(quest_row)
+    btn_plan = _button("Plan", func(): _toggle_plan())
+    btn_plan.add_theme_font_size_override("font_size", 14)
+    btn_plan.add_theme_color_override("font_color", C_GOLD)
+    top_row.add_child(btn_plan)
+    next_row = HBoxContainer.new()
+    next_row.add_theme_constant_override("separation", 8)
+    tv.add_child(next_row)
+    next_lbl = _label("", 13, Color(1.0, 0.92, 0.7))
+    next_row.add_child(next_lbl)
+    next_bar = _thin_bar(C_GOLD, 80)
+    next_bar.max_value = 1.0
+    next_bar.custom_minimum_size = Vector2(80, 8)
+    next_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    next_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    next_row.add_child(next_bar)
     btn_sound = _button("Sound", func(): _toggle_sound(), true)
     btn_sound.button_pressed = true
     btn_sound.add_theme_font_size_override("font_size", 13)
@@ -3070,6 +3140,115 @@ func _build_ui() -> void:
     _layout()
 
 
+func _toggle_plan() -> void:
+    if sim.chosen < 0:
+        _show_banner("Choose your people first.")
+        return
+    if plan_panel == null:
+        plan_panel = PanelContainer.new()
+        plan_panel.add_theme_stylebox_override("panel", _panel_style(0.95, 22, Color(1.0, 0.84, 0.45, 0.6)))
+        plan_panel.anchor_left = 0.5
+        plan_panel.anchor_right = 0.5
+        plan_panel.anchor_top = 0.5
+        plan_panel.anchor_bottom = 0.5
+        plan_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+        plan_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+        ui_root.add_child(plan_panel)
+        var v := VBoxContainer.new()
+        v.add_theme_constant_override("separation", 6)
+        plan_panel.add_child(v)
+        var head := HBoxContainer.new()
+        v.add_child(head)
+        var ttl := _label("Plan", 24, C_GOLD)
+        ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        head.add_child(ttl)
+        head.add_child(_button("Close", func(): plan_panel.visible = false))
+        v.add_child(_label("What should your people work at?", 13, C_MUTED))
+        var fr := HBoxContainer.new()
+        fr.add_theme_constant_override("separation", 4)
+        v.add_child(fr)
+        plan_focus.clear()
+        for f in [-1, 0, 1, 2, 3]:
+            var ff: int = f
+            var fb := _button("Balanced" if f < 0 else Sim.FOCUS_NAMES[f], func(): _set_focus(ff), true)
+            fb.custom_minimum_size = Vector2(58, 40)
+            fb.add_theme_font_size_override("font_size", 12)
+            fr.add_child(fb)
+            plan_focus.append(fb)
+        v.add_child(_label("Which idea should they reach for? Tap one to make it the goal.", 13, C_MUTED))
+        var sc := ScrollContainer.new()
+        sc.custom_minimum_size = Vector2(330, 280)
+        sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        v.add_child(sc)
+        plan_list = VBoxContainer.new()
+        plan_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        plan_list.add_theme_constant_override("separation", 4)
+        sc.add_child(plan_list)
+    plan_panel.visible = not plan_panel.visible
+    if plan_panel.visible:
+        plan_sig = ""
+        _fill_plan()
+
+
+var plan_sig := ""
+
+
+func _fill_plan() -> void:
+    var t: Dictionary = sim.tribes[sim.chosen]
+    var sig := "%s|%d|%d|" % [t.goal, int(t.focus), t.tech.size()]
+    for tech in Sim.TECHS:
+        sig += sim.idea_status(t, tech.id).substr(0, 5)
+    if sig == plan_sig:
+        return
+    plan_sig = sig
+    for i in plan_focus.size():
+        (plan_focus[i] as Button).button_pressed = (i - 1) == int(t.focus)
+    for c in plan_list.get_children():
+        c.queue_free()
+    for tech in Sim.TECHS:
+        var id: String = tech.id
+        var st: String = sim.idea_status(t, id)
+        var is_goal: bool = String(t.goal) == id
+        var b := Button.new()
+        b.focus_mode = Control.FOCUS_NONE
+        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        b.custom_minimum_size = Vector2(310, 44)
+        b.add_theme_font_size_override("font_size", 13)
+        var col := C_TEXT
+        if st == "known":
+            b.text = "Known · %s" % tech.name
+            col = Color(0.55, 0.85, 0.6)
+            b.disabled = true
+        elif st == "ready":
+            b.text = "%s%s · within reach now" % ["GOAL · " if is_goal else "", tech.name]
+            col = Color(1.0, 0.92, 0.6)
+        else:
+            b.text = "%s%s · %s" % ["GOAL · " if is_goal else "", tech.name, st]
+            col = Color(0.78, 0.82, 0.88)
+        _style_button(b)
+        b.add_theme_color_override("font_color", col)
+        b.add_theme_color_override("font_disabled_color", col)
+        if is_goal:
+            b.add_theme_stylebox_override("normal", _flat(Color(1.0, 0.82, 0.4, 0.22), 12, Color(1.0, 0.84, 0.45, 0.9)))
+        b.pressed.connect(func(): _set_goal("" if String(sim.tribes[sim.chosen].goal) == id else id))
+        plan_list.add_child(b)
+
+
+func _set_goal(id: String) -> void:
+    _show_banner(sim.set_goal(sim.chosen, id))
+    plan_sig = ""
+    _fill_plan()
+    _haptic(15)
+
+
+func _set_focus(f: int) -> void:
+    _show_banner(sim.set_focus(sim.chosen, f))
+    plan_sig = ""
+    _fill_plan()
+    _haptic(15)
+
+
 func _toggle_whisper() -> void:
     whisper_box.visible = not whisper_box.visible
 
@@ -3376,6 +3555,18 @@ func _update_ui() -> void:
         else:
             _toast(msg, Color(0.7, 0.88, 1.0))
     lbl_faith.text = "Faith %d" % int(sim.faith)
+    next_row.visible = sim.chosen >= 0
+    if sim.chosen >= 0:
+        var mt: Dictionary = sim.tribes[sim.chosen]
+        var nxi: String = sim.next_idea(mt)
+        next_bar.value = sim.idea_progress(mt)
+        if nxi != "":
+            var eta: float = sim.idea_eta(mt)
+            next_lbl.text = "Next breakthrough: %s %d%%%s" % [sim.tech_name(nxi), int(sim.idea_progress(mt) * 100.0), ("  ·  about %d s" % int(eta)) if eta < 600.0 else ""]
+        else:
+            next_lbl.text = String(sim.idea_hint(mt))
+    if plan_panel != null and plan_panel.visible:
+        _fill_plan()
     faith_bar.value = sim.faith
     var ng: String = sim.next_goal()
     if ng != "":

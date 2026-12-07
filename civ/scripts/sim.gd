@@ -402,7 +402,7 @@ func _make_tribes() -> void:
                 best = Vector2(xx + 0.5, zz + 0.5)
         homes.append(best)
         var tribe := {"id": k, "name": names[k], "color": cols[k], "cx": best.x, "cz": best.y,
-            "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "tb": [0.0, 0.0, 0.0, 0.0], "warned": "", "minds": {}, "culture": 0.0, "clevel": 0, "own": "", "secrets": {}, "sc": {}, "cave": false, "isle": false, "exped_t": 0.0, "fest_t": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
+            "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "tb": [0.0, 0.0, 0.0, 0.0], "warned": "", "goal": "", "focus": -1, "rate": 0.0, "minds": {}, "culture": 0.0, "clevel": 0, "own": "", "secrets": {}, "sc": {}, "cave": false, "isle": false, "exped_t": 0.0, "fest_t": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
         tribes.append(tribe)
         for i in 6:
             var pp := _new_person(k, null, null)
@@ -762,6 +762,8 @@ func _tech_mult(t: Dictionary, kind: int) -> float:
         m *= 1.25
     if sec.has("stonesong") and (kind == STONE or kind == ORE):
         m *= 1.25
+    if int(t.get("focus", -1)) == 3:
+        m *= 0.85
     var si := SPARK_KIND.find(kind)
     if si >= 0 and t.has("tb"):
         m *= 1.0 + float(t.tb[si])
@@ -880,6 +882,10 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                 pp.intent = rm.intent
                 pp.copied += 1
                 mile(pp, "copy", "Learned by copying %s: %s" % [rm.name, INTENTS[rm.intent].to_lower()])
+        var fo: int = int(t.get("focus", -1))
+        if fo >= 0 and fo <= 2 and stg >= 2 and pp.hunger < 0.7 and pp.energy > 0.25 and pp.intent != fo and rng.randf() < 0.45:
+            pp.intent = fo
+            pp.brain.suggest(fo)
         pp.target = -1
         pp.think_t = TASK_T[pp.intent] * (0.7 + 0.6 * pp.patient)
         if pp.hunger > 0.7:
@@ -1211,7 +1217,7 @@ func _births() -> void:
 
 # ---- breakthroughs: each tribe builds up inspiration; when it is full and an idea is within reach, they discover it
 func idea_cost(t: Dictionary) -> float:
-    return 36.0 + 24.0 * float(t.tech.size())
+    return 26.0 + 22.0 * float(t.tech.size())
 
 
 func age_index(t: Dictionary) -> int:
@@ -1246,6 +1252,9 @@ func next_idea(t: Dictionary) -> String:
     var pop := alive_in(t.id)
     if pop.is_empty():
         return ""
+    var goal: String = t.get("goal", "")
+    if goal != "" and not t.tech.has(goal) and _can(t, goal, pop):
+        return goal
     for tech in TECHS:
         if not t.tech.has(tech.id) and _can(t, tech.id, pop):
             return tech.id
@@ -1261,6 +1270,9 @@ func tech_name(id: String) -> String:
 
 func idea_hint(t: Dictionary) -> String:
     # what the tribe is working toward, for the interface
+    var goal: String = t.get("goal", "")
+    if goal != "" and not t.tech.has(goal) and next_idea(t) != goal:
+        return "Goal %s: %s" % [tech_name(goal), REQ.get(goal, "")]
     var nx := next_idea(t)
     if nx != "":
         return "Next: %s" % tech_name(nx)
@@ -1268,6 +1280,45 @@ func idea_hint(t: Dictionary) -> String:
         if not t.tech.has(tech.id):
             return "%s: %s" % [tech.name, REQ.get(tech.id, "")]
     return "Every idea known"
+
+
+func idea_status(t: Dictionary, id: String) -> String:
+    # for the plan: known, ready, or what it still needs
+    if t.tech.has(id):
+        return "known"
+    if _can(t, id, alive_in(t.id)):
+        return "ready"
+    return "needs " + String(REQ.get(id, ""))
+
+
+func idea_eta(t: Dictionary) -> float:
+    # seconds until the next breakthrough at the current pace (inf when nothing is within reach)
+    if next_idea(t) == "" or float(t.rate) <= 0.0:
+        return INF
+    return maxf(0.0, (idea_cost(t) - float(t.insp)) / float(t.rate))
+
+
+func set_goal(k: int, id: String) -> String:
+    var t: Dictionary = tribes[k]
+    t.goal = id
+    if id == "":
+        return "No goal: the %s follow their own curiosity." % short_name(k)
+    var st := idea_status(t, id)
+    if st == "ready":
+        return "Goal: %s. It is within reach: it will be their next breakthrough." % tech_name(id)
+    return "Goal: %s. To get there they must %s." % [tech_name(id), String(REQ.get(id, "")).trim_prefix("know ")]
+
+
+const FOCUS_NAMES := ["Food", "Wood", "Stone", "Ideas"]
+
+
+func set_focus(k: int, f: int) -> String:
+    tribes[k].focus = f
+    if f < 0:
+        return "Balanced: everyone chooses their own work."
+    if f == 3:
+        return "Focus on ideas: more thinking and talking, a little less gathering. Breakthroughs come faster."
+    return "Focus on %s: more of your people will work at it." % FOCUS_NAMES[f].to_lower()
 
 
 func idea_progress(t: Dictionary) -> float:
@@ -1291,6 +1342,9 @@ func _discover() -> void:
             rate *= 1.3
         if chosen >= 0 and t.id != chosen:
             rate *= 1.2   # rival tribes have no god to help them, so they push a little harder
+        if int(t.get("focus", -1)) == 3:
+            rate *= 1.4
+        t.rate = rate
         t.insp = minf(float(t.insp) + rate * 10.0, idea_cost(t) * 1.5)
         # every mind works on its own practice: insight grows, and sometimes a person finds a better way
         for q in pop:
@@ -1300,10 +1354,10 @@ func _discover() -> void:
             q.insight += 10.0 * (0.3 + q.brain.cur) * (0.5 + sk)
             for si in 4:
                 # a ladder: the first better way comes from a little practice, each next one needs more
-                var need: float = 0.12 + 0.06 * round(float(t.tb[si]) * 10.0)
+                var need: float = 0.08 + 0.06 * round(float(t.tb[si]) * 10.0)
                 if q.sparked.has(si) or float(t.tb[si]) >= 0.5 or q.skills[si] < need:
                     continue
-                if rng.randf() < 0.03 * (0.5 + q.brain.cur) * (q.skills[si] / 0.2):
+                if rng.randf() < 0.045 * (0.5 + q.brain.cur) * (q.skills[si] / 0.2):
                     _spark(t, q, si)
                     break
         _minds_and_culture(t, pop)
