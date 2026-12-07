@@ -2,6 +2,8 @@
 
 A god game on a low-poly island. Three tribes of people with learning brains live whole human lives: they grow up, copy their parents, hear the elders' stories, learn from what works, keep lessons by sleeping, fall in love, raise children, grieve and die. You answer their prayers, praise or scold what they do, whisper ideas and follow one life from birth to epitaph.
 
+**New in v3:** breakthroughs with a cinematic moment, six ages, ten ideas, omens (storm, drought, fever, comet), ideas spreading between tribes, the Inspire and Feast powers, a redesigned phone-first interface, and on iPhone the Forward+ renderer with ambient occlusion, volumetric mist, ProMotion and haptics.
+
 **Packages**
 
 | File | What it is |

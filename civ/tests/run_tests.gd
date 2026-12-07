@@ -134,7 +134,12 @@ func _initialize() -> void:
         g.faith = 100.0
         var f0: float = g.faith
         var a0: int = g.answered
-        if pr.kind == "bless" or pr.kind == "praise":
+        if pr.kind == "inspire":
+            for q in g.alive_in(tk):
+                if g.stage(q) >= 2:
+                    g.power("inspire", q.x, q.z)
+                    break
+        elif pr.kind == "bless" or pr.kind == "praise":
             var who = g.alive_in(tk)[0]
             if pr.kind == "bless":
                 g.bless(who)
@@ -166,6 +171,51 @@ func _initialize() -> void:
     g.whisper(who2, 2)
     check(who2.intent == 2 and g.goals.has("whisper") and g.goals.has("praise"), "a whisper changes what someone does")
     check(sim.goals.has("born") and sim.goals.has("fire") and sim.goals.has("hut"), "goals are reached by a growing people (%s)" % str(sim.goals.keys()))
+
+    # breakthroughs, ages, omens and the new powers
+    var bt_names: Array = []
+    for bt in sim.breakthroughs:
+        bt_names.append("%s (%s)" % [bt.name, sim.short_name(bt.tribe)])
+    print("STAT breakthroughs in 30 days: %d · %s" % [sim.breakthroughs.size(), " | ".join(PackedStringArray(bt_names))])
+    for t in sim.tribes:
+        print("STAT %s: %s, inspiration %.0f of %.0f, %s" % [t.name, sim.age_name(t), t.insp, sim.idea_cost(t), sim.idea_hint(t)])
+    check(sim.breakthroughs.size() >= 2, "breakthroughs happen and are queued for the celebration")
+    check(not sim.omen.is_empty(), "omens strike the island (last: %s)" % str(sim.omen.get("kind", "none")))
+    var h = Sim.new()
+    h.generate(4242)
+    for i in 600:
+        h.step(0.1)
+    h.faith = 100.0
+    var deny_insp: String = h.power("inspire", h.tribes[0].cx, h.tribes[0].cz)
+    check(deny_insp.contains("unlocks"), "Inspire is locked until the first breakthrough")
+    h.tribes[1].tech["fire"] = h.time
+    var adult = null
+    for q in h.alive_in(0):
+        if h.stage(q) >= 2:
+            adult = q
+    var insp0: float = h.tribes[0].insp
+    var im: String = h.power("inspire", adult.x, adult.z)
+    print("STAT inspire: %s" % im)
+    check(adult.inspired > 0.0 and float(h.tribes[0].insp) > insp0 and h.goals.has("inspire"), "Inspire gives a tribe a head start on its next idea")
+    h.tribes[1].tech["tools"] = h.time
+    h.tribes[2].tech["fire"] = h.time
+    var fm: String = h.power("feast", h.tribes[2].cx, h.tribes[2].cz)
+    print("STAT feast: %s" % fm)
+    check(h.goals.has("feast"), "a feast can be held once three ideas are known")
+    # a person of another tribe hears about fire
+    var a1 = h.alive_in(0)[0]
+    var b1 = h.alive_in(1)[0]
+    b1.x = a1.x + 1.0
+    b1.z = a1.z
+    var i0: float = h.tribes[0].insp
+    h._meetings()
+    check(float(h.tribes[0].insp) > i0, "ideas spread when people of two tribes meet")
+    # the fever: healing it with a blessing
+    var sick = h.alive_in(0)[0]
+    sick.sick = 30.0
+    sick.sick_fatal = true
+    h.bless(sick)
+    check(sick.sick == 0.0 and not sick.sick_fatal, "a blessing heals a fever")
 
     # a human life: stages, ways of learning, bonds and milestones (from the 30-day world above)
     var stats := {"stories": 0, "copied": 0, "told": 0.0, "slept": 0.0, "kids_grown": 0, "epitaphs": 0, "grief": 0, "friends": 0}

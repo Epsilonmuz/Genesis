@@ -92,12 +92,23 @@ func _fit_ui() -> void:
     sc = minf(sc, minf(px.x, px.y) / 370.0)
     sc = maxf(sc, 1.0)
     root.content_scale_size = Vector2i(int(px.x / sc), int(px.y / sc))
-    if inspector != null:
-        inspector.offset_left = -minf(400.0, px.x / sc - 20.0)
+    # keep the interface clear of the notch, the Dynamic Island and the home bar
+    var sa := DisplayServer.get_display_safe_area()
+    var ss := DisplayServer.screen_get_size()
+    if sa.size.x > 0 and ss.x > 0 and not OS.has_feature("web"):
+        var k := px.x / float(ss.x) / sc
+        safe = Vector4(sa.position.x * k, sa.position.y * k, (ss.x - sa.end.x) * k, (ss.y - sa.end.y) * k * 0.6)
+    _layout()
     print("ui scale %.2f for %dx%d" % [sc, int(px.x), int(px.y)])
 
 
+var hq := false       # Forward+ on the iPhone's Metal GPU (or a desktop): ambient occlusion, bounce light, volumetric fog
+
+
 func _ready() -> void:
+    hq = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+    if OS.has_feature("ios"):
+        Engine.max_fps = 120   # ProMotion
     get_tree().root.size_changed.connect(_fit_ui)
     _fit_ui()
     sim = Sim.new()
@@ -109,6 +120,15 @@ func _ready() -> void:
             sd = int(q)
     sim.generate(sd)
     sim.time = Sim.DAY * 0.1  # begin in the early morning light
+    # ?days=N in the page address skips ahead (to preview a later island); the latest breakthrough is still celebrated
+    if OS.has_feature("web"):
+        var qd = JavaScriptBridge.eval("new URLSearchParams(location.search).get('days') || ''", true)
+        if qd is String and String(qd).is_valid_float():
+            while sim.time < Sim.DAY * (0.1 + float(qd)):
+                sim.step(0.1)
+            if sim.breakthroughs.size() > 1:
+                sim.breakthroughs = [sim.breakthroughs.back()]
+            sim.faith = maxf(sim.faith, 60.0)
     print("island seed %d" % sd)
     audio = Audio.new()
     add_child(audio)
@@ -118,6 +138,7 @@ func _ready() -> void:
     _build_foam()
     _build_fx()
     _build_resources()
+    _build_grass()
     _build_camps()
     _build_selection()
     cam = Camera3D.new()
@@ -126,8 +147,8 @@ func _ready() -> void:
     add_child(cam)
     # open close to the first tribe so the people are visible from the start
     target = Vector3(sim.tribes[0].cx, 0, sim.tribes[0].cz)
-    dist = 34.0
-    pitch = 0.75
+    dist = 24.0
+    pitch = 0.6
     _build_ui()
     _fit_ui()
     _update_camera(1.0)
@@ -167,20 +188,46 @@ func _build_env() -> void:
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_energy = 0.7
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 1.05
     env.fog_enabled = true
     env.fog_light_color = Color(0.6, 0.75, 0.9)
-    env.fog_density = 0.0025
+    env.fog_density = 0.0035
+    env.fog_sun_scatter = 0.35
     env.glow_enabled = true
-    env.glow_intensity = 0.7
+    env.glow_intensity = 0.6
+    env.glow_bloom = 0.04
     env.adjustment_enabled = true
-    env.adjustment_saturation = 1.2
-    env.adjustment_contrast = 1.05
-    we.environment = env
-    add_child(we)
+    env.adjustment_saturation = 1.15
+    env.adjustment_contrast = 1.06
     sun = DirectionalLight3D.new()
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 140.0
+    sun.directional_shadow_max_distance = 110.0
     sun.light_energy = 1.2
+    sun.shadow_blur = 1.2
+    if hq:
+        # the iPhone's GPU: contact shadows, light bouncing off the ground and mist that catches the sun
+        env.ssao_enabled = true
+        env.ssao_radius = 1.4
+        env.ssao_intensity = 2.2
+        env.ssao_power = 1.6
+        env.ssil_enabled = true
+        env.ssil_radius = 4.0
+        env.ssil_intensity = 0.8
+        env.volumetric_fog_enabled = true
+        env.volumetric_fog_density = 0.006
+        env.volumetric_fog_albedo = Color(0.92, 0.88, 0.82)
+        env.volumetric_fog_anisotropy = 0.5
+        env.volumetric_fog_length = 90.0
+        env.fog_density = 0.0015
+        env.tonemap_mode = Environment.TONE_MAPPER_ACES
+        env.tonemap_white = 6.0
+        env.glow_intensity = 0.8
+        sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+        sun.shadow_blur = 1.6
+        RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+        get_viewport().msaa_3d = Viewport.MSAA_4X
+    we.environment = env
+    add_child(we)
     add_child(sun)
 
 
@@ -193,9 +240,10 @@ func _biome_color(b: int, h: float, i: int) -> Color:
     elif b == Sim.B_BEACH:
         c = Color(0.84, 0.75, 0.52)
     elif b == Sim.B_GRASS:
-        c = Color(0.4, 0.62, 0.26)
+        # dry meadows to lush green, by how wet the ground is
+        c = Color(0.62, 0.66, 0.3).lerp(Color(0.33, 0.6, 0.24), clampf(sim.moist[i] * 1.6 - 0.3, 0.0, 1.0))
     elif b == Sim.B_FOREST:
-        c = Color(0.24, 0.5, 0.24)
+        c = Color(0.22, 0.46, 0.22).lerp(Color(0.3, 0.52, 0.2), clampf(sim.moist[i] - 0.4, 0.0, 1.0))
     elif b == Sim.B_HILLS:
         c = Color(0.56, 0.6, 0.38)
     elif b == Sim.B_MOUNTAIN:
@@ -233,43 +281,79 @@ func _build_terrain() -> void:
             var b := _gv(x + 1, z)
             var c := _gv(x + 1, z + 1)
             var d := _gv(x, z + 1)
-            _tri(st, a, b, c, col)
-            _tri(st, a, c, d, col.darkened(0.04))
+            _tri(st, a, b, c, _slope_col(col, a, b, c, sim.biomes[i]))
+            _tri(st, a, c, d, _slope_col(col, a, c, d, sim.biomes[i]).darkened(0.04))
     var mi := MeshInstance3D.new()
     mi.mesh = st.commit()
     mi.material_override = _vc_mat()
     add_child(mi)
 
 
+func _slope_col(col: Color, a: Vector3, b: Vector3, c: Vector3, bio: int) -> Color:
+    # steep faces show bare rock; high ground is a little lighter
+    if bio == Sim.B_WATER or bio == Sim.B_BEACH:
+        return col
+    var n := (b - a).cross(c - a).normalized()
+    var steep := clampf((0.86 - absf(n.y)) * 3.0, 0.0, 1.0)
+    var out := col.lerp(Color(0.5, 0.46, 0.42), steep)
+    return out.lightened(clampf((a.y - 3.0) / 20.0, 0.0, 0.12))
+
+
 func _build_water() -> void:
+    # the sea is coloured by how deep the floor is under it: turquoise over sand, deep blue offshore
+    var img := Image.create(Sim.W, Sim.W, false, Image.FORMAT_RGB8)
+    for z in Sim.W:
+        for x in Sim.W:
+            var h: float = sim.heights[z * Sim.W + x]
+            img.set_pixel(x, z, Color(clampf(h + 0.6, 0.0, 1.0), 0, 0))
+    var hmap := ImageTexture.create_from_image(img)
     var pm := PlaneMesh.new()
     pm.size = Vector2(420, 420)
-    pm.subdivide_width = 80
-    pm.subdivide_depth = 80
+    pm.subdivide_width = 90
+    pm.subdivide_depth = 90
     var sh := Shader.new()
     sh.code = """
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.01, 0.13, 0.26);
-uniform vec3 shallow : source_color = vec3(0.05, 0.38, 0.5);
+uniform sampler2D hmap : filter_linear, repeat_disable;
+uniform float W = 96.0;
+uniform vec3 deep : source_color = vec3(0.02, 0.12, 0.3);
+uniform vec3 mid : source_color = vec3(0.03, 0.38, 0.52);
+uniform vec3 shallow : source_color = vec3(0.3, 0.8, 0.74);
+varying vec3 wpos;
 void vertex() {
     VERTEX.y += sin(VERTEX.x * 0.18 + TIME * 1.1) * 0.07 + cos(VERTEX.z * 0.14 + TIME * 0.8) * 0.07;
+    wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-    float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-    float ripple = sin(UV.x * 120.0 + TIME * 1.7) * sin(UV.y * 105.0 - TIME * 1.3) * 0.5 + 0.5;
-    ALBEDO = mix(mix(deep, shallow, 0.4), vec3(0.6, 0.8, 0.95), f * 0.5) + ripple * 0.03;
-    ALPHA = 0.72;
-    ROUGHNESS = 0.06;
-    SPECULAR = 0.7;
+    vec2 uv = wpos.xz / W;
+    float h = -0.6;
+    if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
+        h = texture(hmap, uv).r - 0.6;
+    }
+    float depth = clamp(-h * 3.0, 0.0, 1.0);
+    vec3 col = mix(shallow, mid, smoothstep(0.0, 0.3, depth));
+    col = mix(col, deep, smoothstep(0.3, 1.0, depth));
+    float ripple = sin(wpos.x * 1.3 + TIME * 1.7) * sin(wpos.z * 1.1 - TIME * 1.3) * 0.5 + 0.5;
+    float caustic = pow(sin(wpos.x * 2.1 + TIME * 1.2 + sin(wpos.z * 1.7 + TIME)) * 0.5 + 0.5, 6.0) * (1.0 - depth);
+    float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+    col += ripple * 0.025 + caustic * 0.12;
+    col = mix(col, vec3(0.72, 0.84, 0.95), f * 0.4);
+    ALBEDO = col;
+    ALPHA = mix(0.5, 0.93, depth);
+    ROUGHNESS = 0.04;
+    SPECULAR = 0.85;
 }
 """
     var sm := ShaderMaterial.new()
     sm.shader = sh
+    sm.set_shader_parameter("hmap", hmap)
+    sm.set_shader_parameter("W", float(Sim.W))
     pm.material = sm
     var mi := MeshInstance3D.new()
     mi.mesh = pm
     mi.position = Vector3(Sim.W / 2.0, 0.05, Sim.W / 2.0)
+    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(mi)
 
 
@@ -396,10 +480,15 @@ func _group(name: String, mesh: Mesh, mat: Material) -> MultiMeshInstance3D:
 
 func _build_resources() -> void:
     var bush := SphereMesh.new()
-    bush.radius = 0.42
-    bush.height = 0.6
-    bush.radial_segments = 8
-    bush.rings = 4
+    bush.radius = 0.5
+    bush.height = 0.8
+    bush.radial_segments = 9
+    bush.rings = 5
+    var berry := SphereMesh.new()
+    berry.radius = 0.09
+    berry.height = 0.18
+    berry.radial_segments = 6
+    berry.rings = 3
     var ore := PrismMesh.new()
     ore.size = Vector3(0.35, 0.7, 0.35)
     var fish := CylinderMesh.new()
@@ -416,6 +505,10 @@ func _build_resources() -> void:
     var bm := _mm(bush)
     bm.material_override = _sway_mat(0.03)
     res_groups["bush"] = bm
+    var brm := _mm(berry)
+    brm.material_override = _vc_mat()
+    (brm.material_override as StandardMaterial3D).roughness = 0.35
+    res_groups["berry"] = brm
     res_groups["ore"] = _mm(ore)
     res_groups["fish"] = _mm(fish)
     _sync_resources()
@@ -423,7 +516,7 @@ func _build_resources() -> void:
 
 func _sync_resources() -> void:
     var xf := {}
-    var cols := {"bush": [], "ore": [], "fish": []}
+    var cols := {"bush": [], "berry": [], "ore": [], "fish": []}
     for k in res_groups.keys():
         xf[k] = []
     for i in sim.nodes.size():
@@ -442,9 +535,16 @@ func _sync_resources() -> void:
             var sc2 := 2.6 * (0.45 + 0.55 * full)
             xf[["rockA", "rockC", "rockE"][i % 3]].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc2, sc2 * 1.4, sc2)), Vector3(nd.x, h0 - 0.02, nd.z)))
         elif t == Sim.FOOD:
-            var sc3 := 0.35 + 0.65 * full
-            xf["bush"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc3, sc3, sc3)), Vector3(nd.x, h0 + 0.2, nd.z)))
-            cols["bush"].append(Color(0.78, 0.2, 0.35).lerp(Color(0.3, 0.45, 0.25), 1.0 - full))
+            var sc3 := 0.75 + 0.25 * full
+            xf["bush"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc3, sc3 * 0.85, sc3)), Vector3(nd.x, h0 + 0.22, nd.z)))
+            cols["bush"].append(Color(0.2, 0.46, 0.2).lerp(Color(0.32, 0.42, 0.2), float(i % 7) / 7.0))
+            var nb := int(round(full * 7.0))
+            for q in nb:
+                var ba := rot + float(q) * 2.4
+                var bh := 0.12 + 0.22 * float((q * 3) % 4) / 3.0
+                var br := 0.42 * sc3 * (1.0 - bh * 0.8)
+                xf["berry"].append(Transform3D(Basis(), Vector3(nd.x + cos(ba) * br, h0 + 0.22 + bh * sc3 + 0.05, nd.z + sin(ba) * br)))
+                cols["berry"].append(Color(0.86, 0.08, 0.22) if q % 3 != 0 else Color(0.55, 0.12, 0.5))
         elif t == Sim.ORE:
             var sc4 := 0.35 + 0.65 * full
             xf["ore"].append(Transform3D(Basis(Vector3.UP, rot).scaled(Vector3(sc4, sc4, sc4)), Vector3(nd.x, h0 + 0.3, nd.z)))
@@ -462,6 +562,100 @@ func _sync_resources() -> void:
             if cols.has(k):
                 mm.set_instance_color(j, cols[k][j])
     sim.nodes_dirty = false
+
+
+func _build_grass() -> void:
+    # tens of thousands of grass tufts and wildflowers that move in the wind
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for k in 4:
+        var a := float(k) * TAU / 4.0 + 0.4
+        var dir := Vector3(cos(a), 0, sin(a))
+        var side := Vector3(-dir.z, 0, dir.x) * 0.07
+        var base := dir * 0.06
+        var tip := dir * 0.22 + Vector3(0, 0.42 + 0.08 * float(k % 2), 0)
+        for v in [[base - side, Color(0.82, 0.86, 0.74)], [base + side, Color(0.82, 0.86, 0.74)], [tip, Color(1.25, 1.25, 1.05)]]:
+            st.set_color(v[1])
+            st.set_normal(Vector3.UP)
+            st.add_vertex(v[0])
+    var tuft := st.commit()
+    var sh := Shader.new()
+    sh.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform float wind = 1.0;
+void vertex() {
+    vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float h = max(VERTEX.y, 0.0);
+    float s = sin(TIME * 1.8 * wind + wp.x * 0.5 + wp.z * 0.4) + 0.5 * sin(TIME * 3.3 + wp.z * 0.8);
+    VERTEX.x += s * 0.14 * h * wind;
+    VERTEX.z += s * 0.08 * h * wind;
+    NORMAL = vec3(0.0, 1.0, 0.0);
+}
+void fragment() {
+    ALBEDO = COLOR.rgb;
+    ROUGHNESS = 0.95;
+}
+"""
+    var gm := ShaderMaterial.new()
+    gm.shader = sh
+    sway_mats.append(gm)
+    var grass := _mm(tuft)
+    grass.material_override = gm
+    grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var fl := SphereMesh.new()
+    fl.radius = 0.08
+    fl.height = 0.12
+    fl.radial_segments = 5
+    fl.rings = 2
+    var flowers := _mm(fl)
+    flowers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var rng := RandomNumberGenerator.new()
+    rng.seed = sim.seed_value + 99
+    var gx: Array = []
+    var gc: Array = []
+    var fx: Array = []
+    var fc: Array = []
+    var tries := 26000 if hq else 12000
+    var petals := [Color(1, 1, 0.95), Color(1.0, 0.85, 0.3), Color(1.0, 0.55, 0.7), Color(0.7, 0.6, 1.0), Color(1.0, 0.45, 0.35)]
+    for n in tries:
+        var x := rng.randf_range(1.0, Sim.W - 1.0)
+        var z := rng.randf_range(1.0, Sim.W - 1.0)
+        var b: int = sim.biome_at(x, z)
+        var keep := 0.0
+        if b == Sim.B_GRASS:
+            keep = 1.0
+        elif b == Sim.B_FOREST:
+            keep = 0.45
+        elif b == Sim.B_HILLS:
+            keep = 0.3
+        if rng.randf() > keep:
+            continue
+        var near_camp := false
+        for t in sim.tribes:
+            if absf(t.cx - x) < 2.6 and absf(t.cz - z) < 2.6:
+                near_camp = true
+        if near_camp:
+            continue
+        var y: float = sim.height_at(x, z)
+        if y < 0.2:
+            continue
+        var sc := rng.randf_range(0.7, 1.5)
+        var i: int = sim.cell(x, z)
+        var base := _biome_color(b, sim.heights[i], i).lightened(0.14)
+        gx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc)), Vector3(x, y - 0.03, z)))
+        gc.append(base)
+        if b == Sim.B_GRASS and rng.randf() < 0.07:
+            fx.append(Transform3D(Basis(), Vector3(x + 0.15, y + 0.32 * sc, z)))
+            fc.append(petals[rng.randi() % petals.size()])
+    grass.multimesh.instance_count = gx.size()
+    for j in gx.size():
+        grass.multimesh.set_instance_transform(j, gx[j])
+        grass.multimesh.set_instance_color(j, gc[j])
+    flowers.multimesh.instance_count = fx.size()
+    for j in fx.size():
+        flowers.multimesh.set_instance_transform(j, fx[j])
+        flowers.multimesh.set_instance_color(j, fc[j])
 
 
 func _build_camps() -> void:
@@ -630,7 +824,7 @@ func _person_node(pp) -> Node3D:
         probe.free()
     var model: Node3D = (char_scenes[kind] as PackedScene).instantiate()
     model.name = "Model"
-    model.scale = Vector3.ONE * 0.64
+    model.scale = Vector3.ONE * 0.8
     n.add_child(model)
     var tc: Color = sim.tribes[pp.tribe].color
     var axe: Node3D = null
@@ -653,7 +847,7 @@ func _person_node(pp) -> Node3D:
     if axe != null:
         n.set_meta("axe", axe)
     n.set_meta("anim", "")
-    var carry := _part(n, _pm("carry", Vector3(0.3, 0.24, 0.24)), _mat("carry0", Color(0.8, 0.2, 0.35)), Vector3(0, 1.62, 0), "Carry")
+    var carry := _part(n, _pm("carry", Vector3(0.3, 0.24, 0.24)), _mat("carry0", Color(0.8, 0.2, 0.35)), Vector3(0, 2.0, 0), "Carry")
     carry.visible = false
     var idea := Label3D.new()
     idea.name = "Idea"
@@ -663,7 +857,7 @@ func _person_node(pp) -> Node3D:
     idea.outline_size = 10
     idea.no_depth_test = true
     idea.modulate = Color(1.0, 0.88, 0.45)
-    idea.position = Vector3(0, 2.0, 0)
+    idea.position = Vector3(0, 2.5, 0)
     idea.visible = false
     n.add_child(idea)
     n.position = Vector3(pp.x, sim.height_at(pp.x, pp.z), pp.z)
@@ -911,9 +1105,9 @@ func _camp_fx(root: Node3D, k: int) -> void:
     root.add_child(beam)
     var lbl := Label3D.new()
     lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    lbl.font_size = 64
-    lbl.pixel_size = 0.012
-    lbl.outline_size = 14
+    lbl.font_size = 48
+    lbl.pixel_size = 0.006
+    lbl.outline_size = 12
     lbl.no_depth_test = true
     lbl.modulate = Color(1.0, 0.88, 0.5)
     lbl.position = Vector3(0, 5.5, 0)
@@ -959,7 +1153,7 @@ func _sync_fx(dt: float) -> void:
             var bc := bmat.albedo_color
             bc.a = 0.2 + 0.15 * sin(t * 3.0)
             bmat.albedo_color = bc
-            lbl.text = "The %s pray for\n%s" % [sim.short_name(k), praying]
+            lbl.text = "Praying"
     if flash > 0.0:
         flash = maxf(0.0, flash - dt * 3.0)
     for f in fans:
@@ -1078,8 +1272,15 @@ func _tech_buildings(k: int) -> void:
 
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
-    if speed > 0.0:
-        acc += dt * speed
+    _celebrate(dt)
+    _fade_toasts()
+    var sp := speed
+    if slow_t > 0.0:
+        # a breakthrough: the world slows down for a moment
+        slow_t -= dt
+        sp = minf(speed, 0.3)
+    if sp > 0.0:
+        acc += dt * sp
         var n := 0
         while acc >= 0.1 and n < 80:
             sim.step(0.1)
@@ -1111,7 +1312,7 @@ func _process(dt: float) -> void:
         _update_ui()
     if banner_t > 0.0:
         banner_t -= dt
-        banner.modulate.a = clampf(banner_t, 0.0, 1.0)
+        banner_panel.modulate.a = clampf(banner_t, 0.0, 1.0)
 
 
 func _sync_people(dt: float) -> void:
@@ -1149,7 +1350,7 @@ func _sync_people(dt: float) -> void:
         sel_ring.visible = true
         sel_ring.position = n.position + Vector3(0, 0.05, 0)
         sel_label.visible = true
-        sel_label.position = n.position + Vector3(0, 2.1, 0)
+        sel_label.position = n.position + Vector3(0, 2.6, 0)
     else:
         sel_ring.visible = false
         sel_label.visible = false
@@ -1157,22 +1358,32 @@ func _sync_people(dt: float) -> void:
 
 func _day_night() -> void:
     var ph := fmod(sim.time / Sim.DAY, 1.0)
-    var dayk := clampf(1.8 * sin(PI * (ph - 0.03) / 0.78), 0.0, 1.0)  # quick dawn, long bright day
+    var e := sin(PI * (ph - 0.03) / 0.78)               # height of the sun: 0 at dawn and dusk, 1 at noon
+    var dayk := clampf(1.8 * e, 0.0, 1.0)               # quick dawn, long bright day
     dayk_now = dayk
+    # golden hour: a low sun turns the light, the sky and the mist warm
+    var warm := clampf(1.0 - absf(e - 0.12) / 0.3, 0.0, 1.0) if e > -0.05 else 0.0
     var wet := 0.55 if sim.time < sim.rain_until else 1.0
-    sun.light_energy = (0.22 + 0.78 * dayk) * wet + flash * 3.0
-    sun.light_color = Color(0.5, 0.58, 0.85).lerp(Color(1.0, 0.92, 0.8), dayk)
-    env.adjustment_saturation = lerpf(0.9, 1.15, dayk)
-    sun.rotation = Vector3(deg_to_rad(-12.0 - 58.0 * dayk), deg_to_rad(ph * 360.0), 0)
-    sky_mat.sky_top_color = Color(0.02, 0.03, 0.1).lerp(Color(0.22, 0.45, 0.82), dayk)
-    sky_mat.sky_horizon_color = Color(0.08, 0.08, 0.2).lerp(Color(0.72, 0.82, 0.92), dayk)
+    if sim.time < sim.rain_until:
+        warm *= 0.3
+    sun.light_energy = (0.22 + 0.9 * dayk) * wet + flash * 3.0
+    var sc := Color(0.5, 0.58, 0.85).lerp(Color(1.0, 0.95, 0.86), dayk)
+    sun.light_color = sc.lerp(Color(1.0, 0.6, 0.34), warm * 0.85)
+    env.adjustment_saturation = lerpf(0.9, 1.15, dayk) + warm * 0.1
+    sun.rotation = Vector3(deg_to_rad(-8.0 - 62.0 * clampf(e, 0.0, 1.0)), deg_to_rad(ph * 360.0), 0)
+    var top := Color(0.02, 0.03, 0.1).lerp(Color(0.24, 0.48, 0.86), dayk)
+    var hor := Color(0.08, 0.08, 0.2).lerp(Color(0.74, 0.84, 0.94), dayk)
+    sky_mat.sky_top_color = top.lerp(Color(0.32, 0.36, 0.62), warm * 0.4)
+    sky_mat.sky_horizon_color = hor.lerp(Color(1.0, 0.62, 0.42), warm * 0.75)
     sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
     sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.08).lerp(Color(0.2, 0.3, 0.4), dayk)
-    env.ambient_light_energy = 0.35 + 0.3 * dayk + flash * 2.0
-    env.ambient_light_color = Color(0.3, 0.36, 0.6).lerp(Color(0.62, 0.64, 0.66), dayk)
-    env.fog_light_color = Color(0.1, 0.12, 0.25).lerp(Color(0.62, 0.76, 0.9), dayk)
+    env.ambient_light_energy = 0.32 + 0.32 * dayk + flash * 2.0
+    env.ambient_light_color = Color(0.3, 0.36, 0.6).lerp(Color(0.64, 0.68, 0.72), dayk).lerp(Color(0.85, 0.62, 0.5), warm * 0.4)
+    env.fog_light_color = Color(0.1, 0.12, 0.25).lerp(Color(0.66, 0.78, 0.92), dayk).lerp(Color(0.98, 0.68, 0.5), warm * 0.6)
+    if hq:
+        env.volumetric_fog_albedo = Color(0.92, 0.9, 0.86).lerp(Color(1.0, 0.75, 0.55), warm)
     for l in fire_lights:
-        l.light_energy = 0.6 + 2.2 * (1.0 - dayk) + randf() * 0.15
+        l.light_energy = 0.6 + 2.4 * (1.0 - dayk) + randf() * 0.15
 
 
 func _sounds(dt: float) -> void:
@@ -1202,6 +1413,7 @@ func _sounds(dt: float) -> void:
             "lightning":
                 audio.play("thunder", 0.0, randf_range(0.85, 1.1))
                 _lightning_fx(pos)
+                _haptic(50)
             "born":
                 audio.play_at("born", pos, 0.0)
             "death":
@@ -1240,6 +1452,27 @@ func _sounds(dt: float) -> void:
             "milestone":
                 audio.play("born", -8.0, 1.25)
                 _sparkle(pos, Color(0.6, 0.85, 1.0))
+            "meet":
+                audio.play_at("born", pos, -8.0, 1.5)
+                _sparkle(pos, Color(0.9, 0.9, 1.0))
+            "inspire":
+                audio.play("discover", -6.0, 1.3)
+                _sparkle(pos, Color(1.0, 0.9, 0.4))
+                _sparkle(pos + Vector3(0, 0.8, 0), Color(1.0, 1.0, 0.7))
+                _haptic(25)
+            "feast":
+                audio.play("cheer", -2.0)
+                audio.play("answered", -6.0, 0.9)
+                _cheer_near(pos, 5.0)
+                for i in 5:
+                    _sparkle(pos + Vector3(randf_range(-3, 3), 0, randf_range(-3, 3)), [Color(1, 0.6, 0.3), Color(1, 0.9, 0.4), Color(0.9, 0.5, 1.0)][i % 3])
+                _haptic(30)
+            "omen_storm":
+                audio.play("thunder", -2.0, 0.8)
+            "omen_comet":
+                audio.play("prayer", -6.0, 1.25)
+            "omen_drought", "omen_fever":
+                audio.play("deny", -6.0, 0.7)
     sim.sfx.clear()
     # the sound of work near what you are looking at
     work_t -= dt
@@ -1270,8 +1503,8 @@ func _cheer_near(pos: Vector3, secs: float) -> void:
 
 
 func _update_camera(_dt: float) -> void:
-    pitch = clampf(pitch, 0.35, 1.45)
-    dist = clampf(dist, 10.0, 150.0)
+    pitch = clampf(pitch, 0.28, 1.45)
+    dist = clampf(dist, 8.0, 150.0)
     target.x = clampf(target.x, 0.0, Sim.W)
     target.z = clampf(target.z, 0.0, Sim.W)
     target.y = maxf(sim.height_at(target.x, target.z), 0.0)
@@ -1279,7 +1512,7 @@ func _update_camera(_dt: float) -> void:
     cam.position = target + off
     cam.look_at(target, Vector3.UP)
     # with the person sheet open on a phone, lift the view so what you look at sits in the upper half
-    var sheet := inspector != null and inspector.visible and get_viewport().get_visible_rect().size.x < 820.0
+    var sheet := inspector != null and inspector.visible and ui_root != null and ui_root.size.x < 640.0
     cam.v_offset = lerpf(cam.v_offset, -0.2 * dist if sheet else 0.0, 0.15)
 
 
@@ -1424,168 +1657,290 @@ func _select(id: int) -> void:
     if id < 0:
         follow = false
         whisper_box.visible = false
+    _layout()
     _update_ui()
 
 
 # ---------------------------------------------------------------- ui
-func _panel_style(alpha := 0.82) -> StyleBoxFlat:
+const C_PANEL := Color(0.04, 0.07, 0.11)
+const C_GOLD := Color(1.0, 0.84, 0.45)
+const C_TEXT := Color(0.9, 0.93, 0.96)
+const C_MUTED := Color(0.62, 0.7, 0.77)
+const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Bolt", "lightning"], ["Inspire", "inspire"], ["Feast", "feast"]]
+const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast"}
+
+var ui_root: Control
+var safe := Vector4.ZERO          # left, top, right, bottom margins in UI units
+var top_row: HBoxContainer
+var quest_row: HBoxContainer
+var faith_bar: ProgressBar
+var tribe_box: HBoxContainer
+var tribe_cards: Array = []       # per tribe: {btn, name, bar, hint, stock}
+var toasts: VBoxContainer
+var banner_panel: PanelContainer
+var tools_panel: PanelContainer
+var tool_row: HBoxContainer
+var tab_life: Button
+var tab_mind: Button
+var life_box: VBoxContainer
+var mind_box: VBoxContainer
+var bt_panel: PanelContainer
+var bt_kicker: Label
+var bt_title: Label
+var bt_sub: Label
+var bt_desc: Label
+var bt_age: Label
+var bt_queue: Array = []
+var bt_t := 0.0
+var slow_t := 0.0
+var omen_seen := -1.0
+var unlocked_seen := {}
+
+
+func _panel_style(alpha := 0.8, radius := 16, border := Color(1, 1, 1, 0.08)) -> StyleBoxFlat:
     var sb := StyleBoxFlat.new()
-    sb.bg_color = Color(0.04, 0.09, 0.14, alpha)
-    sb.corner_radius_top_left = 14
-    sb.corner_radius_top_right = 14
-    sb.corner_radius_bottom_left = 14
-    sb.corner_radius_bottom_right = 14
+    sb.bg_color = Color(C_PANEL.r, C_PANEL.g, C_PANEL.b, alpha)
+    sb.set_corner_radius_all(radius)
     sb.content_margin_left = 12
     sb.content_margin_right = 12
     sb.content_margin_top = 8
     sb.content_margin_bottom = 8
-    sb.border_color = Color(0.3, 0.45, 0.55, 0.5)
-    sb.border_width_bottom = 1
-    sb.border_width_top = 1
-    sb.border_width_left = 1
-    sb.border_width_right = 1
+    sb.border_color = border
+    sb.set_border_width_all(1)
+    sb.shadow_color = Color(0, 0, 0, 0.22)
+    sb.shadow_size = 6
+    sb.anti_aliasing = true
     return sb
+
+
+func _flat(col: Color, radius := 12, bcol := Color(0, 0, 0, 0)) -> StyleBoxFlat:
+    var sb := StyleBoxFlat.new()
+    sb.bg_color = col
+    sb.set_corner_radius_all(radius)
+    sb.content_margin_left = 8
+    sb.content_margin_right = 8
+    sb.content_margin_top = 4
+    sb.content_margin_bottom = 4
+    if bcol.a > 0.0:
+        sb.border_color = bcol
+        sb.set_border_width_all(1)
+    return sb
+
+
+func _style_button(b: Button) -> void:
+    b.add_theme_stylebox_override("normal", _flat(Color(1, 1, 1, 0.07)))
+    b.add_theme_stylebox_override("hover", _flat(Color(1, 1, 1, 0.13)))
+    b.add_theme_stylebox_override("pressed", _flat(Color(1.0, 0.82, 0.4, 0.3), 12, Color(1.0, 0.84, 0.45, 0.8)))
+    b.add_theme_stylebox_override("hover_pressed", _flat(Color(1.0, 0.82, 0.4, 0.36), 12, Color(1.0, 0.84, 0.45, 0.9)))
+    b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+    b.add_theme_stylebox_override("disabled", _flat(Color(1, 1, 1, 0.03)))
+    b.add_theme_color_override("font_color", C_TEXT)
+    b.add_theme_color_override("font_pressed_color", Color(1.0, 0.93, 0.75))
+    b.add_theme_color_override("font_hover_color", Color.WHITE)
 
 
 func _button(text: String, cb: Callable, toggle := false) -> Button:
     var b := Button.new()
     b.text = text
     b.toggle_mode = toggle
-    b.custom_minimum_size = Vector2(64, 46)
+    b.custom_minimum_size = Vector2(48, 40)
     b.focus_mode = Control.FOCUS_NONE
+    _style_button(b)
     b.pressed.connect(func(): audio.play("click", -10.0))
     b.pressed.connect(cb)
     return b
 
 
+func _label(text: String, size: int, col: Color) -> Label:
+    var l := Label.new()
+    l.text = text
+    l.add_theme_font_size_override("font_size", size)
+    l.add_theme_color_override("font_color", col)
+    return l
+
+
+func _haptic(ms: int) -> void:
+    # a tap on the iPhone's Taptic Engine (vibration on phones that have it; nothing on a desktop)
+    if OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android"):
+        Input.vibrate_handheld(ms)
+
+
 func _build_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
-    var root := Control.new()
-    root.set_anchors_preset(Control.PRESET_FULL_RECT)
-    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    ui_root = Control.new()
+    ui_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+    ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var th := Theme.new()
-    th.default_font_size = 17
-    root.theme = th
-    layer.add_child(root)
+    th.default_font_size = 15
+    ui_root.theme = th
+    layer.add_child(ui_root)
+    var root := ui_root
 
-    # top bar: day, tribes, speed
+    # ---- top bar: time, faith, the current quest, sound / pause / speed
     var top := PanelContainer.new()
-    top.add_theme_stylebox_override("panel", _panel_style())
-    top.anchor_left = 0.0
+    top.add_theme_stylebox_override("panel", _panel_style(0.78, 18))
     top.anchor_right = 1.0
-    top.offset_left = 10
-    top.offset_right = -10
-    top.offset_top = 10
+    top.offset_left = 8
+    top.offset_right = -8
+    top.offset_top = 6
     root.add_child(top)
     top_panel = top
-    # two rows so it fits a phone: day and speed on top, tribes wrapping below
-    var topv := VBoxContainer.new()
-    top.add_child(topv)
-    var hb := HBoxContainer.new()
-    hb.add_theme_constant_override("separation", 12)
-    topv.add_child(hb)
-    lbl_day = Label.new()
-    lbl_day.add_theme_font_size_override("font_size", 16)
-    hb.add_child(lbl_day)
-    var flow := HFlowContainer.new()
-    flow.add_theme_constant_override("h_separation", 22)
-    topv.add_child(flow)
-    lbl_faith = Label.new()
-    lbl_faith.add_theme_font_size_override("font_size", 15)
-    lbl_faith.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-    flow.add_child(lbl_faith)
-    for t in sim.tribes:
-        var l := Label.new()
-        l.add_theme_font_size_override("font_size", 15)
-        l.add_theme_color_override("font_color", (t.color as Color).lightened(0.25))
-        flow.add_child(l)
-        tribe_lbls.append(l)
+    var tv := VBoxContainer.new()
+    tv.add_theme_constant_override("separation", 2)
+    top.add_child(tv)
+    top_row = HBoxContainer.new()
+    top_row.add_theme_constant_override("separation", 10)
+    tv.add_child(top_row)
+    lbl_day = _label("", 15, C_TEXT)
+    top_row.add_child(lbl_day)
+    var fv := VBoxContainer.new()
+    fv.add_theme_constant_override("separation", 1)
+    fv.alignment = BoxContainer.ALIGNMENT_CENTER
+    top_row.add_child(fv)
+    lbl_faith = _label("", 14, C_GOLD)
+    fv.add_child(lbl_faith)
+    faith_bar = _thin_bar(C_GOLD, 64)
+    faith_bar.max_value = Sim.FAITH_MAX
+    fv.add_child(faith_bar)
     goal_btn = Button.new()
     goal_btn.flat = true
     goal_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
     goal_btn.focus_mode = Control.FOCUS_NONE
-    goal_btn.add_theme_font_size_override("font_size", 14)
-    goal_btn.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+    goal_btn.add_theme_font_size_override("font_size", 13)
+    goal_btn.add_theme_color_override("font_color", Color(1.0, 0.9, 0.65))
     goal_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-    goal_btn.custom_minimum_size = Vector2(0, 30)
+    goal_btn.clip_text = true
+    goal_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    goal_btn.custom_minimum_size = Vector2(60, 30)
     goal_btn.pressed.connect(func(): goals_panel.visible = not goals_panel.visible)
-    topv.add_child(goal_btn)
-    var sp := Control.new()
-    sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    hb.add_child(sp)
+    top_row.add_child(goal_btn)
+    quest_row = HBoxContainer.new()
+    tv.add_child(quest_row)
     btn_sound = _button("Sound", func(): _toggle_sound(), true)
-    btn_sound.custom_minimum_size = Vector2(62, 40)
     btn_sound.button_pressed = true
-    hb.add_child(btn_sound)
+    btn_sound.add_theme_font_size_override("font_size", 13)
+    top_row.add_child(btn_sound)
     btn_pause = _button("II", func(): _set_speed(0.0 if speed > 0.0 else last_speed), true)
-    btn_pause.custom_minimum_size = Vector2(44, 40)
-    hb.add_child(btn_pause)
+    btn_pause.custom_minimum_size = Vector2(42, 36)
+    top_row.add_child(btn_pause)
     btn_speed = _button("1x", func(): _cycle_speed())
-    btn_speed.custom_minimum_size = Vector2(52, 40)
-    hb.add_child(btn_speed)
+    btn_speed.custom_minimum_size = Vector2(46, 36)
+    top_row.add_child(btn_speed)
     _set_speed(1.0)
 
-    # event feed
-    feed = VBoxContainer.new()
-    feed.position = Vector2(14, 108)
-    feed.custom_minimum_size = Vector2(320, 0)
-    feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    root.add_child(feed)
+    # ---- tribe cards: who they are, their age, how close the next breakthrough is (tap to fly there)
+    tribe_box = HBoxContainer.new()
+    tribe_box.add_theme_constant_override("separation", 6)
+    root.add_child(tribe_box)
+    for t in sim.tribes:
+        var k: int = t.id
+        var b := Button.new()
+        b.focus_mode = Control.FOCUS_NONE
+        var col: Color = t.color
+        b.add_theme_stylebox_override("normal", _panel_style(0.72, 14, Color(col.r, col.g, col.b, 0.55)))
+        b.add_theme_stylebox_override("hover", _panel_style(0.82, 14, Color(col.r, col.g, col.b, 0.8)))
+        b.add_theme_stylebox_override("pressed", _panel_style(0.86, 14, col))
+        b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+        b.pressed.connect(func(): _fly_to_tribe(k))
+        tribe_box.add_child(b)
+        var v := VBoxContainer.new()
+        v.add_theme_constant_override("separation", 2)
+        v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        v.set_anchors_preset(Control.PRESET_FULL_RECT)
+        v.offset_left = 10
+        v.offset_right = -10
+        v.offset_top = 6
+        v.offset_bottom = -6
+        b.add_child(v)
+        var nm := _label("", 13, col.lightened(0.3))
+        nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        v.add_child(nm)
+        var bar := _thin_bar(C_GOLD, 40)
+        bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        bar.max_value = 1.0
+        v.add_child(bar)
+        var hint := _label("", 11, Color(1.0, 0.9, 0.7))
+        hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+        hint.clip_text = true
+        v.add_child(hint)
+        var stock := _label("", 11, C_MUTED)
+        stock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        stock.clip_text = true
+        v.add_child(stock)
+        tribe_cards.append({"btn": b, "name": nm, "bar": bar, "hint": hint, "stock": stock})
+        tribe_lbls.append(nm)
 
+    # ---- toasts: the latest happenings, each fades after a few seconds
+    toasts = VBoxContainer.new()
+    toasts.add_theme_constant_override("separation", 4)
+    toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    root.add_child(toasts)
+    feed = toasts
+
+    # ---- banner: instructions and answers to what you do
+    banner_panel = PanelContainer.new()
+    banner_panel.add_theme_stylebox_override("panel", _panel_style(0.82, 22, Color(1.0, 0.84, 0.45, 0.35)))
+    banner_panel.anchor_left = 0.5
+    banner_panel.anchor_right = 0.5
+    banner_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    banner_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    banner_panel.modulate.a = 0.0
+    root.add_child(banner_panel)
     banner = Label.new()
-    banner.anchor_left = 0.0
-    banner.anchor_right = 1.0
-    banner.offset_top = 150
     banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    banner.add_theme_font_size_override("font_size", 28)
-    banner.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
-    banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-    banner.add_theme_constant_override("outline_size", 8)
-    banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    banner.modulate.a = 0.0
-    root.add_child(banner)
+    banner.custom_minimum_size = Vector2(300, 0)
+    banner.add_theme_font_size_override("font_size", 15)
+    banner.add_theme_color_override("font_color", Color(1.0, 0.92, 0.72))
+    banner_panel.add_child(banner)
 
-    # god tools
-    var tools := PanelContainer.new()
-    tools.add_theme_stylebox_override("panel", _panel_style())
-    tools.anchor_left = 0.5
-    tools.anchor_right = 0.5
-    tools.anchor_top = 1.0
-    tools.anchor_bottom = 1.0
-    tools.grow_horizontal = Control.GROW_DIRECTION_BOTH
-    tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
-    tools.offset_bottom = -10
-    root.add_child(tools)
-    var tb := HBoxContainer.new()
-    tb.add_theme_constant_override("separation", 4)
-    tools.add_child(tb)
-    for tl in [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Lightning", "lightning"]]:
+    # ---- god tools
+    tools_panel = PanelContainer.new()
+    tools_panel.add_theme_stylebox_override("panel", _panel_style(0.8, 20))
+    tools_panel.anchor_left = 0.5
+    tools_panel.anchor_right = 0.5
+    tools_panel.anchor_top = 1.0
+    tools_panel.anchor_bottom = 1.0
+    tools_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    tools_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+    tools_panel.offset_bottom = -8
+    root.add_child(tools_panel)
+    tool_row = HBoxContainer.new()
+    tool_row.add_theme_constant_override("separation", 4)
+    tools_panel.add_child(tool_row)
+    for tl in TOOLS:
         var id: String = tl[1]
         var cost: float = Sim.COST.get(id, 0.0)
         var b := _button(tl[0] + ("\n%d" % int(cost) if cost > 0.0 else "\npeople"), func(): _set_tool(id), true)
-        b.custom_minimum_size = Vector2(56, 56)
-        b.add_theme_font_size_override("font_size", 13)
-        tb.add_child(b)
+        b.custom_minimum_size = Vector2(52, 52)
+        b.add_theme_font_size_override("font_size", 12)
+        for st in ["normal", "hover", "pressed", "hover_pressed"]:
+            var sbx := b.get_theme_stylebox(st).duplicate() as StyleBoxFlat
+            sbx.content_margin_left = 3
+            sbx.content_margin_right = 3
+            b.add_theme_stylebox_override(st, sbx)
+        b.set_meta("long", b.text)
+        b.set_meta("short", "%s\n%s" % [TOOLS_SHORT[id], ("%d" % int(cost)) if cost > 0.0 else "people"])
+        tool_row.add_child(b)
         tool_btns[id] = b
+        b.visible = sim.unlocked(id)
+        unlocked_seen[id] = b.visible
     _set_tool("select")
 
-    # prayers: what the tribes are asking for right now
+    # ---- prayers: what the tribes ask for right now
     prayer_box = VBoxContainer.new()
     prayer_box.anchor_top = 1.0
     prayer_box.anchor_bottom = 1.0
-    prayer_box.anchor_right = 1.0
-    prayer_box.offset_left = 10
-    prayer_box.offset_right = -10
-    prayer_box.offset_bottom = -92
+    prayer_box.offset_left = 8
     prayer_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
     prayer_box.add_theme_constant_override("separation", 6)
     root.add_child(prayer_box)
 
-    # goals list
+    # ---- quests
     goals_panel = PanelContainer.new()
-    goals_panel.add_theme_stylebox_override("panel", _panel_style(0.92))
+    goals_panel.add_theme_stylebox_override("panel", _panel_style(0.94, 20))
     goals_panel.anchor_left = 0.5
     goals_panel.anchor_right = 0.5
     goals_panel.anchor_top = 0.5
@@ -1595,171 +1950,304 @@ func _build_ui() -> void:
     goals_panel.custom_minimum_size = Vector2(340, 0)
     goals_panel.visible = false
     root.add_child(goals_panel)
+    var gs := ScrollContainer.new()
+    gs.custom_minimum_size = Vector2(320, 300)
+    gs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    goals_panel.add_child(gs)
     var gv := VBoxContainer.new()
-    goals_panel.add_child(gv)
-    var gt := Label.new()
-    gt.text = "Goals"
-    gt.add_theme_font_size_override("font_size", 24)
-    gv.add_child(gt)
+    gv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    gs.add_child(gv)
+    gv.add_child(_label("Quests", 22, C_GOLD))
     goals_list = VBoxContainer.new()
     gv.add_child(goals_list)
-    var gh := Label.new()
-    gh.text = "Each goal gives 10 faith. Answered prayers give 15. A growing people slowly gives more."
+    var gh := _label("Each quest gives 10 faith, an answered prayer 15 and a breakthrough 12 (20 if it is the first on the island).", 12, C_MUTED)
     gh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    gh.custom_minimum_size = Vector2(316, 0)
-    gh.add_theme_font_size_override("font_size", 13)
-    gh.add_theme_color_override("font_color", Color(0.7, 0.8, 0.85))
+    gh.custom_minimum_size = Vector2(300, 0)
     gv.add_child(gh)
     gv.add_child(_button("Close", func(): goals_panel.visible = false))
 
-    # inspector: a person's life and live brain
+    # ---- the person panel: Life (who they are, teach them) and Mind (their live brain)
     inspector = PanelContainer.new()
-    inspector.add_theme_stylebox_override("panel", _panel_style(0.88))
+    inspector.add_theme_stylebox_override("panel", _panel_style(0.9, 20))
     inspector.anchor_left = 1.0
     inspector.anchor_right = 1.0
     inspector.anchor_bottom = 1.0
-    inspector.offset_left = -400
-    inspector.offset_right = -10
-    inspector.offset_top = 120
-    inspector.offset_bottom = -84
+    inspector.offset_left = -370
+    inspector.offset_right = -8
     inspector.visible = false
     root.add_child(inspector)
+    var outer := VBoxContainer.new()
+    outer.add_theme_constant_override("separation", 6)
+    inspector.add_child(outer)
+    var head := HBoxContainer.new()
+    outer.add_child(head)
+    ins_name = _label("", 22, C_TEXT)
+    ins_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    ins_name.clip_text = true
+    head.add_child(ins_name)
+    tab_life = _button("Life", func(): _tab(false), true)
+    tab_mind = _button("Mind", func(): _tab(true), true)
+    head.add_child(tab_life)
+    head.add_child(tab_mind)
+    var bx := _button("X", func(): _select(-1))
+    bx.custom_minimum_size = Vector2(40, 40)
+    head.add_child(bx)
+    ins_sub = _label("", 12, C_MUTED)
+    ins_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    outer.add_child(ins_sub)
     var scroll := ScrollContainer.new()
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-    inspector.add_child(scroll)
-    var vb := VBoxContainer.new()
-    vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    vb.add_theme_constant_override("separation", 6)
-    scroll.add_child(vb)
-    ins_name = Label.new()
-    ins_name.add_theme_font_size_override("font_size", 26)
-    vb.add_child(ins_name)
-    ins_sub = Label.new()
-    ins_sub.add_theme_color_override("font_color", Color(0.7, 0.8, 0.85))
-    ins_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    vb.add_child(ins_sub)
-    ins_hunger = _bar(vb, "Hunger", Color(1.0, 0.55, 0.45))
-    ins_energy = _bar(vb, "Energy", Color(0.45, 0.9, 0.75))
-    var teach := Label.new()
-    teach.text = "Praise or scold what they are doing now: their brain learns to do it more, or less, in moments like this."
-    teach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    teach.add_theme_font_size_override("font_size", 13)
-    teach.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
-    vb.add_child(teach)
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    outer.add_child(scroll)
+    var body := VBoxContainer.new()
+    body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    scroll.add_child(body)
+    life_box = VBoxContainer.new()
+    life_box.add_theme_constant_override("separation", 6)
+    body.add_child(life_box)
+    mind_box = VBoxContainer.new()
+    mind_box.add_theme_constant_override("separation", 6)
+    mind_box.visible = false
+    body.add_child(mind_box)
+    # life
+    ins_hunger = _bar(life_box, "Hunger", Color(1.0, 0.55, 0.45))
+    ins_energy = _bar(life_box, "Energy", Color(0.45, 0.9, 0.75))
     var row1 := HBoxContainer.new()
-    vb.add_child(row1)
-    var bp := _button("Praise", func(): _teach(1.0))
-    bp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    row1.add_child(bp)
-    var bs := _button("Scold", func(): _teach(-1.0))
-    bs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    row1.add_child(bs)
-    var bw := _button("Whisper", func(): whisper_box.visible = not whisper_box.visible)
-    bw.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    row1.add_child(bw)
+    life_box.add_child(row1)
+    var specs := [["Praise", func(): _teach(1.0)], ["Scold", func(): _teach(-1.0)], ["Whisper", func(): _toggle_whisper()], ["Bless 5", func(): _bless()]]
+    for spec in specs:
+        var bb := _button(spec[0], spec[1])
+        bb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        bb.add_theme_font_size_override("font_size", 13)
+        row1.add_child(bb)
     whisper_box = HFlowContainer.new()
     whisper_box.visible = false
-    vb.add_child(whisper_box)
+    life_box.add_child(whisper_box)
     for k in Sim.INTENTS.size():
         var kk: int = k
         var wb := _button(Sim.INTENTS[k], func(): _whisper(kk))
-        wb.custom_minimum_size = Vector2(0, 40)
-        wb.add_theme_font_size_override("font_size", 13)
+        wb.custom_minimum_size = Vector2(0, 36)
+        wb.add_theme_font_size_override("font_size", 12)
         whisper_box.add_child(wb)
-    ins_lessons = Label.new()
-    ins_lessons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_lessons.add_theme_font_size_override("font_size", 13)
-    ins_lessons.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
-    vb.add_child(ins_lessons)
-    ins_life = Label.new()
+    ins_life = _label("", 13, Color(0.85, 0.92, 1.0))
     ins_life.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_life.add_theme_font_size_override("font_size", 14)
-    ins_life.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
-    vb.add_child(ins_life)
+    life_box.add_child(ins_life)
+    var row2 := HBoxContainer.new()
+    life_box.add_child(row2)
     btn_follow_life = _button("Follow life", func(): _follow_life())
-    vb.add_child(btn_follow_life)
-    ins_text = Label.new()
-    ins_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_text.add_theme_font_size_override("font_size", 15)
-    vb.add_child(ins_text)
-    var sh := Label.new()
-    sh.text = "Life story"
-    sh.add_theme_font_size_override("font_size", 17)
-    sh.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
-    vb.add_child(sh)
-    ins_story = Label.new()
+    btn_follow_life.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row2.add_child(btn_follow_life)
+    var bc := _button("Camera", func(): _toggle_follow())
+    bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row2.add_child(bc)
+    life_box.add_child(_label("Life story", 15, C_GOLD))
+    ins_story = _label("", 13, Color(0.82, 0.86, 0.9))
     ins_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_story.add_theme_font_size_override("font_size", 14)
-    ins_story.add_theme_color_override("font_color", Color(0.82, 0.86, 0.9))
-    vb.add_child(ins_story)
+    life_box.add_child(ins_story)
+    # mind
+    ins_text = _label("", 13, C_TEXT)
+    ins_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mind_box.add_child(ins_text)
+    var teach := _label("Praise or scold what they are doing right now and the gold lines change: they learn to do it more, or less, in moments like this.", 12, Color(1.0, 0.88, 0.6))
+    teach.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mind_box.add_child(teach)
     brain_view = BrainView.new()
     brain_view.sim = sim
-    vb.add_child(brain_view)
-    ins_reader = Label.new()
+    mind_box.add_child(brain_view)
+    ins_reader = _label("", 13, Color(0.78, 0.72, 1.0))
     ins_reader.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    ins_reader.add_theme_font_size_override("font_size", 14)
-    ins_reader.add_theme_color_override("font_color", Color(0.75, 0.7, 1.0))
-    vb.add_child(ins_reader)
-    brain_view.neuron_read.connect(func(txt): ins_reader.text = txt)
-    var row := HBoxContainer.new()
-    vb.add_child(row)
-    row.add_child(_button("Camera", func(): follow = not follow))
-    row.add_child(_button("Bless 5", func(): _bless()))
-    row.add_child(_button("Close", func(): _select(-1)))
+    mind_box.add_child(ins_reader)
+    brain_view.neuron_read.connect(_on_neuron_read)
+    ins_lessons = _label("", 12, C_MUTED)
+    ins_lessons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    mind_box.add_child(ins_lessons)
+    _tab(false)
 
-    # when a followed life ends: their epitaph, and a way to follow one of their children
+    # ---- a followed life ends: their epitaph, and a way to follow one of their children
     epitaph_panel = PanelContainer.new()
-    epitaph_panel.add_theme_stylebox_override("panel", _panel_style(0.94))
+    epitaph_panel.add_theme_stylebox_override("panel", _panel_style(0.94, 20))
     epitaph_panel.anchor_left = 0.5
     epitaph_panel.anchor_right = 0.5
     epitaph_panel.anchor_top = 0.5
     epitaph_panel.anchor_bottom = 0.5
     epitaph_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
     epitaph_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-    epitaph_panel.custom_minimum_size = Vector2(340, 0)
+    epitaph_panel.custom_minimum_size = Vector2(320, 0)
     epitaph_panel.visible = false
     root.add_child(epitaph_panel)
     var ev := VBoxContainer.new()
     epitaph_panel.add_child(ev)
-    var et := Label.new()
-    et.text = "A life has ended"
-    et.add_theme_font_size_override("font_size", 22)
-    et.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
-    ev.add_child(et)
-    epitaph_label = Label.new()
+    ev.add_child(_label("A life has ended", 22, C_GOLD))
+    epitaph_label = _label("", 15, C_TEXT)
     epitaph_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    epitaph_label.custom_minimum_size = Vector2(316, 0)
-    epitaph_label.add_theme_font_size_override("font_size", 16)
+    epitaph_label.custom_minimum_size = Vector2(296, 0)
     ev.add_child(epitaph_label)
     var er := HBoxContainer.new()
     ev.add_child(er)
     er.add_child(_button("Follow a child", func(): _follow_child()))
-    er.add_child(_button("Close", func(): epitaph_panel.visible = false))
+    er.add_child(_button("Close", func(): _close_epitaph()))
+
+    # ---- the breakthrough card
+    bt_panel = PanelContainer.new()
+    bt_panel.add_theme_stylebox_override("panel", _panel_style(0.9, 26, Color(1.0, 0.84, 0.45, 0.9)))
+    bt_panel.anchor_left = 0.5
+    bt_panel.anchor_right = 0.5
+    bt_panel.anchor_top = 0.5
+    bt_panel.anchor_bottom = 0.5
+    bt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    bt_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    bt_panel.custom_minimum_size = Vector2(320, 0)
+    bt_panel.visible = false
+    bt_panel.gui_input.connect(_bt_input)
+    root.add_child(bt_panel)
+    var bv := VBoxContainer.new()
+    bv.alignment = BoxContainer.ALIGNMENT_CENTER
+    bv.add_theme_constant_override("separation", 4)
+    bt_panel.add_child(bv)
+    bt_kicker = _label("BREAKTHROUGH", 13, C_GOLD)
+    bt_kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    bv.add_child(bt_kicker)
+    bt_title = _label("", 36, Color(1.0, 0.95, 0.82))
+    bt_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    bt_title.add_theme_color_override("font_outline_color", Color(0.6, 0.35, 0.05, 0.6))
+    bt_title.add_theme_constant_override("outline_size", 6)
+    bv.add_child(bt_title)
+    bt_sub = _label("", 14, C_TEXT)
+    bt_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    bt_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    bv.add_child(bt_sub)
+    bt_desc = _label("", 13, C_MUTED)
+    bt_desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    bt_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    bt_desc.custom_minimum_size = Vector2(290, 0)
+    bv.add_child(bt_desc)
+    bt_age = _label("", 17, C_GOLD)
+    bt_age.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    bv.add_child(bt_age)
+    _layout()
+
+
+func _toggle_whisper() -> void:
+    whisper_box.visible = not whisper_box.visible
+
+
+func _toggle_follow() -> void:
+    follow = not follow
+
+
+func _close_epitaph() -> void:
+    epitaph_panel.visible = false
+
+
+func _on_neuron_read(txt: String) -> void:
+    ins_reader.text = txt
+
+
+func _bt_input(e: InputEvent) -> void:
+    if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+        bt_t = minf(bt_t, 0.35)
+
+
+func _thin_bar(col: Color, w: float) -> ProgressBar:
+    var pb := ProgressBar.new()
+    pb.show_percentage = false
+    pb.step = 0.001
+    pb.custom_minimum_size = Vector2(w, 5)
+    var bg := StyleBoxFlat.new()
+    bg.bg_color = Color(1, 1, 1, 0.12)
+    bg.set_corner_radius_all(3)
+    var fill := StyleBoxFlat.new()
+    fill.bg_color = col
+    fill.set_corner_radius_all(3)
+    pb.add_theme_stylebox_override("background", bg)
+    pb.add_theme_stylebox_override("fill", fill)
+    return pb
 
 
 func _bar(parent: Control, label: String, col: Color) -> ProgressBar:
     var hb := HBoxContainer.new()
     parent.add_child(hb)
-    var l := Label.new()
-    l.text = label
-    l.custom_minimum_size = Vector2(80, 0)
-    l.add_theme_font_size_override("font_size", 14)
+    var l := _label(label, 13, C_MUTED)
+    l.custom_minimum_size = Vector2(64, 0)
     hb.add_child(l)
-    var pb := ProgressBar.new()
+    var pb := _thin_bar(col, 160)
     pb.max_value = 1.0
-    pb.step = 0.01
-    pb.show_percentage = false
-    pb.custom_minimum_size = Vector2(220, 14)
+    pb.custom_minimum_size = Vector2(160, 8)
     pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var fill := StyleBoxFlat.new()
-    fill.bg_color = col
-    fill.corner_radius_top_left = 6
-    fill.corner_radius_top_right = 6
-    fill.corner_radius_bottom_left = 6
-    fill.corner_radius_bottom_right = 6
-    pb.add_theme_stylebox_override("fill", fill)
+    pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     hb.add_child(pb)
     return pb
+
+
+func _tab(mind: bool) -> void:
+    life_box.visible = not mind
+    mind_box.visible = mind
+    tab_life.button_pressed = not mind
+    tab_mind.button_pressed = mind
+
+
+func _layout() -> void:
+    # place everything for the screen we have: a phone held either way, a tablet or a desktop
+    if ui_root == null:
+        return
+    ui_root.offset_left = safe.x
+    ui_root.offset_top = safe.y
+    ui_root.offset_right = -safe.z
+    ui_root.offset_bottom = -safe.w
+    var vsz := ui_root.size
+    if vsz.x < 10.0:
+        vsz = get_viewport().get_visible_rect().size
+    var narrow := vsz.x < 640.0
+    var short := vsz.y < 460.0
+    # the quest sits in the top row when there is room, otherwise on a second row
+    var want_parent: Control = quest_row if narrow else top_row
+    if goal_btn.get_parent() != want_parent:
+        goal_btn.get_parent().remove_child(goal_btn)
+        want_parent.add_child(goal_btn)
+        if want_parent == top_row:
+            top_row.move_child(goal_btn, 2)
+    quest_row.visible = narrow
+    btn_sound.visible = not (narrow and vsz.x < 360.0)
+    var below := top_panel.get_rect().end.y
+    if below < 20.0:
+        below = 52.0
+    var card_w := clampf((vsz.x - 16.0 - 12.0) / 3.0, 104.0, 170.0)
+    for c in tribe_cards:
+        (c.btn as Button).custom_minimum_size = Vector2(card_w, 70)
+        (c.hint as Label).custom_minimum_size = Vector2(card_w - 20.0, 0)
+    tribe_box.position = Vector2(8, below + 6)
+    var person_open := inspector.visible
+    tribe_box.visible = not (person_open and (narrow or short))
+    var cards_end := below + (82.0 if tribe_box.visible else 0.0)
+    toasts.position = Vector2(8, cards_end + 4)
+    toasts.visible = not (person_open and narrow)
+    banner_panel.offset_top = cards_end + 4
+    banner_panel.visible = not bt_panel.visible
+    banner.custom_minimum_size = Vector2(minf(420.0, vsz.x - 60.0), 0)
+    var tool_h := 70.0
+    var tiny := vsz.x < 520.0
+    tool_row.add_theme_constant_override("separation", 2 if tiny else 4)
+    for id in tool_btns.keys():
+        var tbn: Button = tool_btns[id]
+        tbn.custom_minimum_size = Vector2(42 if tiny else 56, 50)
+        tbn.add_theme_font_size_override("font_size", 11 if tiny else 12)
+        tbn.text = String(tbn.get_meta("short" if tiny else "long"))
+    prayer_box.offset_bottom = -(tool_h + 10.0)
+    prayer_box.offset_right = minf(380.0, vsz.x - 16.0)
+    prayer_box.visible = not ((person_open or goals_panel.visible) and narrow)
+    var side_w := minf(380.0, vsz.x * 0.46)
+    if narrow:
+        # phone held upright: the person is a sheet over the lower half, so they stay visible above it
+        inspector.anchor_left = 0.0
+        inspector.offset_left = 8.0
+        inspector.offset_top = maxf(below + 8.0, vsz.y * 0.46)
+        inspector.offset_bottom = -(tool_h + 6.0)
+    else:
+        inspector.anchor_left = 1.0
+        inspector.offset_left = -side_w
+        inspector.offset_top = below + 6.0
+        inspector.offset_bottom = -(tool_h + 6.0)
+    toasts.custom_minimum_size = Vector2(minf(380.0, vsz.x - 16.0 - (side_w if person_open and not narrow else 0.0)), 0)
 
 
 var last_speed := 1.0
@@ -1770,6 +2258,7 @@ func _set_speed(v: float) -> void:
     if v > 0.0:
         last_speed = v
     btn_pause.button_pressed = v <= 0.0
+    btn_pause.text = ">" if v <= 0.0 else "II"
     btn_speed.text = "%dx" % int(last_speed)
 
 
@@ -1787,6 +2276,7 @@ func _teach(r: float) -> void:
     var pp = sim.person_by_id(selected_id)
     if pp != null and pp.alive:
         _show_banner(sim.praise(pp, r))
+        _haptic(15)
         _update_ui()
 
 
@@ -1798,20 +2288,40 @@ func _whisper(k: int) -> void:
         _update_ui()
 
 
+func _fly_to_tribe(k: int) -> void:
+    var t: Dictionary = sim.tribes[k]
+    target = Vector3(t.cx, 0, t.cz)
+    dist = minf(dist, 30.0)
+    follow = false
+    intro = false
+    var nx: String = sim.next_idea(t)
+    var line: String = sim.idea_hint(t)
+    if nx != "":
+        line = "Close to a breakthrough: %s (%d%%). Inspire one of them to speed it up." % [sim.tech_name(nx), int(sim.idea_progress(t) * 100.0)]
+    _show_banner("%s · %s\n%s" % [t.name, sim.age_name(t), line])
+
+
 func _go_to_prayer(pr: Dictionary) -> void:
     var t: Dictionary = sim.tribes[pr.tribe]
     target = Vector3(t.cx, 0, t.cz)
-    dist = minf(dist, 40.0)
+    dist = minf(dist, 34.0)
     intro = false
+    follow = false
     var kind: String = pr.kind
     if kind == "food" or kind == "forest" or kind == "stone":
         _set_tool(kind)
         _show_banner("Tap near the %s's camp to answer." % sim.short_name(pr.tribe))
     elif kind == "rain":
         _show_banner("Press Rain to answer.")
+    elif kind == "inspire":
+        _set_tool("inspire")
+        _show_banner("Tap one of the %s to inspire them." % sim.short_name(pr.tribe))
     elif kind == "bless":
         _set_tool("select")
-        _show_banner("Tap one of the %s, then press Bless." % sim.short_name(pr.tribe))
+        if String(pr.kind_name).begins_with("healing"):
+            _show_banner("Tap the sick one, then press Bless.")
+        else:
+            _show_banner("Tap one of the %s, then press Bless." % sim.short_name(pr.tribe))
     else:
         _set_tool("select")
         _show_banner("Tap one of the %s while they work, then press Praise." % sim.short_name(pr.tribe))
@@ -1826,6 +2336,10 @@ func _set_tool(id: String) -> void:
         tool = "select"
         tool_btns["rain"].button_pressed = false
         tool_btns["select"].button_pressed = true
+    elif id == "inspire":
+        _show_banner("Tap a person to give them an idea (%d faith)" % int(Sim.COST["inspire"]))
+    elif id == "feast":
+        _show_banner("Tap a camp to throw a feast (%d faith)" % int(Sim.COST["feast"]))
     elif id != "select":
         _show_banner("Tap the island to use %s (%d faith)" % [String(tool_btns[id].text).split("\n")[0], int(Sim.COST.get(id, 0.0))])
 
@@ -1834,38 +2348,62 @@ func _bless() -> void:
     var pp = sim.person_by_id(selected_id)
     if pp != null and pp.alive:
         _show_banner(sim.bless(pp))
+        _haptic(20)
 
 
 func _show_banner(text: String) -> void:
+    if text == "":
+        return
     banner.text = text
     banner_t = 3.5
-    banner.modulate.a = 1.0
+    banner_panel.modulate.a = 1.0
+
+
+func _toast(text: String, col: Color, gold := false) -> void:
+    var pc := PanelContainer.new()
+    pc.add_theme_stylebox_override("panel", _flat(Color(0.03, 0.06, 0.1, 0.66), 12, Color(1.0, 0.84, 0.45, 0.6) if gold else Color(col.r, col.g, col.b, 0.35)))
+    pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var l := _label(text, 13, col)
+    l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    var w := toasts.custom_minimum_size.x - 16.0
+    l.custom_minimum_size = Vector2(minf(360.0, w) if w > 40.0 else 300.0, 0)
+    pc.add_child(l)
+    pc.set_meta("born", Time.get_ticks_msec() / 1000.0)
+    toasts.add_child(pc)
+    while toasts.get_child_count() > 3:
+        var old := toasts.get_child(0)
+        toasts.remove_child(old)
+        old.queue_free()
+
+
+func _fade_toasts() -> void:
+    var now := Time.get_ticks_msec() / 1000.0
+    for c in toasts.get_children():
+        var age: float = now - float(c.get_meta("born", now))
+        (c as Control).modulate.a = clampf(7.0 - age, 0.0, 1.0)
+        if age > 7.0:
+            c.queue_free()
+
+
+func _clock() -> String:
+    # the sun rises at six and sets at eight in the evening
+    var ph := fmod(sim.time / Sim.DAY, 1.0)
+    var d := ph - 0.03
+    if d < 0.0:
+        d += 1.0
+    var hr := 0.0
+    if d < 0.78:
+        hr = 6.0 + d / 0.78 * 14.0
+    else:
+        hr = 20.0 + (d - 0.78) / 0.22 * 10.0
+    hr = fmod(hr, 24.0)
+    var mins := int(fmod(hr, 1.0) * 6.0) * 10
+    return "%02d:%02d" % [int(hr), mins]
 
 
 func _update_ui() -> void:
-    var ph := fmod(sim.time / Sim.DAY, 1.0)
-    var hr := int(fmod(ph * 24.0 + 6.0, 24.0))  # the island wakes at dawn, about 6:00
-    lbl_day.text = "Day %d · %02d:00" % [sim.day(), hr]
-    # keep the event feed and banner just below the top bar, whatever its height
-    var below := top_panel.get_rect().end.y
-    feed.position.y = below + 8.0
-    var vsz := get_viewport().get_visible_rect().size
-    banner.offset_top = below + 60.0
-    banner.add_theme_font_size_override("font_size", 20 if vsz.x < 820.0 else 28)
-    if inspector != null:
-        if vsz.x < 820.0:
-            # phone: a sheet over the lower part of the screen, so the person stays visible above it
-            inspector.anchor_left = 0.0
-            inspector.offset_left = 10.0
-            inspector.offset_top = maxf(below + 10.0, vsz.y * 0.5)
-        else:
-            inspector.anchor_left = 1.0
-            inspector.offset_left = -400.0
-            inspector.offset_top = below + 10.0
-    # on a narrow screen the open inspector and the feed would overlap
-    var narrow := get_viewport().get_visible_rect().size.x < 820.0
-    feed.visible = not (inspector.visible and narrow)
-    prayer_box.visible = not ((inspector.visible or goals_panel.visible) and narrow)
+    lbl_day.text = "Day %d · %s" % [sim.day(), _clock()]
+    _layout()
     while not sim.life_feed.is_empty():
         var msg: String = sim.life_feed.pop_front()
         if msg.begins_with("EPITAPH:"):
@@ -1878,59 +2416,90 @@ func _update_ui() -> void:
             epitaph_panel.visible = true
             audio.play("prayer", -8.0)
         else:
-            _show_banner(msg)
+            _toast(msg, Color(0.7, 0.88, 1.0))
     lbl_faith.text = "Faith %d" % int(sim.faith)
+    faith_bar.value = sim.faith
     var ng: String = sim.next_goal()
-    goal_btn.text = ("Goal: %s  (%d/%d)" % [ng, sim.goals.size(), Sim.GOALS.size()]) if ng != "" else "All goals reached! (%d/%d)" % [sim.goals.size(), Sim.GOALS.size()]
+    if ng != "":
+        goal_btn.text = "Quest %d/%d · %s" % [sim.goals.size() + 1, Sim.GOALS.size(), ng]
+    else:
+        goal_btn.text = "Every quest done (%d/%d)" % [sim.goals.size(), Sim.GOALS.size()]
     for k in tool_btns.keys():
+        var tb: Button = tool_btns[k]
         var c: float = Sim.COST.get(k, 0.0)
-        (tool_btns[k] as Button).modulate = Color(1, 1, 1, 1.0 if sim.faith >= c else 0.45)
+        tb.modulate = Color(1, 1, 1, 1.0 if sim.faith >= c else 0.45)
+        var un: bool = sim.unlocked(k)
+        if un and not bool(unlocked_seen.get(k, false)):
+            unlocked_seen[k] = true
+            tb.visible = true
+            _toast("New power: %s" % String(tb.text).split("\n")[0], C_GOLD, true)
+            _haptic(30)
+            tb.pivot_offset = tb.size * 0.5
+            tb.scale = Vector2(1.5, 1.5)
+            var tw := create_tween()
+            tw.tween_property(tb, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
     _update_prayers()
     if goals_panel.visible:
         for c in goals_list.get_children():
             c.queue_free()
         for g in Sim.GOALS:
-            var gl := Label.new()
             var done: bool = sim.goals.has(g.id)
-            gl.text = ("Done   " if done else "         ") + String(g.text)
-            gl.add_theme_font_size_override("font_size", 15)
-            gl.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6) if done else Color(0.75, 0.78, 0.82))
+            var gl := _label(("Done  " if done else "·  ") + String(g.text), 14, Color(0.6, 1.0, 0.6) if done else Color(0.78, 0.8, 0.84))
+            gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            gl.custom_minimum_size = Vector2(300, 0)
             goals_list.add_child(gl)
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
-        tribe_lbls[k].text = "%s %d  ·  food %d  wood %d  stone %d%s" % [sim.short_name(k), sim.alive_in(k).size(), int(t.stock[0]), int(t.stock[1]), int(t.stock[2]), ("  ·  " + str(t.tech.size()) + " ideas") if t.tech.size() > 0 else ""]
-    # event feed: the latest five; new discoveries also show as a banner
+        var card: Dictionary = tribe_cards[k]
+        var pop: Array = sim.alive_in(k)
+        var sick := 0
+        for q in pop:
+            if q.sick > 0.0:
+                sick += 1
+        var flags := ""
+        if sim.time < float(t.drought_until):
+            flags += " · drought"
+        if sick > 0:
+            flags += " · fever"
+        (card.name as Label).text = "%s %d · %s%s" % [sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
+        (card.bar as ProgressBar).value = sim.idea_progress(t)
+        (card.hint as Label).text = sim.idea_hint(t)
+        var wide: bool = (card.btn as Button).size.x > 150.0
+        (card.stock as Label).text = ("food %d · wood %d · stone %d" % [int(t.stock[0]), int(t.stock[1]), int(t.stock[2])]) if wide else ("food %d · wood %d" % [int(t.stock[0]), int(t.stock[1])])
+    # new happenings as toasts (prayers have their own pills, breakthroughs their own card)
     if sim.event_total != last_event_count:
         var fresh_n: int = mini(sim.event_total - last_event_count, sim.events.size())
-        var newest: Array = sim.events.slice(sim.events.size() - fresh_n)
-        for e in newest:
-            if "discovered" in String(e.text):
-                _show_banner(e.text)
         last_event_count = sim.event_total
-        for c in feed.get_children():
-            c.queue_free()
-        for e in sim.events.slice(maxi(0, sim.events.size() - (5 if get_viewport().get_visible_rect().size.x > 600.0 else 3))):
-            var l := Label.new()
-            l.text = e.text
-            l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-            l.custom_minimum_size = Vector2(minf(560.0, get_viewport().get_visible_rect().size.x - 28.0), 0)
-            l.add_theme_font_size_override("font_size", 14)
+        for e in sim.events.slice(sim.events.size() - fresh_n):
+            var tx: String = e.text
+            if " pray for " in tx or tx.begins_with("Breakthrough!") or tx.begins_with("New power"):
+                continue
             var tk: int = e.tribe
-            l.add_theme_color_override("font_color", (sim.tribes[tk].color as Color).lightened(0.35) if tk >= 0 else Color(0.85, 0.9, 0.95))
-            l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-            l.add_theme_constant_override("outline_size", 5)
-            feed.add_child(l)
+            var gold := tx.begins_with("Goal reached") or " enter the Age" in tx
+            if tx.begins_with("Goal reached"):
+                tx = tx.replace("Goal reached:", "Quest done:")
+            var tcol := C_TEXT
+            if gold:
+                tcol = C_GOLD
+            elif tk >= 0:
+                tcol = (sim.tribes[tk].color as Color).lightened(0.4)
+            _toast(tx, tcol, gold)
     if selected_id < 0:
         return
     var pp = sim.person_by_id(selected_id)
     if pp == null or not pp.alive:
         _select(-1)
         return
-    var t: Dictionary = sim.tribes[pp.tribe]
+    var tr: Dictionary = sim.tribes[pp.tribe]
     ins_name.text = pp.name
-    ins_name.add_theme_color_override("font_color", (t.color as Color).lightened(0.3))
-    sel_label.text = pp.name
-    ins_sub.text = "%s · %s · age %.1f of about %d · generation %d" % [t.name, sim.stage_name(pp), pp.age, int(pp.life), pp.gen]
+    ins_name.add_theme_color_override("font_color", (tr.color as Color).lightened(0.3))
+    var tag := ""
+    if pp.sick > 0.0:
+        tag = "  (fever)"
+    elif pp.inspired > 0.0:
+        tag = "  (inspired)"
+    sel_label.text = pp.name + tag
+    ins_sub.text = "%s · %s · age %.1f of about %d · generation %d" % [tr.name, sim.stage_name(pp), pp.age, int(pp.life), pp.gen]
     var fam: Array = []
     var pa = sim.person_by_id(pp.partner)
     if pa != null:
@@ -1943,29 +2512,42 @@ func _update_ui() -> void:
     if bf != null:
         fam.append("best friend %s" % bf.name)
     var mood_word := "happy" if pp.mood > 0.25 else ("sad" if pp.mood < -0.2 else "content")
-    if pp.grief > 0.3:
+    if pp.sick > 0.0:
+        mood_word = "feverish"
+    elif pp.grief > 0.3:
         mood_word = "grieving"
     elif pp.lonely > 0.6:
         mood_word = "lonely"
     var role = sim.person_by_id(pp.role)
-    ins_life.text = "%s · feels %s\n%s%s" % [sim.traits_text(pp).capitalize(), mood_word, (", ".join(fam).capitalize() if not fam.is_empty() else "No family yet"), ("\nLearns by copying %s" % role.name) if role != null and sim.stage(pp) <= 2 else ""]
-    btn_follow_life.text = "Following this life" if sim.followed == pp.id else "Follow life"
+    var fam_txt := _cap1(", ".join(fam)) if not fam.is_empty() else "No family yet"
+    var role_txt := ""
+    if role != null and sim.stage(pp) <= 2:
+        role_txt = "\nLearns by copying %s" % role.name
+    ins_life.text = "Doing: %s · feels %s\n%s\n%s%s" % [Sim.INTENTS[pp.intent], mood_word, _cap1(sim.traits_text(pp)), fam_txt, role_txt]
+    btn_follow_life.text = "Following" if sim.followed == pp.id else "Follow life"
     var lines: Array = []
-    var st0 := maxi(0, pp.story.size() - 10)
+    var st0 := maxi(0, pp.story.size() - 12)
     for i in range(pp.story.size() - 1, st0 - 1, -1):
         var m: Dictionary = pp.story[i]
         lines.append("day %.1f  %s" % [float(m.age), String(m.text)])
     ins_story.text = "\n".join(lines)
     ins_hunger.value = pp.hunger
     ins_energy.value = pp.energy
-    var b = pp.brain
+    var br = pp.brain
     var know := ", ".join(pp.discoveries) if pp.discoveries.size() > 0 else "nothing yet"
-    ins_text.text = "Doing: %s%s\nSkills: forage %d%% · wood %d%% · stone %d%% · fishing %d%%\nBrain: %d memory neurons · curiosity %d%% · learning rate %.2f · culture %d%%\nLearned so far: %.1f (gold lines)   Discovered: %s" % [
-        Sim.INTENTS[pp.intent], (" (carrying %.1f %s)" % [pp.carry_a, Sim.RES_NAMES[pp.carry_t]]) if pp.carry_a > 0.0 else "",
+    var carry_txt := ""
+    if pp.carry_a > 0.0:
+        carry_txt = " (carrying %.1f %s)" % [pp.carry_a, Sim.RES_NAMES[pp.carry_t]]
+    ins_text.text = "Doing: %s%s\nSkills: forage %d%% · wood %d%% · stone %d%% · fishing %d%%\n%d memory neurons · curiosity %d%% · learning rate %.2f · culture %d%%\nDiscovered: %s" % [
+        Sim.INTENTS[pp.intent], carry_txt,
         int(pp.skills[0] * 100), int(pp.skills[1] * 100), int(pp.skills[2] * 100), int(pp.skills[3] * 100),
-        b.memory_count(), int(b.cur * 100), b.lr, int(b.culture * 100), b.learned_total, know]
+        br.memory_count(), int(br.cur * 100), br.lr, int(br.culture * 100), know]
     brain_view.person = pp
-    ins_lessons.text = "Learned by doing %.1f · copying %.1f · stories %.1f · from you %.1f\nKept by sleep %.1f · still to sleep on %.1f" % [b.learned_total, b.copied_total, b.told_total, b.taught_total, b.slept_total, b.short_term()]
+    ins_lessons.text = "Learned by doing %.1f · copying %.1f · stories %.1f · from you %.1f\nKept by sleep %.1f · still to sleep on %.1f" % [br.learned_total, br.copied_total, br.told_total, br.taught_total, br.slept_total, br.short_term()]
+
+
+func _cap1(t: String) -> String:
+    return t.substr(0, 1).to_upper() + t.substr(1)
 
 
 func _update_prayers() -> void:
@@ -1980,15 +2562,22 @@ func _update_prayers() -> void:
     for pr in sim.prayers:
         var t: Dictionary = sim.tribes[pr.tribe]
         var prd: Dictionary = pr
+        var col: Color = t.color
         var b := Button.new()
         b.focus_mode = Control.FOCUS_NONE
         b.text = "The %s pray for %s  ·  %ds" % [sim.short_name(pr.tribe), pr.kind_name, maxi(0, int(pr.until - sim.time))]
         b.clip_text = true
+        b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-        b.add_theme_font_size_override("font_size", 14)
-        b.add_theme_color_override("font_color", (t.color as Color).lightened(0.4))
-        b.add_theme_stylebox_override("normal", _panel_style(0.85))
-        b.custom_minimum_size = Vector2(0, 44)
+        b.add_theme_font_size_override("font_size", 13)
+        b.add_theme_color_override("font_color", col.lightened(0.45))
+        var sb := _flat(Color(0.03, 0.06, 0.1, 0.8), 16, Color(col.r, col.g, col.b, 0.7))
+        sb.content_margin_left = 14
+        b.add_theme_stylebox_override("normal", sb)
+        b.add_theme_stylebox_override("hover", sb)
+        b.add_theme_stylebox_override("pressed", sb)
+        b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+        b.custom_minimum_size = Vector2(0, 40)
         b.pressed.connect(func(): _go_to_prayer(prd))
         prayer_box.add_child(b)
 
@@ -2015,3 +2604,123 @@ func _follow_child() -> void:
             _show_banner("You follow %s, child of the one who died." % c.name)
             return
     _show_banner("No child of theirs is alive. Tap someone to follow a new life.")
+
+
+# ---------------------------------------------------------------- breakthroughs and omens
+func _celebrate(dt: float) -> void:
+    # one breakthrough at a time: the world slows, the camera flies to the inventor, a pillar of light and a card
+    for nb in sim.breakthroughs:
+        bt_queue.append(nb)
+    sim.breakthroughs.clear()
+    if bt_t > 0.0:
+        bt_t -= dt
+        if bt_t <= 0.0:
+            bt_panel.visible = false
+    elif not bt_queue.is_empty():
+        var b: Dictionary = bt_queue.pop_front()
+        var tk: int = int(b.tribe)
+        var col: Color = sim.tribes[tk].color
+        bt_kicker.text = "FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH"
+        bt_title.text = String(b.name)
+        bt_sub.text = "%s of the %s" % [b.who, sim.short_name(tk)]
+        bt_sub.add_theme_color_override("font_color", col.lightened(0.35))
+        bt_desc.text = String(b.desc)
+        if b.age_up:
+            bt_age.text = "The %s enter the %s" % [sim.short_name(tk), b.age_name]
+        else:
+            bt_age.text = "+%d faith" % (20 if b.first else 12)
+        bt_panel.visible = true
+        bt_panel.pivot_offset = bt_panel.size * 0.5
+        bt_panel.scale = Vector2(0.6, 0.6)
+        bt_panel.modulate.a = 0.0
+        var tw := create_tween().set_parallel(true)
+        tw.tween_property(bt_panel, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+        tw.tween_property(bt_panel, "modulate:a", 1.0, 0.3)
+        bt_t = 5.5
+        slow_t = 2.6
+        var pos := Vector3(float(b.x), sim.height_at(float(b.x), float(b.z)), float(b.z))
+        target = Vector3(pos.x, 0, pos.z)
+        dist = 18.0
+        pitch = 0.5
+        follow = false
+        intro = false
+        _pillar_fx(pos, Color(1.0, 0.82, 0.4))
+        for i in 4:
+            _sparkle(pos + Vector3(randf_range(-2, 2), 0.5 * i, randf_range(-2, 2)), Color(1.0, 0.85, 0.45).lerp(col, 0.3))
+        _cheer_near(pos, 4.0)
+        audio.play("discover", 0.0)
+        audio.play("prayer", -5.0, 1.1)
+        audio.play("cheer", -6.0)
+        _haptic(40)
+        var tw2 := create_tween()
+        tw2.tween_interval(0.18)
+        tw2.tween_callback(_haptic.bind(90))
+    if bt_panel.visible and bt_t < 0.4:
+        bt_panel.modulate.a = clampf(bt_t / 0.4, 0.0, 1.0)
+    # omens: a banner and a little drama
+    if not sim.omen.is_empty() and float(sim.omen.until) != omen_seen:
+        omen_seen = float(sim.omen.until)
+        _show_banner(String(sim.omen.text))
+        banner_t = 6.0
+        _haptic(30)
+        if String(sim.omen.kind) == "comet":
+            _comet_fx()
+
+
+func _pillar_fx(p: Vector3, col: Color) -> void:
+    var mi := MeshInstance3D.new()
+    var cyl := CylinderMesh.new()
+    cyl.top_radius = 1.5
+    cyl.bottom_radius = 0.5
+    cyl.height = 70.0
+    cyl.radial_segments = 16
+    cyl.cap_top = false
+    cyl.cap_bottom = false
+    mi.mesh = cyl
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+    m.cull_mode = BaseMaterial3D.CULL_DISABLED
+    m.albedo_color = Color(col.r, col.g, col.b, 0.32)
+    mi.material_override = m
+    mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mi.position = p + Vector3(0, 35.0, 0)
+    mi.scale = Vector3(0.2, 1, 0.2)
+    add_child(mi)
+    var light := OmniLight3D.new()
+    light.light_color = col
+    light.omni_range = 14.0
+    light.light_energy = 4.0
+    light.position = p + Vector3(0, 2.0, 0)
+    add_child(light)
+    var tw := create_tween().set_parallel(true)
+    tw.tween_property(mi, "scale", Vector3(1, 1, 1), 0.6).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+    tw.tween_property(m, "albedo_color:a", 0.0, 4.5).set_delay(0.8)
+    tw.tween_property(light, "light_energy", 0.0, 4.0).set_delay(0.8)
+    var tw3 := create_tween()
+    tw3.tween_interval(5.6)
+    tw3.tween_callback(mi.queue_free)
+    tw3.tween_callback(light.queue_free)
+
+
+func _comet_fx() -> void:
+    var c := MeshInstance3D.new()
+    var bx := BoxMesh.new()
+    bx.size = Vector3(0.6, 0.6, 26.0)
+    c.mesh = bx
+    var m := StandardMaterial3D.new()
+    m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+    m.albedo_color = Color(0.75, 0.9, 1.0, 0.9)
+    c.material_override = m
+    c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var a := Vector3(-80, 110, 10)
+    var b := Vector3(180, 80, 110)
+    add_child(c)
+    c.look_at_from_position(a, b, Vector3.UP)
+    var tw := create_tween()
+    tw.tween_property(c, "position", b, 5.0)
+    tw.parallel().tween_property(m, "albedo_color:a", 0.0, 5.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+    tw.tween_callback(c.queue_free)

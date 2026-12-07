@@ -52,7 +52,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .goal em { font-style: normal; font-size: 11px; font-weight: 800; color: #3a2a08; background: var(--gold); border-radius: 10px; padding: 2px 7px; }
 
 /* feed and banner */
-#feed { position: fixed; left: 14px; top: calc(132px + var(--safe-t)); max-width: min(330px, 72vw); z-index: 3; pointer-events: none; display: flex; flex-direction: column; gap: 3px; }
+#feed { position: fixed; left: 14px; top: calc(196px + var(--safe-t)); max-width: min(330px, 72vw); z-index: 3; pointer-events: none; display: flex; flex-direction: column; gap: 3px; }
 #feed div { font-size: 12.5px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.55), 0 0 10px rgba(0,0,0,.25); animation: fadein .5s; filter: brightness(1.25); }
 #banner { position: fixed; left: 50%; bottom: calc(108px + var(--safe-b)); transform: translate(-50%, 8px); max-width: min(520px, 90vw); text-align: center; z-index: 6; pointer-events: none;
   font-size: 15px; font-weight: 700; color: #fff; padding: 10px 18px; border-radius: 22px; background: var(--glass-strong); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -121,3 +121,24 @@ canvas#brain { width: 100%; height: auto; aspect-ratio: 680 / 520; border-radius
   body.inspecting #tools { left: calc((100% - 424px) / 2); width: min(440px, calc(100% - 444px)); }
   body.inspecting #banner { bottom: 100px; }
 }
+
+/* v3: tribe cards with the next breakthrough, the breakthrough card */
+#tribes .card { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 0; max-width: 190px; padding: 6px 10px 7px; border-radius: 14px; text-align: left; border: 1px solid var(--tc, rgba(255,255,255,.2)); }
+#tribes .card .n { font-size: 12.5px; font-weight: 700; color: var(--tc); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tribes .card .n small { font-weight: 600; color: var(--muted); }
+#tribes .card .p { height: 5px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+#tribes .card .p i { display: block; height: 100%; background: linear-gradient(90deg, #ffcf6e, #fff1c4); border-radius: 3px; transition: width .4s; }
+#tribes .card .h { font-size: 11px; color: #ffe8b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tribes .card .s { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tribes .card .s b { color: var(--coral); font-weight: 700; }
+#feed div.gold { color: var(--gold) !important; }
+#bt { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.7); opacity: 0; z-index: 9; width: min(360px, 88vw); padding: 18px 20px; border-radius: 26px; text-align: center;
+  border: 1.5px solid rgba(255, 217, 143, .9); box-shadow: 0 0 60px rgba(255, 200, 90, .35), 0 12px 40px rgba(0,0,0,.35); transition: transform .5s cubic-bezier(.2,1.6,.4,1), opacity .35s; }
+#bt.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#bt .k { font-size: 12px; letter-spacing: .18em; font-weight: 800; color: var(--gold); }
+#bt .t { font-size: 34px; font-weight: 800; color: #fff6dc; margin: 2px 0; text-shadow: 0 0 22px rgba(255, 200, 90, .6); }
+#bt .w { font-size: 14px; font-weight: 700; }
+#bt .d { font-size: 13px; margin: 6px 0; }
+#bt .a { font-size: 16px; font-weight: 800; color: var(--gold); }
+#tools .tool.new { animation: pop .8s; }
+@keyframes pop { 0% { transform: scale(1.6); } 60% { transform: scale(.92); } 100% { transform: scale(1); } }
