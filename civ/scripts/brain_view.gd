@@ -124,7 +124,7 @@ func _draw() -> void:
     for k in Brain.NO:
         for j in Brain.NH:
             var w: float = b.w2[j * Brain.NO + k]
-            var l: float = b.pl[j * Brain.NO + k]
+            var l: float = b.pl[j * Brain.NO + k] + b.st[j * Brain.NO + k]
             if absf(w) > 0.4:
                 var act := absf(b.h[j])
                 var col := Color(0.44, 0.89, 0.78, 0.1 + 0.5 * act) if w > 0 else Color(1.0, 0.54, 0.54, 0.1 + 0.5 * act)

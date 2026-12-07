@@ -1,7 +1,7 @@
 name: Genesis Tribes (Godot)
 on:
   push:
-    branches: [civ, civ2, main]
+    branches: [civ, civ2, life, main]
     paths: ['civ/**', '.github/workflows/civ.yml']
   workflow_dispatch:
 permissions:

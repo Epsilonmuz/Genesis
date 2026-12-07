@@ -33,6 +33,13 @@ const TECHS := [
     {"id": "metal", "name": "Metalwork", "desc": "Ore tools make every gathering 40% faster."},
 ]
 
+# a human life, in days: baby, child, teenager, adult, elder
+const STAGES := ["baby", "child", "teenager", "adult", "elder"]
+const STAGE_AGE := [0.0, 1.0, 3.5, 5.5, 14.0]
+const PLASTICITY := [1.8, 1.6, 1.3, 1.0, 0.45]    # how strongly each stage of life learns
+const IMITATE := [0.0, 0.55, 0.2, 0.05, 0.05]      # how often each stage copies a role model instead of choosing
+const FIRST_GATHER := ["Picked their first berries", "Cut their first tree", "Broke their first stone", "Found their first ore", "Caught their first fish"]
+const SKILL_NAMES := ["foraging", "woodcutting", "stoneworking", "fishing"]
 const TASK_T := [14.0, 14.0, 14.0, 14.0, 10.0, 12.0, 4.0]   # how long a person sticks with each intent at most
 const COST := {"food": 8.0, "forest": 10.0, "stone": 10.0, "rain": 15.0, "lightning": 12.0, "bless": 5.0, "whisper": 2.0, "praise": 0.0, "scold": 0.0}
 const FAITH_MAX := 120.0
@@ -41,11 +48,14 @@ const GOALS := [
     {"id": "praise", "text": "Praise someone while they work"},
     {"id": "pray", "text": "Answer a tribe's prayer"},
     {"id": "whisper", "text": "Whisper an idea to someone"},
+    {"id": "follow", "text": "Follow a life: tap someone, then Follow life"},
+    {"id": "love", "text": "Two people fall in love"},
     {"id": "fire", "text": "A tribe discovers fire"},
     {"id": "born", "text": "A child is born"},
     {"id": "hut", "text": "A tribe builds a new hut"},
     {"id": "pray5", "text": "Answer five prayers"},
     {"id": "skill", "text": "Someone masters a skill (60%)"},
+    {"id": "story", "text": "A life story reaches 15 milestones"},
     {"id": "pop30", "text": "The island reaches 30 people"},
     {"id": "gen3", "text": "A child of the third generation"},
     {"id": "ideas3", "text": "Every tribe knows three ideas"},
@@ -85,6 +95,25 @@ class Person:
     var whispered := 0.0       # seconds left showing a whispered idea
     var praised := 0
     var scolded := 0
+    # a human life
+    var bold := 0.5            # personality, inherited: brave or cautious
+    var social := 0.5          # how much they need company
+    var patient := 0.5         # how long they stick with a task
+    var lonely := 0.0
+    var mood := 0.0            # -1 sad .. 1 happy
+    var grief := 0.0
+    var partner := -1
+    var friends := {}          # person id -> time spent together
+    var story: Array = []      # milestones: {age, text}
+    var firsts := {}
+    var stage_seen := -1
+    var role := -1             # the role model they copy
+    var copied := 0
+    var told := {}             # young ones this person has told stories to
+    var grandkids := 0
+    var cool_until := 0.0      # a couple waits a while between children
+    var epitaph := ""
+    var social_t := 0.0
 
 var rng := RandomNumberGenerator.new()
 var seed_value := 0
@@ -117,6 +146,9 @@ var lessons := 0
 var _prayer_t := 0.0
 var _goal_t := 0.0
 var huts_dirty := true
+var followed := -1             # the life the player follows: their milestones are announced
+var life_feed: Array = []      # milestone texts for the view to show
+var loves := 0
 
 const SYL := [["ka", "lo", "mi", "ra", "nu", "te", "sa", "vo"], ["bri", "ol", "an", "fe", "dur", "wyn", "ev", "ty"], ["zo", "ark", "ul", "ix", "ma", "gor", "eth", "pa"]]
 
@@ -296,7 +328,9 @@ func _make_tribes() -> void:
         tribes.append(tribe)
         for i in 6:
             var pp := _new_person(k, null, null)
-            pp.age = rng.randf_range(3.0, 7.0)
+            pp.age = rng.randf_range(5.5, 8.5)
+            pp.stage_seen = stage(pp)
+            mile(pp, "born", "Woke on the island with the %s" % short_name(k))
             people.append(pp)
     log_event("Three tribes wake on the island: the Shore, the Woods and the Stone.", -1)
 
@@ -310,12 +344,15 @@ func _new_person(tk: int, a, b) -> Person:
     pp.x = t.cx + rng.randf_range(-1.5, 1.5)
     pp.z = t.cz + rng.randf_range(-1.5, 1.5)
     pp.hd = rng.randf() * TAU
-    pp.life = rng.randf_range(14.0, 20.0)
+    pp.life = rng.randf_range(17.0, 23.0)
     pp.brain = Brain.new()
     var syl: Array = SYL[tk]
     pp.name = (syl[rng.randi() % syl.size()] + syl[rng.randi() % syl.size()]).capitalize()
     if a == null:
         pp.brain.setup_random(rng)
+        pp.bold = rng.randf()
+        pp.social = rng.randf()
+        pp.patient = rng.randf()
     else:
         pp.brain.inherit(a.brain, b.brain, rng, 0.08)
         pp.mom = a.id
@@ -324,7 +361,154 @@ func _new_person(tk: int, a, b) -> Person:
         for s in 4:
             pp.skills[s] = (a.skills[s] + b.skills[s]) * 0.15
         pp.hunger = 0.1
+        pp.bold = clampf((a.bold + b.bold) * 0.5 + rng.randfn(0.0, 0.15), 0.0, 1.0)
+        pp.social = clampf((a.social + b.social) * 0.5 + rng.randfn(0.0, 0.15), 0.0, 1.0)
+        pp.patient = clampf((a.patient + b.patient) * 0.5 + rng.randfn(0.0, 0.15), 0.0, 1.0)
+        mile(pp, "born", "Born to %s and %s" % [a.name, b.name])
+        pp.stage_seen = 0
     return pp
+
+
+# ---------------------------------------------------------------- a human life
+func stage(pp: Person) -> int:
+    for s in range(4, -1, -1):
+        if pp.age >= STAGE_AGE[s]:
+            return s
+    return 0
+
+
+func stage_name(pp: Person) -> String:
+    return STAGES[stage(pp)]
+
+
+func traits_text(pp: Person) -> String:
+    var out: Array = []
+    out.append("curious" if pp.brain.cur > 0.6 else ("steady" if pp.brain.cur < 0.35 else "open"))
+    out.append("brave" if pp.bold > 0.6 else ("cautious" if pp.bold < 0.35 else "calm"))
+    out.append("warm" if pp.social > 0.6 else ("solitary" if pp.social < 0.35 else "friendly"))
+    out.append("patient" if pp.patient > 0.6 else ("restless" if pp.patient < 0.35 else "even"))
+    return ", ".join(out)
+
+
+func mile(pp: Person, key: String, text: String) -> void:
+    # a moment in a life, kept in their story; the followed life's moments are announced
+    if key != "" and pp.firsts.has(key):
+        return
+    if key != "":
+        pp.firsts[key] = true
+    pp.story.append({"age": pp.age, "text": text})
+    if pp.story.size() > 40:
+        pp.story.remove_at(1)
+    if pp.id == followed:
+        life_feed.append("%s: %s" % [pp.name, text])
+        cue("milestone", pp.x, pp.z)
+    if pp.story.size() >= 15:
+        complete_goal("story")
+
+
+func follow(pp: Person) -> String:
+    followed = pp.id if pp != null else -1
+    if pp == null:
+        return "You stop following."
+    complete_goal("follow")
+    return "You follow %s's life. Their milestones will be announced." % pp.name
+
+
+func _role_model(pp: Person) -> Person:
+    for pid in [pp.mom, pp.dad]:
+        var q := person_by_id(pid)
+        if q != null and q.alive and stage(q) >= 3 and Vector2(q.x - pp.x, q.z - pp.z).length() < 25.0:
+            return q
+    var best: Person = null
+    var bs := -1.0
+    for q in people:
+        if q.alive and q.tribe == pp.tribe and stage(q) >= 3 and absf(q.x - pp.x) < 20.0 and absf(q.z - pp.z) < 20.0:
+            var sk: float = q.skills[0] + q.skills[1] + q.skills[2] + q.skills[3]
+            if sk > bs:
+                bs = sk
+                best = q
+    return best
+
+
+func _social(pp: Person, dt: float) -> void:
+    # company: friends, family; loneliness hurts the warm-hearted more
+    pp.lonely = minf(1.0, pp.lonely + 0.004 * dt * (0.4 + pp.social))
+    pp.grief = maxf(0.0, pp.grief - 0.006 * dt)
+    pp.social_t += dt
+    if pp.social_t < 1.0:
+        return
+    pp.social_t = 0.0
+    var near := 0
+    for q in people:
+        if q == pp or not q.alive or q.tribe != pp.tribe:
+            continue
+        if absf(q.x - pp.x) < 3.0 and absf(q.z - pp.z) < 3.0:
+            near += 1
+            var f: float = pp.friends.get(q.id, 0.0) + 1.0
+            pp.friends[q.id] = f
+            if f > 40.0 and stage(pp) >= 1 and stage(q) >= 1 and q.id != pp.mom and q.id != pp.dad and q.mom != pp.id and q.dad != pp.id:
+                mile(pp, "friend", "Became friends with %s" % q.name)
+    if near > 0:
+        if pp.lonely > 0.3:
+            pp.reward += 0.25 * pp.lonely * (0.5 + pp.social)
+        pp.lonely = maxf(0.0, pp.lonely - 0.15 * near)
+
+
+func best_friend(pp: Person) -> Person:
+    var best: Person = null
+    var bs := 40.0
+    for id in pp.friends.keys():
+        var q := person_by_id(id)
+        if q != null and q.id != pp.partner and float(pp.friends[id]) > bs and q.mom != pp.id and q.dad != pp.id and q.id != pp.mom and q.id != pp.dad:
+            bs = pp.friends[id]
+            best = q
+    return best
+
+
+func _grieve(pp: Person) -> void:
+    for q in people:
+        if not q.alive:
+            continue
+        var rel := ""
+        if q.id == pp.mom or q.id == pp.dad:
+            rel = "child"
+        elif q.mom == pp.id:
+            rel = "mother"
+        elif q.dad == pp.id:
+            rel = "father"
+        elif q.partner == pp.id:
+            rel = "partner"
+            q.partner = -1
+        elif best_friend(q) == pp:
+            rel = "best friend"
+        if rel != "":
+            q.grief = 1.0
+            q.mood = maxf(-1.0, q.mood - 0.6)
+            q.reward -= 0.5
+            mile(q, "grief%d" % pp.id, "Lost their %s, %s" % [rel, pp.name])
+
+
+func _epitaph(pp: Person, why: String) -> String:
+    var parts: Array = []
+    parts.append("%s of the %s lived %d days" % [pp.name, short_name(pp.tribe), int(pp.age)])
+    if why == "starved":
+        parts[0] += " and died of hunger"
+    if pp.kids > 0:
+        parts.append("raised %d %s%s" % [pp.kids, "child" if pp.kids == 1 else "children", (" and saw %d grandchildren" % pp.grandkids) if pp.grandkids > 0 else ""])
+    var bs := 0
+    for s in 4:
+        if pp.skills[s] > pp.skills[bs]:
+            bs = s
+    if pp.skills[bs] >= 0.6:
+        parts.append("mastered %s" % SKILL_NAMES[bs])
+    if pp.discoveries.size() > 0:
+        parts.append("discovered %s" % ", ".join(pp.discoveries))
+    if pp.told.size() > 0:
+        parts.append("told stories to %d young ones" % pp.told.size())
+    var bf := best_friend(pp)
+    if bf != null:
+        parts.append("was best friends with %s" % bf.name)
+    return ", ".join(parts) + "."
 
 
 func log_event(text: String, tk: int) -> void:
@@ -488,10 +672,6 @@ func senses(pp: Person) -> PackedFloat32Array:
     var t: Dictionary = tribes[pp.tribe]
     var inp := PackedFloat32Array()
     inp.resize(16)
-    var crowd := 0
-    for q in people:
-        if q.alive and q != pp and absf(q.x - pp.x) < 3.0 and absf(q.z - pp.z) < 3.0:
-            crowd += 1
     inp[0] = pp.hunger
     inp[1] = 1.0 - pp.energy
     inp[2] = 1.0 if pp.carry_a > 0.0 else 0.0
@@ -505,7 +685,7 @@ func senses(pp: Person) -> PackedFloat32Array:
     inp[10] = _need(t, STONE)
     inp[11] = clampf(pp.age / pp.life, 0.0, 1.0)
     inp[12] = pp.fear
-    inp[13] = clampf(crowd / 5.0, 0.0, 1.0)
+    inp[13] = pp.lonely
     inp[14] = clampf(pp.last_reward, -1.0, 1.0)
     inp[15] = 1.0 if pp.carry_a > 0.0 and (pp.carry_t == FOOD or pp.carry_t == FISH) else 0.0
     return inp
@@ -516,7 +696,8 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     pp.working = false
     pp.whispered = maxf(0.0, pp.whispered - dt)
     pp.age += dt / DAY
-    pp.hunger = minf(1.0, pp.hunger + 0.0085 * dt)
+    var stg := stage(pp)
+    pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt)
     pp.fear = maxf(0.0, pp.fear - 0.1 * dt)
     if pp.hunger >= 1.0:
         pp.starving += dt
@@ -526,19 +707,40 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     if pp.starving > 25.0 or pp.age > pp.life:
         _die(pp, "starved" if pp.starving > 25.0 else "old age")
         return
+    _social(pp, dt)
+    if stg != pp.stage_seen:
+        pp.stage_seen = stg
+        if stg > 0:
+            mile(pp, "stage%d" % stg, "Became %s %s" % ["an" if stg >= 3 else "a", STAGES[stg]])
+    if stg == 0:
+        _baby(pp, dt, t)
+        return
     pp.think_t -= dt
     if pp.think_t <= 0.0:
         # a task ends when it is done or takes too long; then the person learns from how it went and decides again
         pp.think_t = 1.0
         # learn from what happened since the last decision, then decide again
+        pp.brain.plast = PLASTICITY[stg]
+        pp.brain.temp_bonus = 0.35 if stg == 2 else 0.0
         pp.brain.learn(pp.reward)
         pp.last_reward = pp.reward
+        pp.mood = clampf(lerpf(pp.mood, clampf(pp.reward, -1.0, 1.0), 0.15) - 0.05 * pp.grief, -1.0, 1.0)
         pp.reward = 0.0
         var inp := senses(pp)
         pp.brain.think(inp)
         pp.intent = pp.brain.choose(rng)
+        # the young often copy a role model instead: they learn by watching and doing the same
+        if rng.randf() < IMITATE[stg]:
+            var rm := _role_model(pp)
+            if rm != null and rm.intent != 5:
+                pp.role = rm.id
+                pp.brain.imitate(rm.intent, 1.0)
+                pp.brain.suggest(rm.intent)
+                pp.intent = rm.intent
+                pp.copied += 1
+                mile(pp, "copy", "Learned by copying %s: %s" % [rm.name, INTENTS[rm.intent].to_lower()])
         pp.target = -1
-        pp.think_t = TASK_T[pp.intent]
+        pp.think_t = TASK_T[pp.intent] * (0.7 + 0.6 * pp.patient)
         if pp.hunger > 0.7:
             pp.reward -= 0.3 * pp.hunger
         if pp.energy < 0.15 and pp.intent != 5:
@@ -565,7 +767,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                     moving = _walk(pp, nd.x, nd.z, dt)
                 elif pp.carry_a < _cap(t) and (pp.carry_t < 0 or pp.carry_t == nd.t or pp.carry_a <= 0.0):
                     var sk := 0 if nd.t == FOOD else (1 if nd.t == WOOD else (2 if nd.t == STONE or nd.t == ORE else 3))
-                    var rate: float = (0.8 if nd.t != FISH or t.tech.has("spears") else 0.35) * (0.5 + pp.skills[sk]) * _tech_mult(t, nd.t) * (0.5 if pp.age < 3.0 else 1.0)
+                    var rate: float = (0.8 if nd.t != FISH or t.tech.has("spears") else 0.35) * (0.5 + pp.skills[sk]) * _tech_mult(t, nd.t) * (0.5 if stg <= 1 else (0.85 if stg == 4 else 1.0))
                     var got := minf(rate * dt, nd.amt)
                     got = minf(got, _cap(t) - pp.carry_a)
                     nd.amt -= got
@@ -574,6 +776,10 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                     pp.carry_t = nd.t
                     pp.carry_a += got
                     pp.working = true
+                    if got > 0.0:
+                        mile(pp, "g%d" % nd.t, FIRST_GATHER[nd.t])
+                    if pp.skills[sk] >= 0.6:
+                        mile(pp, "master%d" % sk, "Mastered %s" % SKILL_NAMES[sk])
                     pp.gathered += got
                     t.gathered[nd.t] += got
                     pp.skills[sk] = minf(1.0, pp.skills[sk] + 0.004 * dt * (1.0 - pp.skills[sk]))
@@ -590,6 +796,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                     t.stock[slot] += pp.carry_a
                     var need := _need(t, FOOD if slot == FOOD else (WOOD if slot == WOOD else STONE))
                     pp.reward += 0.3 + 0.7 * need
+                    mile(pp, "home", "Brought %s home for the tribe" % RES_NAMES[kind].to_lower())
                     pp.carry_a = 0.0
                     pp.carry_t = -1
                 pp.think_t = 0.0
@@ -618,6 +825,8 @@ func _live(pp: Person, dt: float, nt: float) -> void:
                 var before := pp.energy
                 pp.energy = minf(1.0, pp.energy + (0.06 + 0.06 * nt) * dt * (1.2 if t.tech.has("fire") else 1.0))
                 pp.reward += (pp.energy - before) * (2.0 if before < 0.4 else 0.4)
+                if nt > 0.5:
+                    pp.brain.sleep(dt)
                 _teach(pp, dt)
                 if pp.energy > 0.97 and nt < 0.5:
                     pp.think_t = 0.0
@@ -629,6 +838,42 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         pp.energy = maxf(0.0, pp.energy - 0.006 * dt)
     else:
         pp.energy = minf(1.0, pp.energy + 0.002 * dt)
+    if not (pp.intent == 5 and nt > 0.5):
+        pp.brain.fade(dt)
+
+
+func _baby(pp: Person, dt: float, t: Dictionary) -> void:
+    # babies stay close to their mother, are fed by the tribe, and learn by watching before they can act
+    var mom := person_by_id(pp.mom)
+    var tx: float = t.cx
+    var tz: float = t.cz
+    if mom != null and mom.alive:
+        tx = mom.x + 0.6
+        tz = mom.z + 0.4
+    pp.intent = 5
+    pp.working = false
+    if Vector2(tx - pp.x, tz - pp.z).length() > 0.8:
+        _walk(pp, tx, tz, dt * 0.8)
+    if pp.hunger > 0.45 and t.stock[FOOD] >= 0.5 and Vector2(t.cx - pp.x, t.cz - pp.z).length() < 6.0:
+        t.stock[FOOD] -= 0.5
+        pp.hunger = maxf(0.0, pp.hunger - 0.5)
+    elif pp.hunger > 0.6 and mom != null and mom.alive and mom.carry_a >= 0.5 and (mom.carry_t == FOOD or mom.carry_t == FISH):
+        # a mother shares what she carries
+        mom.carry_a -= 0.5
+        pp.hunger = maxf(0.0, pp.hunger - 0.5)
+    pp.energy = minf(1.0, pp.energy + 0.01 * dt)
+    if pp.age > 0.25:
+        mile(pp, "walk", "Took their first steps")
+    if pp.age > 0.6:
+        mile(pp, "word", "Said their first word: \"%s\"" % (mom.name.substr(0, 2).to_lower() + mom.name.substr(0, 2).to_lower() if mom != null else "ma"))
+    pp.think_t -= dt
+    if pp.think_t <= 0.0:
+        pp.think_t = 1.0
+        pp.brain.plast = PLASTICITY[0]
+        pp.brain.think(senses(pp))
+        if mom != null and mom.alive and mom.intent != 5:
+            pp.brain.imitate(mom.intent, 0.4)
+    pp.brain.fade(dt)
 
 
 func _eat(pp: Person, value: float) -> void:
@@ -638,15 +883,21 @@ func _eat(pp: Person, value: float) -> void:
 
 
 func _teach(pp: Person, dt: float) -> void:
-    # around the fire, the young learn the skills of the best elder present (culture)
-    if pp.age > 6.0:
+    # around the fire, the young learn skills from the adults present and hear the elders' stories (culture)
+    if stage(pp) >= 3:
         return
     var t: Dictionary = tribes[pp.tribe]
     for q in people:
-        if q.alive and q.tribe == pp.tribe and q.age > 6.0 and Vector2(q.x - t.cx, q.z - t.cz).length() < 4.0:
+        if q.alive and q.tribe == pp.tribe and stage(q) >= 3 and Vector2(q.x - t.cx, q.z - t.cz).length() < 4.0:
             for s in 4:
                 if q.skills[s] > pp.skills[s]:
                     pp.skills[s] += (q.skills[s] - pp.skills[s]) * 0.02 * dt
+            if stage(q) == 4 or q.brain.learned_total > pp.brain.learned_total * 2.0:
+                pp.brain.hear(q.brain, (0.012 if stage(q) == 4 else 0.004) * dt)
+                if not q.told.has(pp.id):
+                    q.told[pp.id] = true
+                    mile(q, "tell", "Told stories to %s by the fire" % pp.name)
+                    mile(pp, "heard", "Heard %s's stories by the fire" % q.name)
 
 
 func _walk(pp: Person, tx: float, tz: float, dt: float) -> bool:
@@ -662,7 +913,8 @@ func _wander(pp: Person, dt: float) -> bool:
 
 
 func _move(pp: Person, dt: float) -> bool:
-    var sp := 1.6 * (0.7 + 0.5 * pp.energy) * (0.8 if pp.age < 3.0 else 1.0)
+    var stg := stage(pp)
+    var sp := 1.6 * (0.7 + 0.5 * pp.energy) * (0.55 if stg == 0 else (0.8 if stg == 1 else (0.85 if stg == 4 else 1.0)))
     var nx := pp.x + cos(pp.hd) * sp * dt
     var nz := pp.z + sin(pp.hd) * sp * dt
     if land(nx, nz):
@@ -677,8 +929,15 @@ func _die(pp: Person, why: String) -> void:
     pp.alive = false
     deaths += 1
     tribes[pp.tribe].died += 1
+    pp.epitaph = _epitaph(pp, why)
+    mile(pp, "", "Died %s at %d" % ["of hunger" if why == "starved" else "of old age", int(pp.age)])
     if why == "starved":
         log_event("%s of the %s starved." % [pp.name, short_name(pp.tribe)], pp.tribe)
+    elif pp.kids >= 3 or pp.discoveries.size() > 0 or pp.id == followed:
+        log_event(pp.epitaph, pp.tribe)
+    if pp.id == followed:
+        life_feed.append("EPITAPH:" + pp.epitaph)
+    _grieve(pp)
     cue("death", pp.x, pp.z)
 
 
@@ -692,21 +951,56 @@ func _births() -> void:
         var cap: int = 6 + int(t.huts) * 3
         if pop.size() >= cap or t.stock[FOOD] < 6.0:
             continue
-        var adults: Array = []
+        # couples have children; unpaired adults fall in love with whoever they spend the most time with
+        var couples: Array = []
+        var single: Array = []
         for q in pop:
-            if q.age >= 3.0 and q.hunger < 0.7:
-                adults.append(q)
-        if adults.size() < 2:
+            if stage(q) != 3:
+                continue
+            var pq := person_by_id(q.partner)
+            if pq != null and pq.alive:
+                if q.id < pq.id and q.hunger < 0.7 and pq.hunger < 0.7 and time > q.cool_until:
+                    couples.append([q, pq])
+            else:
+                single.append(q)
+        if couples.is_empty():
+            if single.size() >= 2:
+                var a0 = single[rng.randi() % single.size()]
+                var best = null
+                var bs := -1.0
+                for q in single:
+                    if q != a0 and q.id != a0.mom and q.id != a0.dad and q.mom != a0.id and q.dad != a0.id and not (q.mom >= 0 and q.mom == a0.mom):
+                        var f: float = float(a0.friends.get(q.id, 0.0)) + rng.randf() * 5.0
+                        if f > bs:
+                            bs = f
+                            best = q
+                if best != null:
+                    a0.partner = best.id
+                    best.partner = a0.id
+                    loves += 1
+                    complete_goal("love")
+                    mile(a0, "love" if not a0.firsts.has("love") else "love%d" % best.id, "Fell in love with %s" % best.name)
+                    mile(best, "love" if not best.firsts.has("love") else "love%d" % a0.id, "Fell in love with %s" % a0.name)
+                    if a0.id == followed or best.id == followed:
+                        log_event("%s and %s fell in love." % [a0.name, best.name], t.id)
             continue
-        var a = adults[rng.randi() % adults.size()]
-        var b = adults[rng.randi() % adults.size()]
-        if a == b:
-            continue
+        var cp: Array = couples[rng.randi() % couples.size()]
+        var a = cp[0]
+        var b = cp[1]
+        a.cool_until = time + DAY * 0.6
+        b.cool_until = time + DAY * 0.6
         var c := _new_person(t.id, a, b)
         c.age = 0.0
         people.append(c)
         a.kids += 1
         b.kids += 1
+        for par in [a, b]:
+            mile(par, "parent" if not par.firsts.has("parent") else "", ("Became a parent: %s" if not par.firsts.has("parent") else "Had another child: %s") % c.name)
+            for gid in [par.mom, par.dad]:
+                var g := person_by_id(gid)
+                if g != null and g.alive:
+                    g.grandkids += 1
+                    mile(g, "grand", "Became a grandparent: %s" % c.name)
         t.stock[FOOD] -= 4.0
         t.born += 1
         births += 1
@@ -741,6 +1035,7 @@ func _discover() -> void:
                         best = q
                 best.discoveries.append(tech.name)
                 log_event("%s of the %s discovered %s! %s" % [best.name, short_name(t.id), tech.name, tech.desc], t.id)
+                mile(best, "disc_" + id, "Discovered %s" % String(tech.name).to_lower())
                 cue("discover", t.cx, t.cz)
                 huts_dirty = true
                 break
@@ -909,6 +1204,7 @@ func praise(pp: Person, r: float) -> String:
     pp.brain.choice = pp.intent
     var dp: float = pp.brain.train(r)
     lessons += 1
+    mile(pp, "praised" if r > 0.0 else "scolded", "Felt the god's approval" if r > 0.0 else "Felt the god's displeasure")
     if r > 0.0:
         pp.praised += 1
         pp.reward += 0.3
@@ -933,6 +1229,7 @@ func whisper(pp: Person, k: int) -> String:
     pp.target = -1
     pp.think_t = TASK_T[k]
     pp.whispered = 6.0
+    mile(pp, "whisper", "Heard the god whisper: %s" % INTENTS[k].to_lower())
     complete_goal("whisper")
     cue("whisper", pp.x, pp.z)
     return "You whisper \"%s\" to %s. They will learn whether it was a good idea." % [INTENTS[k], pp.name]
@@ -946,6 +1243,7 @@ func bless(pp: Person) -> String:
     pp.hunger = 0.0
     pp.energy = 1.0
     pp.fear = 0.0
+    mile(pp, "blessed", "Was blessed by the god")
     cue("bless", pp.x, pp.z)
     _answer("bless", pp.x, pp.z, pp.tribe)
     return "%s feels blessed: fed, rested and unafraid." % pp.name

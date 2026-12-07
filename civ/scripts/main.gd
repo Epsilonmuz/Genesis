@@ -68,6 +68,12 @@ var btn_pause: Button
 var btn_speed: Button
 var btn_sound: Button
 var ins_lessons: Label
+var ins_life: Label
+var ins_story: Label
+var btn_follow_life: Button
+var epitaph_panel: PanelContainer
+var epitaph_label: Label
+var epitaph_kids: Array = []
 var prayer_sig := ""
 
 
@@ -1125,7 +1131,7 @@ func _sync_people(dt: float) -> void:
         var moved := n.position.distance_to(goal) > 0.01 and speed > 0.0
         n.position = n.position.lerp(goal, minf(1.0, dt * 10.0))
         n.rotation.y = lerp_angle(n.rotation.y, -pp.hd + PI / 2.0, minf(1.0, dt * 8.0))
-        var sc := 0.65 if pp.age < 3.0 else 1.0
+        var sc: float = [0.45, 0.65, 0.85, 1.0, 0.95][sim.stage(pp)]
         n.scale = Vector3(sc, sc, sc)
         _animate(n, pp, moved, tnow)
         var carry: MeshInstance3D = n.get_node("Carry")
@@ -1231,6 +1237,9 @@ func _sounds(dt: float) -> void:
                 _sparkle(pos, Color(0.7, 1.0, 0.8))
             "deny":
                 audio.play("deny", -4.0)
+            "milestone":
+                audio.play("born", -8.0, 1.25)
+                _sparkle(pos, Color(0.6, 0.85, 1.0))
     sim.sfx.clear()
     # the sound of work near what you are looking at
     work_t -= dt
@@ -1658,13 +1667,31 @@ func _build_ui() -> void:
         wb.add_theme_font_size_override("font_size", 13)
         whisper_box.add_child(wb)
     ins_lessons = Label.new()
+    ins_lessons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     ins_lessons.add_theme_font_size_override("font_size", 13)
     ins_lessons.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
     vb.add_child(ins_lessons)
+    ins_life = Label.new()
+    ins_life.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ins_life.add_theme_font_size_override("font_size", 14)
+    ins_life.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0))
+    vb.add_child(ins_life)
+    btn_follow_life = _button("Follow life", func(): _follow_life())
+    vb.add_child(btn_follow_life)
     ins_text = Label.new()
     ins_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     ins_text.add_theme_font_size_override("font_size", 15)
     vb.add_child(ins_text)
+    var sh := Label.new()
+    sh.text = "Life story"
+    sh.add_theme_font_size_override("font_size", 17)
+    sh.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
+    vb.add_child(sh)
+    ins_story = Label.new()
+    ins_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    ins_story.add_theme_font_size_override("font_size", 14)
+    ins_story.add_theme_color_override("font_color", Color(0.82, 0.86, 0.9))
+    vb.add_child(ins_story)
     brain_view = BrainView.new()
     brain_view.sim = sim
     vb.add_child(brain_view)
@@ -1676,9 +1703,38 @@ func _build_ui() -> void:
     brain_view.neuron_read.connect(func(txt): ins_reader.text = txt)
     var row := HBoxContainer.new()
     vb.add_child(row)
-    row.add_child(_button("Follow", func(): follow = not follow))
+    row.add_child(_button("Camera", func(): follow = not follow))
     row.add_child(_button("Bless 5", func(): _bless()))
     row.add_child(_button("Close", func(): _select(-1)))
+
+    # when a followed life ends: their epitaph, and a way to follow one of their children
+    epitaph_panel = PanelContainer.new()
+    epitaph_panel.add_theme_stylebox_override("panel", _panel_style(0.94))
+    epitaph_panel.anchor_left = 0.5
+    epitaph_panel.anchor_right = 0.5
+    epitaph_panel.anchor_top = 0.5
+    epitaph_panel.anchor_bottom = 0.5
+    epitaph_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+    epitaph_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+    epitaph_panel.custom_minimum_size = Vector2(340, 0)
+    epitaph_panel.visible = false
+    root.add_child(epitaph_panel)
+    var ev := VBoxContainer.new()
+    epitaph_panel.add_child(ev)
+    var et := Label.new()
+    et.text = "A life has ended"
+    et.add_theme_font_size_override("font_size", 22)
+    et.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6))
+    ev.add_child(et)
+    epitaph_label = Label.new()
+    epitaph_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    epitaph_label.custom_minimum_size = Vector2(316, 0)
+    epitaph_label.add_theme_font_size_override("font_size", 16)
+    ev.add_child(epitaph_label)
+    var er := HBoxContainer.new()
+    ev.add_child(er)
+    er.add_child(_button("Follow a child", func(): _follow_child()))
+    er.add_child(_button("Close", func(): epitaph_panel.visible = false))
 
 
 func _bar(parent: Control, label: String, col: Color) -> ProgressBar:
@@ -1810,6 +1866,19 @@ func _update_ui() -> void:
     var narrow := get_viewport().get_visible_rect().size.x < 820.0
     feed.visible = not (inspector.visible and narrow)
     prayer_box.visible = not ((inspector.visible or goals_panel.visible) and narrow)
+    while not sim.life_feed.is_empty():
+        var msg: String = sim.life_feed.pop_front()
+        if msg.begins_with("EPITAPH:"):
+            epitaph_label.text = msg.substr(8)
+            epitaph_kids.clear()
+            var dead = sim.person_by_id(sim.followed)
+            for q in sim.people:
+                if q.alive and dead != null and (q.mom == dead.id or q.dad == dead.id):
+                    epitaph_kids.append(q.id)
+            epitaph_panel.visible = true
+            audio.play("prayer", -8.0)
+        else:
+            _show_banner(msg)
     lbl_faith.text = "Faith %d" % int(sim.faith)
     var ng: String = sim.next_goal()
     goal_btn.text = ("Goal: %s  (%d/%d)" % [ng, sim.goals.size(), Sim.GOALS.size()]) if ng != "" else "All goals reached! (%d/%d)" % [sim.goals.size(), Sim.GOALS.size()]
@@ -1861,7 +1930,32 @@ func _update_ui() -> void:
     ins_name.text = pp.name
     ins_name.add_theme_color_override("font_color", (t.color as Color).lightened(0.3))
     sel_label.text = pp.name
-    ins_sub.text = "%s · %s · age %.1f · generation %d · %d children" % [t.name, "child" if pp.age < 3.0 else "adult", pp.age, pp.gen, pp.kids]
+    ins_sub.text = "%s · %s · age %.1f of about %d · generation %d" % [t.name, sim.stage_name(pp), pp.age, int(pp.life), pp.gen]
+    var fam: Array = []
+    var pa = sim.person_by_id(pp.partner)
+    if pa != null:
+        fam.append("partner %s" % pa.name)
+    if pp.kids > 0:
+        fam.append("%d %s" % [pp.kids, "child" if pp.kids == 1 else "children"])
+    if pp.grandkids > 0:
+        fam.append("%d grandchildren" % pp.grandkids)
+    var bf = sim.best_friend(pp)
+    if bf != null:
+        fam.append("best friend %s" % bf.name)
+    var mood_word := "happy" if pp.mood > 0.25 else ("sad" if pp.mood < -0.2 else "content")
+    if pp.grief > 0.3:
+        mood_word = "grieving"
+    elif pp.lonely > 0.6:
+        mood_word = "lonely"
+    var role = sim.person_by_id(pp.role)
+    ins_life.text = "%s · feels %s\n%s%s" % [sim.traits_text(pp).capitalize(), mood_word, (", ".join(fam).capitalize() if not fam.is_empty() else "No family yet"), ("\nLearns by copying %s" % role.name) if role != null and sim.stage(pp) <= 2 else ""]
+    btn_follow_life.text = "Following this life" if sim.followed == pp.id else "Follow life"
+    var lines: Array = []
+    var st0 := maxi(0, pp.story.size() - 10)
+    for i in range(pp.story.size() - 1, st0 - 1, -1):
+        var m: Dictionary = pp.story[i]
+        lines.append("day %.1f  %s" % [float(m.age), String(m.text)])
+    ins_story.text = "\n".join(lines)
     ins_hunger.value = pp.hunger
     ins_energy.value = pp.energy
     var b = pp.brain
@@ -1871,7 +1965,7 @@ func _update_ui() -> void:
         int(pp.skills[0] * 100), int(pp.skills[1] * 100), int(pp.skills[2] * 100), int(pp.skills[3] * 100),
         b.memory_count(), int(b.cur * 100), b.lr, int(b.culture * 100), b.learned_total, know]
     brain_view.person = pp
-    ins_lessons.text = "Lessons from you: praised %d, scolded %d · taught %.1f" % [pp.praised, pp.scolded, b.taught_total]
+    ins_lessons.text = "Learned by doing %.1f · copying %.1f · stories %.1f · from you %.1f\nKept by sleep %.1f · still to sleep on %.1f" % [b.learned_total, b.copied_total, b.told_total, b.taught_total, b.slept_total, b.short_term()]
 
 
 func _update_prayers() -> void:
@@ -1897,3 +1991,27 @@ func _update_prayers() -> void:
         b.custom_minimum_size = Vector2(0, 44)
         b.pressed.connect(func(): _go_to_prayer(prd))
         prayer_box.add_child(b)
+
+
+func _follow_life() -> void:
+    var pp = sim.person_by_id(selected_id)
+    if pp == null or not pp.alive:
+        return
+    if sim.followed == pp.id:
+        sim.follow(null)
+        _show_banner("You stop following %s." % pp.name)
+        return
+    _show_banner(sim.follow(pp))
+    follow = true
+
+
+func _follow_child() -> void:
+    epitaph_panel.visible = false
+    for id in epitaph_kids:
+        var c = sim.person_by_id(id)
+        if c != null and c.alive:
+            sim.follow(c)
+            _select(c.id)
+            _show_banner("You follow %s, child of the one who died." % c.name)
+            return
+    _show_banner("No child of theirs is alive. Tap someone to follow a new life.")
