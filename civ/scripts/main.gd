@@ -170,7 +170,7 @@ func _build_env() -> void:
     env.glow_intensity = 0.7
     env.adjustment_enabled = true
     env.adjustment_saturation = 1.2
-    env.adjustment_contrast = 1.1
+    env.adjustment_contrast = 1.05
     we.environment = env
     add_child(we)
     sun = DirectionalLight3D.new()
@@ -187,9 +187,9 @@ func _biome_color(b: int, h: float, i: int) -> Color:
         # the sea floor fades from pale sand to deep blue-green with depth
         c = Color(0.62, 0.6, 0.45).lerp(Color(0.02, 0.16, 0.24), clampf(-h * 5.0, 0.0, 1.0))
     elif b == Sim.B_BEACH:
-        c = Color(0.93, 0.85, 0.6)
+        c = Color(0.84, 0.75, 0.52)
     elif b == Sim.B_GRASS:
-        c = Color(0.46, 0.72, 0.3)
+        c = Color(0.4, 0.62, 0.26)
     elif b == Sim.B_FOREST:
         c = Color(0.24, 0.5, 0.24)
     elif b == Sim.B_HILLS:
@@ -1083,14 +1083,15 @@ func _day_night() -> void:
     var dayk := clampf(1.8 * sin(PI * (ph - 0.03) / 0.78), 0.0, 1.0)  # quick dawn, long bright day
     dayk_now = dayk
     var wet := 0.55 if sim.time < sim.rain_until else 1.0
-    sun.light_energy = (0.12 + 1.15 * dayk) * wet + flash * 3.0
-    sun.light_color = Color(0.55, 0.62, 1.0).lerp(Color(1.0, 0.93, 0.82), dayk)
+    sun.light_energy = (0.22 + 0.78 * dayk) * wet + flash * 3.0
+    sun.light_color = Color(0.5, 0.58, 0.85).lerp(Color(1.0, 0.92, 0.8), dayk)
+    env.adjustment_saturation = lerpf(0.9, 1.15, dayk)
     sun.rotation = Vector3(deg_to_rad(-12.0 - 58.0 * dayk), deg_to_rad(ph * 360.0), 0)
     sky_mat.sky_top_color = Color(0.02, 0.03, 0.1).lerp(Color(0.22, 0.45, 0.82), dayk)
     sky_mat.sky_horizon_color = Color(0.08, 0.08, 0.2).lerp(Color(0.72, 0.82, 0.92), dayk)
     sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
     sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.08).lerp(Color(0.2, 0.3, 0.4), dayk)
-    env.ambient_light_energy = 0.22 + 0.4 * dayk + flash * 2.0
+    env.ambient_light_energy = 0.3 + 0.25 * dayk + flash * 2.0
     env.fog_light_color = Color(0.1, 0.12, 0.25).lerp(Color(0.62, 0.76, 0.9), dayk)
     for l in fire_lights:
         l.light_energy = 0.6 + 2.2 * (1.0 - dayk) + randf() * 0.15
@@ -1708,8 +1709,9 @@ func _update_ui() -> void:
     # keep the event feed and banner just below the top bar, whatever its height
     var below := top_panel.get_rect().end.y
     feed.position.y = below + 8.0
-    banner.offset_top = below + 60.0
     var vsz := get_viewport().get_visible_rect().size
+    banner.offset_top = below + 60.0
+    banner.add_theme_font_size_override("font_size", 20 if vsz.x < 820.0 else 28)
     if inspector != null:
         if vsz.x < 820.0:
             # phone: a sheet over the lower part of the screen, so the person stays visible above it

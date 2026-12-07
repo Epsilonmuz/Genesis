@@ -22,10 +22,19 @@ To open it yourself: install Godot 4.4, open `civ/project.godot`.
 - **In a browser or on iPhone Safari:** https://epsilonmuz.github.io/Genesis/tribes/ (add it to the Home Screen for full screen). The site is rebuilt whenever the game changes on main. The `civ-web` branch holds the exported page. It must be served over HTTPS (or `localhost`); opening `index.html` from disk does not work. Add `?seed=1234` to the address to pick an island.
 - **On iPhone:** download the `GenesisTribes-ios-xcode-project` artifact from the latest Actions run, open `GenesisTribes.xcodeproj` in Xcode, choose your Apple ID team under Signing, plug in the phone and press Run.
 
+## How you play
+
+You are the tribes' god. You have **faith**, shown at the top. Miracles cost faith; you earn it by answering prayers (+15), reaching goals (+10) and, slowly, from a growing people.
+
+- **Prayers.** Tribes pray for what they lack: berries, a forest, stone, rain, a blessing or your guidance. A golden beam rises over their camp and the prayer appears at the bottom of the screen; tap it to fly there and get the right tool. Unanswered prayers expire.
+- **Teach a mind.** Tap a person. **Praise** or **Scold** what they are doing right now: it changes their learned weights (the gold lines in their brain), so they do it more, or less, in moments like this. **Whisper** suggests a task; they do it, and then learn from how it turned out.
+- **Goals.** The goal line at the top shows the next one; tap it for the full list.
+- **Sound.** Sea, wind, birds, rain, fires, the work of axes and picks, chimes for births, discoveries and answered prayers, and a soft generated score that changes from day to night. The Sound button mutes it. On iPhone, tap the screen once to start the audio.
+
 ## Controls
 
 - Drag to turn the camera, pinch or scroll to zoom, two-finger drag to pan.
-- **Select** then tap a person: their life, skills and live brain. Tap a neuron in the brain to read what it responds to. **Follow** keeps the camera on them; **Bless** fills their hunger and energy and takes away their fear.
-- **Berries / Forest / Stone**: tap the land to add food, trees or rock there.
-- **Rain** makes everything on the island regrow five times faster for a while; **Lightning** burns the trees where it strikes and sends people nearby running home in fear.
-- **II / 1x / 3x / 10x** sets the speed.
+- **Select** then tap a person: their life, skills and live brain, with Praise, Scold and Whisper. Tap a neuron in the brain to read what it responds to. **Follow** keeps the camera on them; **Bless** (5 faith) fills their hunger and energy and takes away their fear.
+- **Berries 8 / Forest 10 / Stone 10**: tap the land to add food, trees or rock there.
+- **Rain 15** makes everything on the island regrow five times faster for a while; **Lightning 12** burns the trees where it strikes and sends people nearby running home in fear.
+- **II** pauses; the speed button cycles 1x, 3x and 10x.
