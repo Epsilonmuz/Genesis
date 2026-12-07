@@ -250,6 +250,8 @@ func _initialize() -> void:
     for i in 600:
         h.step(0.1)
     h.faith = 100.0
+    for tt in h.tribes:
+        tt.tech.clear()   # breakthroughs now come within the first minute; start this check from none
     var deny_insp: String = h.power("inspire", h.tribes[0].cx, h.tribes[0].cz)
     check(deny_insp.contains("unlocks"), "Inspire is locked until the first breakthrough")
     h.tribes[1].tech["fire"] = h.time
