@@ -344,7 +344,7 @@ func _new_person(tk: int, a, b) -> Person:
     pp.x = t.cx + rng.randf_range(-1.5, 1.5)
     pp.z = t.cz + rng.randf_range(-1.5, 1.5)
     pp.hd = rng.randf() * TAU
-    pp.life = rng.randf_range(14.0, 20.0)
+    pp.life = rng.randf_range(17.0, 23.0)
     pp.brain = Brain.new()
     var syl: Array = SYL[tk]
     pp.name = (syl[rng.randi() % syl.size()] + syl[rng.randi() % syl.size()]).capitalize()
@@ -479,8 +479,8 @@ func _grieve(pp: Person) -> void:
         elif q.partner == pp.id:
             rel = "partner"
             q.partner = -1
-        elif float(q.friends.get(pp.id, 0.0)) > 60.0:
-            rel = "friend"
+        elif best_friend(q) == pp:
+            rel = "best friend"
         if rel != "":
             q.grief = 1.0
             q.mood = maxf(-1.0, q.mood - 0.6)
@@ -697,7 +697,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     pp.whispered = maxf(0.0, pp.whispered - dt)
     pp.age += dt / DAY
     var stg := stage(pp)
-    pp.hunger = minf(1.0, pp.hunger + (0.006 if stg == 0 else 0.0085) * dt)
+    pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt)
     pp.fear = maxf(0.0, pp.fear - 0.1 * dt)
     if pp.hunger >= 1.0:
         pp.starving += dt
@@ -856,6 +856,10 @@ func _baby(pp: Person, dt: float, t: Dictionary) -> void:
         _walk(pp, tx, tz, dt * 0.8)
     if pp.hunger > 0.45 and t.stock[FOOD] >= 0.5 and Vector2(t.cx - pp.x, t.cz - pp.z).length() < 6.0:
         t.stock[FOOD] -= 0.5
+        pp.hunger = maxf(0.0, pp.hunger - 0.5)
+    elif pp.hunger > 0.6 and mom != null and mom.alive and mom.carry_a >= 0.5 and (mom.carry_t == FOOD or mom.carry_t == FISH):
+        # a mother shares what she carries
+        mom.carry_a -= 0.5
         pp.hunger = maxf(0.0, pp.hunger - 0.5)
     pp.energy = minf(1.0, pp.energy + 0.01 * dt)
     if pp.age > 0.25:
