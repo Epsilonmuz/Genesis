@@ -1,0 +1,77 @@
+name: Fetch realistic assets (Poly Haven, CC0)
+
+# Downloads photo-scanned CC0 textures, sky and light models from Poly Haven into civ/assets/real
+# and commits them to the branch. Models heavier than the phone budget are skipped and reported.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev-real*']
+    paths: ['.github/workflows/fetch-real-assets.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        run: |
+          set -u
+          D=civ/assets/real
+          mkdir -p $D/textures $D/models $D/sky
+          api() { curl -fsS --retry 3 "https://api.polyhaven.com/files/$1"; }
+          tex() {
+            local id=$1 j
+            j=$(api "$id") || { echo "MISS texture $id"; return; }
+            for k in Diffuse nor_gl Rough AO; do
+              u=$(echo "$j" | jq -r --arg k "$k" '.[$k]["1k"].jpg.url // empty')
+              [ -n "$u" ] && curl -fsSL --retry 3 "$u" -o "$D/textures/${id}_${k}.jpg"
+            done
+            echo "OK texture $id"
+          }
+          model() {
+            local id=$1 max=$2 j g total
+            j=$(api "$id") || { echo "MISS model $id"; return; }
+            g=$(echo "$j" | jq -r '.gltf["1k"].gltf.url // empty')
+            [ -z "$g" ] && { echo "MISS model $id (no gltf)"; return; }
+            total=$(echo "$j" | jq '[.gltf["1k"].gltf.include[].size] | add')
+            if [ "$total" -gt "$max" ]; then echo "SKIP model $id: $total bytes"; return; fi
+            mkdir -p "$D/models/$id"
+            curl -fsSL --retry 3 "$g" -o "$D/models/$id/$id.gltf"
+            echo "$j" | jq -r '.gltf["1k"].gltf.include | to_entries[] | "\(.key) \(.value.url)"' | while read -r rel url; do
+              mkdir -p "$D/models/$id/$(dirname "$rel")"
+              curl -fsSL --retry 3 "$url" -o "$D/models/$id/$rel"
+            done
+            echo "OK model $id: $total bytes"
+          }
+          sky() {
+            local id=$1 j u
+            j=$(api "$id") || { echo "MISS sky $id"; return; }
+            u=$(echo "$j" | jq -r '.hdri["2k"].hdr.url // empty')
+            [ -n "$u" ] && curl -fsSL --retry 3 "$u" -o "$D/sky/$id.hdr" && echo "OK sky $id"
+          }
+          # ground: sand, wet shore, meadow, forest floor, rock
+          for id in coast_sand_01 coast_sand_02 aerial_beach_01 sand_01 aerial_sand \
+                    aerial_grass_rock sparse_grass leafy_grass grass_path_2 aerial_grass_01 \
+                    forrest_ground_01 forest_leaves_02 brown_mud_leaves_01 forest_floor \
+                    rock_face aerial_rocks_02 rocky_terrain_02 coast_land_rocks_01 rock_wall_08 \
+                    bark_brown_02 bark_willow thatch_roof_angled wood_planks_dirt; do tex "$id"; done
+          # sky and light
+          for id in kloofendal_48d_partly_cloudy_puresky kloofendal_43d_clear_puresky belfast_sunset_puresky; do sky "$id"; done
+          # props light enough for a phone (under ~12 MB each)
+          for id in boulder_01 rock_moss_set_01 rock_moss_set_02 namaqualand_boulder_02 coast_rocks_01 \
+                    fern_02 shrub_01 shrub_02 shrub_03 shrub_04 grass_medium_01 grass_medium_02 \
+                    tree_stump_01 tree_small_02 fir_sapling pine_sapling_small dead_tree_trunk \
+                    island_tree_02 island_tree_03 jacaranda_tree quiver_tree_01 \
+                    wooden_crate_01 wooden_barrels_01 log_pile_01; do model "$id" 12000000; done
+          du -sh $D/* || true
+          find $D -type f | wc -l
+      - name: Commit
+        run: |
+          git config user.name "genesis-bot"
+          git config user.email "genesis-bot@users.noreply.github.com"
+          git add civ/assets/real
+          git commit -m "Realistic assets from Poly Haven (CC0)" || echo "nothing new"
+          git push
