@@ -2,7 +2,4 @@ tex thatch_roof_angled
 tex wood_planks_dirt
 tex rock_wall_08
 tex brown_mud_02
-tex aerial_mud_1
-tex plowed_field
 tex rough_wood
-tex wood_table_001
