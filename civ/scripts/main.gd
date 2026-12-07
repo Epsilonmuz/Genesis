@@ -135,7 +135,6 @@ func _ready() -> void:
     _build_env()
     _build_terrain()
     _build_water()
-    _build_foam()
     _build_fx()
     _build_resources()
     _build_grass()
@@ -494,6 +493,7 @@ func _build_water() -> void:
         for x in Sim.W:
             var h: float = sim.heights[z * Sim.W + x]
             img.set_pixel(x, z, Color(clampf(h + 0.6, 0.0, 1.0), 0, 0))
+    img.resize(Sim.W * 4, Sim.W * 4, Image.INTERPOLATE_CUBIC)
     var hmap := ImageTexture.create_from_image(img)
     var pm := PlaneMesh.new()
     pm.size = Vector2(420, 420)
@@ -703,7 +703,10 @@ func _bark_mat() -> StandardMaterial3D:
     m.normal_enabled = true
     m.normal_texture = _rtex("bark_brown_02_nor_gl.jpg")
     m.uv1_scale = Vector3(2.0, 1.0, 1.0)
+    m.albedo_color = Color(1.45, 1.35, 1.25)
     m.roughness = 0.9
+    m.rim_enabled = true
+    m.rim = 0.25
     m.cull_mode = BaseMaterial3D.CULL_DISABLED
     m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     return m
@@ -978,7 +981,7 @@ void fragment() {
     var gc: Array = []
     var fx: Array = []
     var fc: Array = []
-    var tries := 14000 if hq else 7000
+    var tries := 9000 if hq else 4000
     var petals := [Color(1, 1, 0.95), Color(1.0, 0.85, 0.3), Color(1.0, 0.55, 0.7), Color(0.7, 0.6, 1.0), Color(1.0, 0.45, 0.35)]
     for n in tries:
         var x := rng.randf_range(1.0, Sim.W - 1.0)
@@ -1004,7 +1007,7 @@ void fragment() {
             continue
         var sc := rng.randf_range(0.7, 1.5)
         var i: int = sim.cell(x, z)
-        var base := _biome_color(b, sim.heights[i], i).lerp(Color(0.42, 0.48, 0.26), 0.5)
+        var base := _biome_color(b, sim.heights[i], i).lerp(Color(0.5, 0.55, 0.3), 0.6).lightened(0.12)
         gx.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.8, 1.3), sc)), Vector3(x, y - 0.03, z)))
         gc.append(base)
         if b == Sim.B_GRASS and rng.randf() < 0.025:
