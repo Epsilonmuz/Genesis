@@ -251,7 +251,7 @@ void vertex() {
 }
 void fragment() {
     float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-    float ripple = sin(UV.x * 900.0 + TIME * 1.7) * sin(UV.y * 800.0 - TIME * 1.3) * 0.5 + 0.5;
+    float ripple = sin(UV.x * 120.0 + TIME * 1.7) * sin(UV.y * 105.0 - TIME * 1.3) * 0.5 + 0.5;
     ALBEDO = mix(mix(deep, shallow, 0.4), vec3(0.6, 0.8, 0.95), f * 0.5) + ripple * 0.03;
     ALPHA = 0.72;
     ROUGHNESS = 0.06;
