@@ -1105,9 +1105,9 @@ func _camp_fx(root: Node3D, k: int) -> void:
     root.add_child(beam)
     var lbl := Label3D.new()
     lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-    lbl.font_size = 64
-    lbl.pixel_size = 0.012
-    lbl.outline_size = 14
+    lbl.font_size = 48
+    lbl.pixel_size = 0.006
+    lbl.outline_size = 12
     lbl.no_depth_test = true
     lbl.modulate = Color(1.0, 0.88, 0.5)
     lbl.position = Vector3(0, 5.5, 0)
@@ -1153,7 +1153,7 @@ func _sync_fx(dt: float) -> void:
             var bc := bmat.albedo_color
             bc.a = 0.2 + 0.15 * sin(t * 3.0)
             bmat.albedo_color = bc
-            lbl.text = "The %s pray for\n%s" % [sim.short_name(k), praying]
+            lbl.text = "Praying"
     if flash > 0.0:
         flash = maxf(0.0, flash - dt * 3.0)
     for f in fans:
@@ -1667,6 +1667,7 @@ const C_GOLD := Color(1.0, 0.84, 0.45)
 const C_TEXT := Color(0.9, 0.93, 0.96)
 const C_MUTED := Color(0.62, 0.7, 0.77)
 const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Bolt", "lightning"], ["Inspire", "inspire"], ["Feast", "feast"]]
+const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast"}
 
 var ui_root: Control
 var safe := Vector4.ZERO          # left, top, right, bottom margins in UI units
@@ -1915,6 +1916,13 @@ func _build_ui() -> void:
         var b := _button(tl[0] + ("\n%d" % int(cost) if cost > 0.0 else "\npeople"), func(): _set_tool(id), true)
         b.custom_minimum_size = Vector2(52, 52)
         b.add_theme_font_size_override("font_size", 12)
+        for st in ["normal", "hover", "pressed", "hover_pressed"]:
+            var sbx := b.get_theme_stylebox(st).duplicate() as StyleBoxFlat
+            sbx.content_margin_left = 3
+            sbx.content_margin_right = 3
+            b.add_theme_stylebox_override(st, sbx)
+        b.set_meta("long", b.text)
+        b.set_meta("short", "%s\n%s" % [TOOLS_SHORT[id], ("%d" % int(cost)) if cost > 0.0 else "people"])
         tool_row.add_child(b)
         tool_btns[id] = b
         b.visible = sim.unlocked(id)
@@ -2214,11 +2222,16 @@ func _layout() -> void:
     toasts.position = Vector2(8, cards_end + 4)
     toasts.visible = not (person_open and narrow)
     banner_panel.offset_top = cards_end + 4
+    banner_panel.visible = not bt_panel.visible
     banner.custom_minimum_size = Vector2(minf(420.0, vsz.x - 60.0), 0)
     var tool_h := 70.0
+    var tiny := vsz.x < 520.0
+    tool_row.add_theme_constant_override("separation", 2 if tiny else 4)
     for id in tool_btns.keys():
-        (tool_btns[id] as Button).custom_minimum_size = Vector2(44 if vsz.x < 420.0 else 54, 50)
-        (tool_btns[id] as Button).add_theme_font_size_override("font_size", 11 if vsz.x < 420.0 else 12)
+        var tbn: Button = tool_btns[id]
+        tbn.custom_minimum_size = Vector2(42 if tiny else 56, 50)
+        tbn.add_theme_font_size_override("font_size", 11 if tiny else 12)
+        tbn.text = String(tbn.get_meta("short" if tiny else "long"))
     prayer_box.offset_bottom = -(tool_h + 10.0)
     prayer_box.offset_right = minf(380.0, vsz.x - 16.0)
     prayer_box.visible = not ((person_open or goals_panel.visible) and narrow)
@@ -2443,15 +2456,16 @@ func _update_ui() -> void:
         for q in pop:
             if q.sick > 0.0:
                 sick += 1
-        (card.name as Label).text = "%s %d · %s" % [sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", "")]
-        (card.bar as ProgressBar).value = sim.idea_progress(t)
-        (card.hint as Label).text = sim.idea_hint(t)
         var flags := ""
         if sim.time < float(t.drought_until):
-            flags += "  drought"
+            flags += " · drought"
         if sick > 0:
-            flags += "  fever"
-        (card.stock as Label).text = "food %d · wood %d · stone %d%s" % [int(t.stock[0]), int(t.stock[1]), int(t.stock[2]), flags]
+            flags += " · fever"
+        (card.name as Label).text = "%s %d · %s%s" % [sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
+        (card.bar as ProgressBar).value = sim.idea_progress(t)
+        (card.hint as Label).text = sim.idea_hint(t)
+        var wide: bool = (card.btn as Button).size.x > 150.0
+        (card.stock as Label).text = ("food %d · wood %d · stone %d" % [int(t.stock[0]), int(t.stock[1]), int(t.stock[2])]) if wide else ("food %d · wood %d" % [int(t.stock[0]), int(t.stock[1])])
     # new happenings as toasts (prayers have their own pills, breakthroughs their own card)
     if sim.event_total != last_event_count:
         var fresh_n: int = mini(sim.event_total - last_event_count, sim.events.size())
@@ -2652,8 +2666,8 @@ func _celebrate(dt: float) -> void:
 func _pillar_fx(p: Vector3, col: Color) -> void:
     var mi := MeshInstance3D.new()
     var cyl := CylinderMesh.new()
-    cyl.top_radius = 2.4
-    cyl.bottom_radius = 0.8
+    cyl.top_radius = 1.5
+    cyl.bottom_radius = 0.5
     cyl.height = 70.0
     cyl.radial_segments = 16
     cyl.cap_top = false
@@ -2664,7 +2678,7 @@ func _pillar_fx(p: Vector3, col: Color) -> void:
     m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
     m.cull_mode = BaseMaterial3D.CULL_DISABLED
-    m.albedo_color = Color(col.r, col.g, col.b, 0.55)
+    m.albedo_color = Color(col.r, col.g, col.b, 0.32)
     mi.material_override = m
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     mi.position = p + Vector3(0, 35.0, 0)
