@@ -6,7 +6,8 @@ The same game as the Godot version in [../civ](../civ/README.md), rebuilt for th
 
 - **Light:** a physical sky that moves from dawn to sunset to a starry night, sun and moonlight with soft shadows, light from the sky on every model, filmic colour (ACES), ambient occlusion and glow on High.
 - **Water:** coloured by the real depth of the sea floor, clear over sand and deep blue offshore, with waves, sun glints, a reflection of the sky and surf along the shore.
-- **World:** KayKit trees that bend in the wind, rocks, berry bushes, clouds that cast shadows, camp fires with sparks and smoke, rain, lightning, prayer beams, and buildings that appear as each tribe learns.
+- **World:** a hand-made low-poly island in one style: rounded trees, pines and palms that bend in the wind, tens of thousands of grass tufts and wildflowers, chunky rocks, berry bushes and glowing crystals, thatched huts and buildings that appear as each tribe learns, puffy clouds that cast shadows, circling gulls, fish under the surface and fireflies at night.
+- **Light and lens:** a painted sky that runs from dawn through golden hour and sunset to a moonlit night, soft shadows that follow the camera, stylized water with clear shallows, light dancing on the sand and rolling surf, and a tilt-shift lens that makes the island read like a model.
 - **People:** animated KayKit characters that walk, run, chop, gather, eat, sit, sleep and cheer.
 - **Interface:** a phone-first layout, a person sheet with their life story and live brain, prayers, goals, and a settings panel (graphics High / Medium / Low, sound, music). The game lowers its own graphics once if a device struggles.
 
@@ -16,7 +17,8 @@ The same game as the Godot version in [../civ](../civ/README.md), rebuilt for th
 |---|---|
 | `js/sim.js`, `js/brain.js` | The simulation and the brains, plain JavaScript with no graphics (deterministic: the same seed gives the same island and lives) |
 | `js/world.js` | Renderer, terrain, water, sky, light, post-processing |
-| `js/models.js` | KayKit models: resources, camps, buildings, animated people |
+| `js/art.js` | The procedural low-poly art: trees, rocks, grass, huts, buildings, clouds |
+| `js/models.js` | Places the art on the island (instanced), camps, birds, fish, fireflies, animated KayKit people |
 | `js/fx.js` | Fire, smoke, sparkles, rain, lightning |
 | `js/audio.js` | ElevenLabs recordings and synthesised chimes |
 | `js/main.js` | The game loop, camera, touch controls and interface |
