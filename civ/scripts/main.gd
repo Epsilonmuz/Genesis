@@ -1667,6 +1667,7 @@ func _build_ui() -> void:
         wb.add_theme_font_size_override("font_size", 13)
         whisper_box.add_child(wb)
     ins_lessons = Label.new()
+    ins_lessons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     ins_lessons.add_theme_font_size_override("font_size", 13)
     ins_lessons.add_theme_color_override("font_color", Color(0.8, 0.85, 0.9))
     vb.add_child(ins_lessons)
@@ -1964,7 +1965,7 @@ func _update_ui() -> void:
         int(pp.skills[0] * 100), int(pp.skills[1] * 100), int(pp.skills[2] * 100), int(pp.skills[3] * 100),
         b.memory_count(), int(b.cur * 100), b.lr, int(b.culture * 100), b.learned_total, know]
     brain_view.person = pp
-    ins_lessons.text = "Learned by doing %.1f · copying %.1f · stories %.1f · from you %.1f · kept by sleep %.1f · still to sleep on %.1f" % [b.learned_total, b.copied_total, b.told_total, b.taught_total, b.slept_total, b.short_term()]
+    ins_lessons.text = "Learned by doing %.1f · copying %.1f · stories %.1f · from you %.1f\nKept by sleep %.1f · still to sleep on %.1f" % [b.learned_total, b.copied_total, b.told_total, b.taught_total, b.slept_total, b.short_term()]
 
 
 func _update_prayers() -> void:
