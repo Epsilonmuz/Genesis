@@ -17,7 +17,7 @@ You are their god. Answer their prayers, praise or scold what they do (it change
 - **Play:** https://epsilonmuz.github.io/Genesis/tribes/ (on iPhone: Safari, then Share → Add to Home Screen)
 - **Download:** [latest release](https://github.com/Epsilonmuz/Genesis/releases/tag/tribes-latest): web build, iPhone Xcode project, and the aquarium lab packages
 - **How it works and how to play:** [civ/README.md](civ/README.md)
-- **Source:** [civ/](civ/) (Godot 4, GDScript). Every push to `main` is tested, built for web and iPhone, and published.
+- **Source:** [tribes/](tribes/) is the web game (Three.js: real-time shadows, ambient occlusion, glow, depth-shaded water, a sky that changes through the day). [civ/](civ/) is the Godot version used for the iPhone app. Both share the same simulation, brains and art.
 
 ## More in this repository
 
