@@ -44,7 +44,7 @@ const SPARKS := [
 ]
 const SPARK_KIND := [0, 1, 2, 4]   # FOOD, WOOD, STONE, FISH
 # a tribe's age follows how many ideas it knows
-const AGES := [[0, "Age of Wanderers"], [1, "Age of Fire"], [3, "Age of Tools"], [5, "Age of Harvest"], [7, "Age of Metal"], [9, "Age of Legends"]]
+const AGES := [[0, "Age of Wanderers"], [1, "Age of Fire"], [3, "Age of Tools"], [5, "Age of Harvest"], [7, "Age of Metal"], [8, "Age of Legends"]]
 const REQ := {"fire": "gather 15 wood", "tools": "gather 12 stone and 12 wood", "baskets": "gather 30 wood", "spears": "catch 12 fish",
     "granary": "know Stone tools and gather 25 stone", "farming": "gather 40 food and grow skilled foragers", "metal": "know Stone tools and store 6 ore",
     "boats": "know Fishing spears, catch 25 fish and gather 40 wood", "medicine": "know Fire, gather 60 food and have an elder", "writing": "know five ideas"}

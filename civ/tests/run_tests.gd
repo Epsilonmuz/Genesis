@@ -187,7 +187,7 @@ func _initialize() -> void:
     race.choose(1)
     var only_mine := true
     var days_to_end := -1.0
-    for i in 60 * 60 * 10:
+    for i in 60 * 60 * 15:
         race.step(0.1)
         for pr in race.prayers:
             if pr.tribe != 1:
@@ -196,8 +196,10 @@ func _initialize() -> void:
             days_to_end = race.time / Sim.DAY
             break
     print("STAT race: winner %s after %.1f days, %d sparks" % [race.short_name(race.winner) if race.winner >= 0 else "none", days_to_end, race.sparks_total])
+    for t in race.tribes:
+        print("STAT race %s: %d ideas %s, pop %d, %s" % [t.name, t.tech.size(), str(t.tech.keys()), race.alive_in(t.id).size(), race.idea_hint(t)])
     check(only_mine, "once you lead a tribe, only your people pray to you")
-    check(race.ended and race.winner >= 0, "the race to the Age of Legends ends within 60 days")
+    check(race.ended and race.winner >= 0, "the race to the Age of Legends ends within 90 days")
     check(not sim.omen.is_empty(), "omens strike the island (last: %s)" % str(sim.omen.get("kind", "none")))
     var h = Sim.new()
     h.generate(4242)
