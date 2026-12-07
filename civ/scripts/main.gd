@@ -160,7 +160,7 @@ func _build_env() -> void:
     sky_mat = ProceduralSkyMaterial.new()
     sky.sky_material = sky_mat
     env.sky = sky
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_energy = 0.7
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.fog_enabled = true
@@ -726,16 +726,27 @@ func _build_foam() -> void:
                 continue
             n += 1
             var ph := float((i * 7919) % 100) / 100.0
-            var c := Color(ph, 0, 0)
             var y := 0.12
-            var a := Vector3(x - 0.2, y, z - 0.2)
-            var b := Vector3(x + 1.2, y, z - 0.2)
-            var cc := Vector3(x + 1.2, y, z + 1.2)
-            var dd := Vector3(x - 0.2, y, z + 1.2)
-            for v in [a, b, cc, a, cc, dd]:
-                st.set_color(c)
-                st.set_uv(Vector2((v as Vector3).x, (v as Vector3).z))
-                st.add_vertex(v)
+            var corners := [Vector2(x, z), Vector2(x + 1, z), Vector2(x + 1, z + 1), Vector2(x, z + 1)]
+            var vs: Array = []
+            var cs: Array = []
+            for cn in corners:
+                # surf is strongest at corners that touch land and fades out to sea
+                var cx: int = int((cn as Vector2).x)
+                var cz: int = int((cn as Vector2).y)
+                var touch := 0.0
+                for dz in [-1, 0]:
+                    for dx in [-1, 0]:
+                        var xx: int = clampi(cx + dx, 0, Sim.W - 1)
+                        var zz: int = clampi(cz + dz, 0, Sim.W - 1)
+                        if sim.biomes[zz * Sim.W + xx] != Sim.B_WATER:
+                            touch = 1.0
+                vs.append(Vector3(cx, y, cz))
+                cs.append(Color(ph, touch, 0))
+            for idx in [0, 1, 2, 0, 2, 3]:
+                st.set_color(cs[idx])
+                st.set_uv(Vector2((vs[idx] as Vector3).x, (vs[idx] as Vector3).z))
+                st.add_vertex(vs[idx])
     if n == 0:
         return
     var sh := Shader.new()
@@ -746,7 +757,7 @@ void fragment() {
     float w = sin(TIME * 1.6 + COLOR.r * 6.28) * 0.5 + 0.5;
     float grain = sin(UV.x * 7.0 + TIME) * sin(UV.y * 6.0 - TIME * 0.8) * 0.5 + 0.5;
     ALBEDO = vec3(0.92, 0.97, 1.0);
-    ALPHA = (0.18 + 0.32 * w) * (0.6 + 0.4 * grain);
+    ALPHA = (0.25 + 0.45 * w) * (0.6 + 0.4 * grain) * COLOR.g;
 }
 """
     var m := ShaderMaterial.new()
@@ -1091,7 +1102,8 @@ func _day_night() -> void:
     sky_mat.sky_horizon_color = Color(0.08, 0.08, 0.2).lerp(Color(0.72, 0.82, 0.92), dayk)
     sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
     sky_mat.ground_bottom_color = Color(0.02, 0.04, 0.08).lerp(Color(0.2, 0.3, 0.4), dayk)
-    env.ambient_light_energy = 0.3 + 0.25 * dayk + flash * 2.0
+    env.ambient_light_energy = 0.35 + 0.3 * dayk + flash * 2.0
+    env.ambient_light_color = Color(0.3, 0.36, 0.6).lerp(Color(0.62, 0.64, 0.66), dayk)
     env.fog_light_color = Color(0.1, 0.12, 0.25).lerp(Color(0.62, 0.76, 0.9), dayk)
     for l in fire_lights:
         l.light_energy = 0.6 + 2.2 * (1.0 - dayk) + randf() * 0.15
