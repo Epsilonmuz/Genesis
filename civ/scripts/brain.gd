@@ -31,6 +31,7 @@ var p := PackedFloat32Array()
 var base := 0.0
 var choice := -1
 var learned_total := 0.0
+var taught_total := 0.0     # how much the god's praise and scolding changed this brain
 
 
 func _init() -> void:
@@ -113,6 +114,10 @@ func think(inp: PackedFloat32Array) -> void:
         for i in NI:
             z += w1[i * NH + j] * x[i]
         h[j] += (tanh(z) - h[j]) / maxf(1.0, tau[j])
+    _policy()
+
+
+func _policy() -> void:
     var temp := 0.45 + 0.8 * cur
     var mx := -1e9
     for k in NO:
@@ -140,13 +145,40 @@ func choose(rng: RandomNumberGenerator) -> int:
         if u <= acc:
             choice = k
             break
+    _trace()
+    return choice
+
+
+func _trace() -> void:
     # eligibility traces: which hidden activity led to which choice
     for j in NH + 1:
         var hj := h[j] if j < NH else 1.0
         for k in NO:
             var g := (1.0 if k == choice else 0.0) - p[k]
             tr[j * NO + k] = 0.6 * tr[j * NO + k] + hj * g
-    return choice
+
+
+func suggest(k: int) -> void:
+    # a whispered idea: the person does k now, and later learns from how it turned out like any choice of their own
+    choice = clampi(k, 0, NO - 1)
+    _trace()
+
+
+func train(r: float) -> float:
+    # a direct lesson (praise r > 0, scolding r < 0) about the last choice, in the current situation.
+    # It changes the learned weights the same way a reward does, but at once and strongly.
+    if choice < 0:
+        return 0.0
+    var before := p[choice]
+    for j in NH + 1:
+        var hj := h[j] if j < NH else 1.0
+        for k in NO:
+            var g := (1.0 if k == choice else 0.0) - p[k]
+            var d := 0.12 * r * hj * g
+            pl[j * NO + k] = clampf(pl[j * NO + k] + d, -3.0, 3.0)
+            taught_total += absf(d)
+    _policy()
+    return p[choice] - before
 
 
 func learn(r: float) -> void:

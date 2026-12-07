@@ -112,5 +112,80 @@ func _initialize() -> void:
     var msg: String = sim.power("food", sim.tribes[0].cx, sim.tribes[0].cz)
     check(sim.nodes.size() > before and msg != "", "the god's hand adds food")
 
+    # the player's part: faith, prayers, goals, teaching and whispering
+    var g = Sim.new()
+    g.generate(2024)
+    var saw_prayer := false
+    while g.time < 60.0 * 3.0:
+        g.step(0.1)
+        if g.prayers.size() > 0:
+            saw_prayer = true
+    print("STAT after 3 days: faith %.1f, prayers now %d, goals %s" % [g.faith, g.prayers.size(), str(g.goals.keys())])
+    check(saw_prayer, "tribes pray")
+    # answer a prayer with the matching miracle at that tribe's home
+    var answered_ok := false
+    for tries in 30:
+        if g.prayers.is_empty():
+            g.step(0.1)
+            g._new_prayer()
+            continue
+        var pr: Dictionary = g.prayers[0]
+        var tk: int = pr.tribe
+        g.faith = 100.0
+        var f0: float = g.faith
+        var a0: int = g.answered
+        if pr.kind == "bless" or pr.kind == "praise":
+            var who = g.alive_in(tk)[0]
+            if pr.kind == "bless":
+                g.bless(who)
+            else:
+                g.praise(who, 1.0)
+        else:
+            g.power(pr.kind, g.tribes[tk].cx, g.tribes[tk].cz)
+        print("STAT answered a prayer for %s: faith %.0f -> %.0f" % [pr.kind, f0, g.faith])
+        answered_ok = g.answered == a0 + 1
+        break
+    check(answered_ok, "answering a prayer earns thanks and faith")
+    g.faith = 0.0
+    var n0: int = g.nodes.size()
+    var deny: String = g.power("forest", g.tribes[0].cx, g.tribes[0].cz)
+    check(g.nodes.size() == n0 and deny.begins_with("Not enough"), "miracles cost faith")
+    # praise makes the praised action more likely in the same situation; scolding makes it less likely
+    var who2 = g.alive_in(0)[0]
+    who2.brain.think(g.senses(who2))
+    who2.intent = 1
+    var p0: float = who2.brain.p[1]
+    var msg1: String = g.praise(who2, 1.0)
+    var p1: float = who2.brain.p[1]
+    g.praise(who2, -1.0)
+    g.praise(who2, -1.0)
+    var p2: float = who2.brain.p[1]
+    print("STAT praise: chop wood %.3f -> %.3f, after scolding %.3f | %s" % [p0, p1, p2, msg1])
+    check(p1 > p0 and p2 < p1 and who2.brain.taught_total > 0.0, "praise and scolding change the brain")
+    g.faith = 50.0
+    g.whisper(who2, 2)
+    check(who2.intent == 2 and g.goals.has("whisper") and g.goals.has("praise"), "a whisper changes what someone does")
+    check(sim.goals.has("born") and sim.goals.has("fire") and sim.goals.has("hut"), "goals are reached by a growing people (%s)" % str(sim.goals.keys()))
+
+    # every sound can be synthesised, has a sensible length and is not silent or clipped flat
+    var au = load("res://scripts/audio.gd").new()
+    au.jobs = []
+    var names: Array = ["ocean", "pad_day", "click", "chop", "mine", "rustle", "splash", "bird0", "bird1", "bird2",
+        "p0", "p9", "wind", "pad_night", "fire", "crickets", "rain", "prayer", "answered", "praise", "scold", "whisper",
+        "born", "death", "discover", "goal", "hut", "bloom", "grove", "rumble", "thunder", "deny", "bless"]
+    var ta := Time.get_ticks_msec()
+    var bad: Array = []
+    for nm in names:
+        var w: AudioStreamWAV = au._make(nm)
+        var n: int = w.data.size() / 2
+        var peak := 0
+        for i in range(0, w.data.size(), 32):
+            peak = maxi(peak, absi(w.data.decode_s16(i)))
+        if n < 400 or peak < 800:
+            bad.append("%s(%d samples, peak %d)" % [nm, n, peak])
+    print("STAT sounds: %d built in %d ms; problems: %s" % [names.size(), Time.get_ticks_msec() - ta, str(bad)])
+    check(bad.is_empty(), "all sounds synthesise and are audible")
+    au.free()
+
     print("RESULT ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
     quit(0 if failures == 0 else 1)
