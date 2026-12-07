@@ -1,45 +1,43 @@
 # Genesis
 
-## [Play Storm Relay](https://epsilonmuz.github.io/Genesis/expedition.html)
+Artificial life you can play with: creatures and people whose brains learn, evolve and pass knowledge on.
 
-Teach Nomi a whole expedition: plan around weather, ration supplies, craft gear, light the relay, and make it home. [How to play and how the strategy model works](docs/STORM-RELAY.md).
+## ▶ [Play Genesis Tribes](https://epsilonmuz.github.io/Genesis/tribes/)
 
-## [Play Genesis Wilds](https://epsilonmuz.github.io/Genesis/wilds.html)
+<p>
+<img src="docs/tribes/camp.jpg" width="250" alt="The Shore tribe's camp in the morning">
+<img src="docs/tribes/praise.jpg" width="250" alt="Praising a person at night">
+<img src="docs/tribes/life.jpg" width="250" alt="A person's life panel">
+</p>
 
-Teach Nomi by example, send it out alone, and earn seals across three worlds. [How to play and what the creature learns](docs/WILDS.md).
+A god game on a low-poly island. Three tribes live where the land gives them different resources: the Shore by the sea, the Woods in the forest, the Stone in the hills. Every person has a learning brain and lives a whole human life: they grow up, copy their parents, hear the elders' stories, learn from what works, keep their lessons by sleeping, fall in love, raise children, grieve and die.
 
-## [Launch Cortex Body](https://epsilonmuz.github.io/Genesis/cortex-body.html)
+You are their god. Answer their prayers, praise or scold what they do (it changes their brain), whisper ideas, and follow one life from birth to epitaph.
 
-Give a simulated creature a cue and watch its neural controller steer real motor dynamics. [Controls, evidence, and methods](docs/EMBODIED.md).
+- **Play:** https://epsilonmuz.github.io/Genesis/tribes/ (on iPhone: Safari, then Share → Add to Home Screen)
+- **Download:** [latest release](https://github.com/Epsilonmuz/Genesis/releases/tag/tribes-latest): web build, iPhone Xcode project, and the aquarium lab packages
+- **How it works and how to play:** [civ/README.md](civ/README.md)
+- **Source:** [civ/](civ/) (Godot 4, GDScript). Every push to `main` is tested, built for web and iPhone, and published.
 
-## [Launch Genesis Cortex](https://epsilonmuz.github.io/Genesis/cortex.html)
+## More in this repository
 
-Inspect spiking neurons, test delayed reward and remove a feedback connection to see what memory it supports. [Experiments, controls, and research roadmap](docs/CORTEX.md).
+| Experiment | What it is |
+|---|---|
+| [**Genesis Web Lab**](https://epsilonmuz.github.io/Genesis/) | The original aquarium: swimmers grow brains, learn, split into species and invent a language you can hear. [Manual](docs/MANUAL.md) · [Field Station](docs/FIELD-STATION.md) · [iPhone app](ios/README.md) |
+| [**Storm Relay**](https://epsilonmuz.github.io/Genesis/expedition.html) | Teach Nomi a whole expedition: weather, supplies, gear, the relay, the way home. [Guide](docs/STORM-RELAY.md) |
+| [**Genesis Wilds**](https://epsilonmuz.github.io/Genesis/wilds.html) | Teach Nomi by example, send it out alone, earn seals across three worlds. [Guide](docs/WILDS.md) |
+| [**Cortex Body**](https://epsilonmuz.github.io/Genesis/cortex-body.html) | A neural controller steering real motor dynamics. [Methods](docs/EMBODIED.md) |
+| [**Genesis Cortex**](https://epsilonmuz.github.io/Genesis/cortex.html) | Spiking neurons, delayed reward and memory. [Experiments](docs/CORTEX.md) |
+| [**Genesis Minds**](https://epsilonmuz.github.io/Genesis/minds.html) | Abstract agents evolve a shared code. [Guide](docs/MINDS.md) |
 
-## [Launch Genesis Minds](https://epsilonmuz.github.io/Genesis/minds.html)
+More notes: [Talking brains and sound](docs/TALKING-BRAINS.md) · [Genesis 4 algorithms](docs/GENESIS4.md) · [Frontier](docs/FRONTIER.md) · [Graphics upgrade](docs/ELEVATE.md) · [Classic guide](Guide.md) · [Engineering brief](CLAUDE.md)
 
-Watch abstract agents evolve a shared code, test their coordination and teach a symbol. [Experiment guide and research](docs/MINDS.md)
-
-## [▶ Open Genesis Web Lab](https://epsilonmuz.github.io/Genesis/)
-
-[Jump to Field Station](https://epsilonmuz.github.io/Genesis/#fieldCard) · [Download the standalone aquarium](https://raw.githubusercontent.com/Epsilonmuz/Genesis/main/index.html) · [Deployment status](https://github.com/Epsilonmuz/Genesis/actions/workflows/web-lab.yml)
-
-On iPhone, open the lab in Safari and choose Share → Add to Home Screen. Worlds stay in your browser. Export important worlds before switching devices or clearing site data.
-
-The Web Lab is built from this repository on every push to main. Close all lab tabs and reopen to pick up an offline cache update. If hosting is disabled, select GitHub Actions in [Pages settings](https://github.com/Epsilonmuz/Genesis/settings/pages) and run Publish Genesis Web Lab from the deployment status link.
-
-[Field Station guide and research](docs/FIELD-STATION.md) · Zoom into inherited traits, compare generations, test two signals against silence and turn aquarium history into a MIDI melody.
-
-An interactive aquarium where swimmers grow brains, learn, split into species and invent a language you can hear.
-
-**[Read the illustrated player manual: docs/MANUAL.md](docs/MANUAL.md)**: every screen, control, breakthrough and mission, with screenshots, creative tips and experiments. The older classic-version guide is [Guide.md](Guide.md); the engineering blueprint is [CLAUDE.md](CLAUDE.md).
-
-**iPhone app:** [ios/](ios/README.md) ships this same page as its Aquarium mode (with iPhone voices, haptics and saving to Files), plus a native Metal Swarm mode for up to 1,048,576 swimmers.
-
-Run locally with Python 3 from this folder.
+## Run the aquarium lab locally
 
     python3 -m http.server 8080 --bind 127.0.0.1
 
-Open http://127.0.0.1:8080 in a browser. Run the logic checks with Node 18+ using `node test.cjs`, and the real-browser checks with `node .github/scripts/browser-check.mjs http://127.0.0.1:8080/ shots` (needs Google Chrome). What changed in the graphics/interaction upgrade, what was tested and what still needs a real phone: [docs/ELEVATE.md](docs/ELEVATE.md). Talking brains, sound and Spanish: [docs/TALKING-BRAINS.md](docs/TALKING-BRAINS.md). Genesis 4 algorithms: [docs/GENESIS4.md](docs/GENESIS4.md). Frontier features: [docs/FRONTIER.md](docs/FRONTIER.md). Voice: the 🗣 button (key V) speaks the followed swimmer's decoded words aloud, high for cyan and low for magenta, and a narrator reads breakthroughs, mission results and answered calls, in English or Spanish (browser speech synthesis; off until tapped). Player manual: [Genesis: The Field Guide](https://claude.ai/artifact/GLGvJHeeMLsc51qfnFy2Rb) (private until shared). No build or dependencies. The private hosted copy and this repository are separate. Committing here does not update the live site.
+Open http://127.0.0.1:8080 in a browser. Run the logic checks with Node 18+ using `node test.cjs`, and the real-browser checks with `node .github/scripts/browser-check.mjs http://127.0.0.1:8080/ shots` (needs Google Chrome). Pushing to `main` publishes the site.
 
-The baseline is the published HTML from revision c1c939dd5e0247464ab8eb4b8cef8741cf75a146. Browser startup on the owner's device remains unverified. The diagrams illustrate the controls.
+## Credits
+
+Genesis Tribes art: [KayKit](https://kaylousberg.com) by Kay Lousberg (CC0). Genesis Tribes sound effects and daytime music made with ElevenLabs.

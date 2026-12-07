@@ -1,7 +1,8 @@
 name: Genesis Tribes (Godot)
 on:
   push:
-    branches: [civ, civ2, life, main]
+    branches: [main, 'dev-*']
+    tags: ['tribes-v*']
     paths: ['civ/**', '.github/workflows/civ.yml']
   workflow_dispatch:
 permissions:
@@ -48,6 +49,7 @@ jobs:
           test -f build/web/index.wasm
           echo "::notice title=web::$(du -sh build/web | cut -f1) web build"
       - name: Publish the web build to the civ-web branch
+        if: github.ref_type == 'branch'
         run: |
           cd build/web
           # main feeds the website; other branches get their own preview branch
@@ -61,6 +63,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run web-lab.yml --ref main -R "$GITHUB_REPOSITORY"
+      - name: Keep the web build for the release
+        if: github.ref == 'refs/heads/main' || github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GenesisTribes-web
+          path: build/web
+          retention-days: 7
   ios:
     runs-on: macos-15
     timeout-minutes: 40
@@ -97,3 +106,31 @@ jobs:
           name: GenesisTribes-ios-xcode-project
           path: build/ios
           retention-days: 14
+  release:
+    # every push to main refreshes the "Genesis Tribes (latest)" release; a tribes-v* tag makes a numbered one
+    needs: [web, ios]
+    if: always() && needs.web.result == 'success' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - name: Package
+        run: |
+          set -e
+          (cd art/GenesisTribes-web && zip -qr ../../GenesisTribes-Web.zip .)
+          if [ -d art/GenesisTribes-ios-xcode-project ]; then (cd art/GenesisTribes-ios-xcode-project && zip -qry ../../GenesisTribes-iPhone-Xcode.zip .); fi
+          python3 -m pip install -q Pillow
+          python3 package_genesis.py
+          ls -la *.zip dist/*.zip
+      - name: Publish the release
+        run: |
+          set -e
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; TITLE="Genesis Tribes ${GITHUB_REF_NAME#tribes-}"; else TAG=tribes-latest; TITLE="Genesis Tribes (latest)"; fi
+          if [ "$TAG" = tribes-latest ]; then gh release delete "$TAG" --cleanup-tag -y 2>/dev/null || true; fi
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TITLE" --notes-file civ/RELEASE.md --latest
+          gh release upload "$TAG" GenesisTribes-*.zip dist/Genesis-Web.zip dist/Genesis-Completo.zip --clobber
+          echo "::notice title=release::https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
