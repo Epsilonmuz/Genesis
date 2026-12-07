@@ -4,6 +4,12 @@ extends Node
 ## Sounds are built a few per frame so the game starts at once.
 
 const RATE := 22050
+# recorded sounds (made with ElevenLabs) replace the synthesised ones when they are in the project
+const FILES := {"ocean": "ocean", "wind": "wind", "rain": "rain", "crickets": "night", "fire": "fire", "birds": "birds",
+    "chop": "chop", "mine": "mine", "rustle": "rustle", "splash": "splash", "thunder": "thunder", "bloom": "bloom",
+    "grove": "bloom", "rumble": "rumble", "hut": "hut", "prayer": "choir", "cheer": "cheer", "music_day": "music_day"}
+const LOOPS := ["ocean", "wind", "rain", "crickets", "fire", "birds", "music_day", "pad_day", "pad_night"]
+var use_files := true
 const PENTA := [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0]
 
 var lib := {}                 # name -> AudioStreamWAV
@@ -40,7 +46,7 @@ func _ready() -> void:
         p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
         add_child(p3)
         pool3d.append(p3)
-    for n in ["ocean", "wind", "rain", "crickets", "pad_day", "pad_night"]:
+    for n in ["ocean", "wind", "rain", "crickets", "birds", "music_day", "pad_day", "pad_night"]:
         var a := AudioStreamPlayer.new()
         a.volume_db = -80.0
         add_child(a)
@@ -49,7 +55,8 @@ func _ready() -> void:
     jobs = ["ocean", "pad_day", "click", "chop", "mine", "rustle", "splash", "bird0", "bird1", "bird2",
         "p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9",
         "wind", "pad_night", "fire", "crickets", "rain", "prayer", "answered", "praise", "scold", "whisper",
-        "born", "death", "discover", "goal", "hut", "bloom", "grove", "rumble", "thunder", "deny", "bless"]
+        "born", "death", "discover", "goal", "hut", "bloom", "grove", "rumble", "thunder", "deny", "bless",
+        "birds", "cheer", "music_day"]
 
 
 func add_fire(pos: Vector3) -> void:
@@ -111,26 +118,32 @@ func _process(dt: float) -> void:
     var budget := 1
     while budget > 0 and not jobs.is_empty():
         var n: String = jobs.pop_front()
-        lib[n] = _make(n)
+        var made: AudioStream = _make(n)
+        if made != null:
+            lib[n] = made
         budget -= 1
     # ambience follows the time of day, the weather and how close the camera is
     var near := clampf(1.0 - (cam_dist - 15.0) / 120.0, 0.0, 1.0)
-    _loop("ocean", lerpf(-20.0, -11.0, near))
-    _loop("wind", lerpf(-30.0, -13.0, 1.0 - near) + (5.0 if raining else 0.0))
-    _loop("rain", -9.0 if raining else -80.0)
-    _loop("crickets", lerpf(-16.0, -80.0, clampf(dayk * 2.0, 0.0, 1.0)))
+    var rec := recorded("ocean")
+    _loop("ocean", lerpf(-22.0, -12.0, near) if rec else lerpf(-20.0, -11.0, near))
+    _loop("wind", lerpf(-32.0, -16.0, 1.0 - near) + (5.0 if raining else 0.0))
+    _loop("rain", -8.0 if raining else -80.0)
+    _loop("crickets", lerpf(-14.0, -80.0, clampf(dayk * 2.0, 0.0, 1.0)))
+    _loop("birds", lerpf(-80.0, -18.0, clampf(dayk * 1.5 - 0.5, 0.0, 1.0)) - (30.0 if raining else 0.0) - 10.0 * (1.0 - near))
     var mv := 0.0 if music_on else -80.0
-    _loop("pad_day", lerpf(-80.0, -21.0, dayk) + mv)
+    var day_track := lib.has("music_day")
+    _loop("music_day", lerpf(-80.0, -13.0, clampf(dayk * 1.6 - 0.3, 0.0, 1.0)) + mv)
+    _loop("pad_day", (-80.0 if day_track else lerpf(-80.0, -21.0, dayk)) + mv)
     _loop("pad_night", lerpf(-21.0, -80.0, dayk) + mv)
     # birds in daylight, somewhere near what you are looking at
     _bird_t -= dt
     if _bird_t <= 0.0:
         _bird_t = rng.randf_range(1.5, 5.0)
-        if dayk > 0.5 and not raining:
+        if dayk > 0.5 and not raining and not lib.has("birds"):
             var off := Vector3(rng.randf_range(-12, 12), 3.0, rng.randf_range(-12, 12))
             play_at("bird%d" % rng.randi_range(0, 2), focus + off, -14.0, rng.randf_range(0.85, 1.25))
     # generative music: a kalimba wandering a pentatonic scale, slower and lower at night
-    if music_on:
+    if music_on and not (lib.has("music_day") and dayk > 0.45):
         _beat -= dt
         if _beat <= 0.0:
             _beat = lerpf(0.75, 0.45, dayk)
@@ -150,7 +163,7 @@ func set_fires(levels: Array) -> void:
             if fp.playing:
                 fp.stop()
             continue
-        fp.volume_db = lerpf(-12.0, 0.0, lv)
+        fp.volume_db = lerpf(-14.0, -3.0, lv)
         if not fp.playing:
             fp.play()
 
@@ -243,7 +256,23 @@ func _pluck(f: float, sec: float) -> PackedFloat32Array:
     return b
 
 
-func _make(name: String) -> AudioStreamWAV:
+func recorded(name: String) -> bool:
+    return lib.has(name) and not (lib[name] is AudioStreamWAV)
+
+
+func _make(name: String) -> AudioStream:
+    if use_files and FILES.has(name):
+        var path := "res://assets/sound/%s.mp3" % FILES[name]
+        if ResourceLoader.exists(path):
+            var st: AudioStream = load(path)
+            if st is AudioStreamMP3:
+                if LOOPS.has(name):
+                    var lp := (st as AudioStreamMP3).duplicate() as AudioStreamMP3
+                    lp.loop = true
+                    return lp
+                return st
+    if name == "birds" or name == "cheer" or name == "music_day":
+        return null
     var b: PackedFloat32Array
     if name.begins_with("p") and name.length() == 2:
         return _wav(_pluck(PENTA[int(name.substr(1))], 1.6))
