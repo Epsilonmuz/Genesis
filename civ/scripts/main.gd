@@ -138,6 +138,7 @@ func _ready() -> void:
     _build_fx()
     _build_resources()
     _build_grass()
+    _build_far_isle()
     _build_camps()
     _build_selection()
     cam = Camera3D.new()
@@ -1308,6 +1309,7 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     var axe = n.get_meta("axe") if n.has_meta("axe") else null
     if axe != null:
         (axe as Node3D).visible = pp.intent == 1 and pp.working
+    n.visible = pp.away <= 0.0
     var idea: Label3D = n.get_node("Idea")
     var forming: String = next_inventor.get(pp.tribe, {}).get(pp.id, "")
     idea.visible = pp.whispered > 0.0 or forming != ""
@@ -1696,9 +1698,94 @@ func _tech_buildings(k: int) -> void:
                 node.add_child(_herb_garden())
             "writing":
                 node.add_child(_story_stone())
+            "walls":
+                # a palisade all round the camp, with a gate
+                node.position = Vector3.ZERO
+                node.rotation = Vector3.ZERO
+                node.add_child(_palisade(t))
+            "wheel":
+                node.add_child(_cart())
+            "sailing":
+                node.add_child(_sailboat())
+            "temple":
+                node.add_child(_temple())
+            "library":
+                node.add_child(_library())
+            "astronomy":
+                node.add_child(_observatory())
         # the new building rises out of the ground
         node.scale = Vector3(1, 0.05, 1)
         create_tween().tween_property(node, "scale", Vector3.ONE, 1.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+var sea_boats := {}     # expedition start time -> canoe node
+var caves := {}
+
+
+func _build_far_isle() -> void:
+    # an island on the horizon that canoes can reach once a tribe knows boats
+    var isle := Node3D.new()
+    isle.position = Vector3(Sim.ISLE.x, -1.2, Sim.ISLE.y)
+    add_child(isle)
+    var mound := SphereMesh.new()
+    mound.radius = 16.0
+    mound.height = 9.0
+    mound.radial_segments = 32
+    mound.rings = 12
+    _mpart(isle, mound, _rmat("coast_sand_01", 0.25, Color(0.95, 0.9, 0.8)), Vector3.ZERO)
+    var top := SphereMesh.new()
+    top.radius = 11.0
+    top.height = 7.5
+    top.radial_segments = 28
+    top.rings = 10
+    _mpart(isle, top, _rmat("rocky_terrain_02", 0.25), Vector3(1.5, 2.2, -1.0))
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 404
+    for i in 26:
+        var a := rng.randf() * TAU
+        var r := rng.randf_range(2.0, 9.0)
+        var tr := MeshInstance3D.new()
+        tr.mesh = tree_meshes[i % tree_meshes.size()]
+        tr.position = Vector3(cos(a) * r + 1.5, 4.6 - r * 0.25, sin(a) * r - 1.0)
+        tr.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
+        tr.rotation.y = rng.randf() * TAU
+        isle.add_child(tr)
+
+
+func _sync_sea() -> void:
+    # canoes paddling out and back; caves opening in the hills
+    var live := {}
+    for e in sim.expeditions:
+        var key := "%d:%.1f" % [int(e.tribe), float(e.t0)]
+        live[key] = true
+        if not sea_boats.has(key):
+            var b := _canoe()
+            add_child(b)
+            sea_boats[key] = b
+        var f := clampf((sim.time - float(e.t0)) / float(e.dur), 0.0, 1.0)
+        var go := f < 0.5
+        var k := f * 2.0 if go else (1.0 - f) * 2.0
+        var a := Vector3(float(e.sx), 0.05, float(e.sz))
+        var to := Vector3(Sim.ISLE.x - 14.0, 0.05, Sim.ISLE.y)
+        var boat: Node3D = sea_boats[key]
+        boat.position = a.lerp(to, smoothstep(0.0, 1.0, k)) + Vector3(0, sin(Time.get_ticks_msec() / 400.0) * 0.06, 0)
+        var dir := (to - a) if go else (a - to)
+        boat.rotation.y = atan2(dir.x, dir.z)
+    for key in sea_boats.keys():
+        if not live.has(key):
+            (sea_boats[key] as Node3D).queue_free()
+            sea_boats.erase(key)
+    for t in sim.tribes:
+        if t.cave and not caves.has(t.id):
+            var c := Node3D.new()
+            c.position = Vector3(float(t.cave_x), sim.height_at(float(t.cave_x), float(t.cave_z)) - 0.3, float(t.cave_z))
+            add_child(c)
+            var arch := SphereMesh.new()
+            arch.radius = 1.6
+            arch.height = 2.6
+            _mpart(c, arch, _rmat("aerial_rocks_02", 0.4), Vector3.ZERO)
+            _mpart(c, _box(Vector3(1.1, 1.3, 0.3)), _mat("cave_dark", Color(0.03, 0.03, 0.03)), Vector3(0, 0.5, 1.45))
+            caves[t.id] = c
 
 
 # ---------------------------------------------------------------- real-material buildings
@@ -1926,6 +2013,81 @@ func _herb_garden() -> Node3D:
     return p
 
 
+func _palisade(t: Dictionary) -> Node3D:
+    var p := Node3D.new()
+    var wood := _bark_mat()
+    var rad := 9.5
+    var n := 64
+    var root_y: float = sim.height_at(t.cx, t.cz)
+    for i in n:
+        var a := float(i) / float(n) * TAU
+        if absf(wrapf(a - 0.6, -PI, PI)) < 0.16:
+            continue   # the gate
+        var x: float = t.cx + cos(a) * rad
+        var z: float = t.cz + sin(a) * rad
+        if not sim.land(x, z):
+            continue
+        var h := 1.9 + 0.25 * sin(float(i) * 3.7)
+        _mpart(p, _cyl(0.07, 0.13, h, 6), wood, Vector3(cos(a) * rad, sim.height_at(x, z) - root_y + h * 0.5 - 0.1, sin(a) * rad))
+    return p
+
+
+func _cart() -> Node3D:
+    var p := Node3D.new()
+    var wood := _rmat("wood_planks_dirt", 1.0)
+    _mpart(p, _box(Vector3(1.6, 0.35, 1.0)), wood, Vector3(0, 0.75, 0))
+    for wx in [-0.55, 0.55]:
+        for wz in [-0.56, 0.56]:
+            _mpart(p, _cyl(0.38, 0.38, 0.08, 14), _rmat("rough_wood", 1.0), Vector3(wx, 0.38, wz), Vector3(PI / 2.0, 0, 0))
+    _mpart(p, _cyl(0.04, 0.04, 1.4, 5), _rmat("rough_wood", 1.0), Vector3(1.4, 0.6, 0), Vector3(0, 0, PI / 2.0 - 0.3))
+    for i in 3:
+        _mpart(p, _cyl(0.12, 0.12, 1.2, 6), _bark_mat(), Vector3(-0.3 + 0.3 * i, 1.05, 0), Vector3(PI / 2.0, 0, 0))
+    return p
+
+
+func _sailboat() -> Node3D:
+    var p := _canoe()
+    p.scale = Vector3(1.3, 1.3, 1.3)
+    _mpart(p, _cyl(0.04, 0.05, 2.8, 6), _rmat("rough_wood", 1.0), Vector3(0, 1.4, 0))
+    var sail := _mpart(p, _box(Vector3(0.02, 1.9, 1.3)), _mat("sail", Color(0.92, 0.88, 0.78)), Vector3(0.05, 1.7, 0.5))
+    sail.rotation.y = 0.1
+    return p
+
+
+func _temple() -> Node3D:
+    var p := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.45, Color(1.05, 1.02, 0.97))
+    _mpart(p, _box(Vector3(4.2, 0.4, 3.2)), stone, Vector3(0, 0.2, 0))
+    _mpart(p, _box(Vector3(3.6, 0.3, 2.6)), stone, Vector3(0, 0.55, 0))
+    for px in [-1.4, -0.47, 0.47, 1.4]:
+        for pz in [-1.0, 1.0]:
+            _mpart(p, _cyl(0.17, 0.2, 2.2, 10), stone, Vector3(px, 1.8, pz))
+    var roof := PrismMesh.new()
+    roof.size = Vector3(4.0, 0.9, 2.9)
+    _mpart(p, roof, stone, Vector3(0, 3.35, 0))
+    _mpart(p, _box(Vector3(0.5, 0.5, 0.5)), _mat("altar_glow", Color(1.0, 0.85, 0.5), 2.5), Vector3(0, 1.0, 0))
+    return p
+
+
+func _library() -> Node3D:
+    var p := _home("stone", 0)
+    p.scale = Vector3(1.15, 1.25, 1.15)
+    _mpart(p, _box(Vector3(0.9, 0.12, 0.6)), _rmat("wood_planks_dirt", 1.0), Vector3(-1.9, 0.55, 0.6))
+    return p
+
+
+func _observatory() -> Node3D:
+    var p := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.5)
+    _mpart(p, _cyl(0.9, 1.1, 3.6, 14), stone, Vector3(0, 1.8, 0))
+    var dome := SphereMesh.new()
+    dome.radius = 1.0
+    dome.height = 1.2
+    _mpart(p, dome, _rmat("thatch_roof_angled", 0.9), Vector3(0, 3.7, 0))
+    _mpart(p, _cyl(0.06, 0.08, 1.4, 6), _rmat("rough_wood", 1.0), Vector3(0.5, 4.3, 0.2), Vector3(0.5, 0, 0.6))
+    return p
+
+
 func _story_stone() -> Node3D:
     var p := Node3D.new()
     _mpart(p, _box(Vector3(0.9, 2.6, 0.5)), _rmat("rock_wall_08", 0.35, Color(0.85, 0.83, 0.8)), Vector3(0, 1.25, 0), Vector3(0, 0, 0.04))
@@ -1937,6 +2099,7 @@ func _story_stone() -> Node3D:
 func _process(dt: float) -> void:
     _celebrate(dt)
     _fade_toasts()
+    _sync_sea()
     var sp := speed
     if slow_t > 0.0:
         # a breakthrough: the world slows down for a moment
@@ -2114,6 +2277,9 @@ func _sounds(dt: float) -> void:
             "milestone":
                 audio.play("born", -8.0, 1.25)
                 _sparkle(pos, Color(0.6, 0.85, 1.0))
+            "raid":
+                audio.play("deny", -2.0, 0.6)
+                _haptic(40)
             "spark":
                 audio.play("discover", -9.0, 1.6)
                 _sparkle(pos + Vector3(0, 1.6, 0), Color(1.0, 0.92, 0.5))
@@ -3124,6 +3290,16 @@ func _update_ui() -> void:
     if goals_panel.visible:
         for c in goals_list.get_children():
             c.queue_free()
+        var mine_t: Dictionary = sim.tribes[maxi(sim.chosen, 0)]
+        var sh := _label("Secrets %d/%d" % [mine_t.secrets.size(), Sim.SECRETS.size()], 16, C_GOLD)
+        goals_list.add_child(sh)
+        for sct in Sim.SECRETS:
+            var got: bool = mine_t.secrets.has(sct[0])
+            var sl := _label(("Found: %s. %s" % [sct[1], sct[3]]) if got else ("?  %s" % sct[2]), 13, Color(1.0, 0.9, 0.6) if got else Color(0.75, 0.72, 0.85))
+            sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            sl.custom_minimum_size = Vector2(300, 0)
+            goals_list.add_child(sl)
+        goals_list.add_child(_label("Quests", 16, C_GOLD))
         for g in Sim.GOALS:
             var done: bool = sim.goals.has(g.id)
             var gl := _label(("Done  " if done else "·  ") + String(g.text), 14, Color(0.6, 1.0, 0.6) if done else Color(0.78, 0.8, 0.84))
@@ -3143,7 +3319,7 @@ func _update_ui() -> void:
             flags += " · drought"
         if sick > 0:
             flags += " · fever"
-        (card.name as Label).text = "%s%s %d · %s%s" % ["You: " if k == sim.chosen else "", sim.short_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
+        (card.name as Label).text = "%s%s %d · %s%s" % ["You: " if k == sim.chosen else "", sim.display_name(k), pop.size(), String(sim.age_name(t)).replace("Age of ", ""), flags]
         (card.bar as ProgressBar).value = sim.idea_progress(t)
         (card.hint as Label).text = sim.idea_hint(t)
         var wide: bool = (card.btn as Button).size.x > 150.0
@@ -3217,6 +3393,12 @@ func _update_ui() -> void:
     ins_energy.value = pp.energy
     var br = pp.brain
     var know := ", ".join(pp.discoveries) if pp.discoveries.size() > 0 else "nothing yet"
+    var ways: Array = []
+    for m in Sim.MINDS:
+        if pp.minds.has(m[0]):
+            ways.append(m[1])
+    if not ways.is_empty():
+        know += "\nWays of thinking: " + ", ".join(ways)
     var carry_txt := ""
     if pp.carry_a > 0.0:
         carry_txt = " (carrying %.1f %s)" % [pp.carry_a, Sim.RES_NAMES[pp.carry_t]]
@@ -3403,13 +3585,17 @@ func _celebrate(dt: float) -> void:
         var tk: int = int(b.tribe)
         var col: Color = sim.tribes[tk].color
         var rival: bool = sim.chosen >= 0 and tk != sim.chosen
-        bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH"))
+        var kind: String = b.get("kind", "idea")
+        var kick := {"mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
+        bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else (kick[kind] if kick.has(kind) else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH")))
         bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
-        bt_sub.text = "%s of the %s" % [b.who, sim.short_name(tk)]
+        bt_sub.text = ("%s of the %s" % [b.who, sim.short_name(tk)]) if String(b.who) != "" else "The %s" % sim.display_name(tk)
         bt_sub.add_theme_color_override("font_color", col.lightened(0.35))
         bt_desc.text = String(b.desc)
-        if b.age_up:
+        if kind != "idea":
+            bt_age.text = "+8 faith"
+        elif b.age_up:
             bt_age.text = "The %s enter the %s" % [sim.short_name(tk), b.age_name]
         elif rival:
             var mine: Dictionary = sim.tribes[sim.chosen]
