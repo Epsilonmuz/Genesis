@@ -4,6 +4,8 @@ on:
     branches: [main, 'dev-*']
     tags: ['tribes-v*']
     paths: ['civ/**', '.github/workflows/civ.yml']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
