@@ -2336,76 +2336,155 @@ func _cheer_near(pos: Vector3, secs: float) -> void:
             cheer[pp.id] = until
 
 
-func _update_camera(_dt: float) -> void:
+# the camera glides: input and the game set where it should be (target, dist, yaw, pitch); what you see eases there
+var cam_t := Vector3.ZERO
+var cam_d := 30.0
+var cam_yaw := 0.0
+var cam_pitch := 0.6
+var cam_ready := false
+var pan_vel := Vector2.ZERO        # flick momentum, in screen units per second
+var touch_mode := false            # a finger has touched the screen: ignore the mouse events the browser copies from it
+var touch_multi := false           # this gesture has used two fingers: no tap at the end of it
+var touch_start := Vector2.ZERO
+var touch_t0 := 0.0
+var last_tap_t := -10.0
+var last_tap_p := Vector2.ZERO
+var pinch_mid := Vector2.ZERO
+
+
+func _update_camera(dt: float) -> void:
     pitch = clampf(pitch, 0.28, 1.45)
     dist = clampf(dist, 8.0, 150.0)
+    # momentum after a flick, fading out
+    if pan_vel.length() > 1.0 and touches.is_empty() and not dragging:
+        _pan(pan_vel * dt)
+        pan_vel *= exp(-dt * 4.0)
     target.x = clampf(target.x, 0.0, Sim.W)
     target.z = clampf(target.z, 0.0, Sim.W)
     target.y = maxf(sim.height_at(target.x, target.z), 0.0)
-    var off := Vector3(cos(pitch) * sin(yaw), sin(pitch), cos(pitch) * cos(yaw)) * dist
-    cam.position = target + off
-    cam.look_at(target, Vector3.UP)
+    if not cam_ready:
+        cam_t = target
+        cam_d = dist
+        cam_yaw = yaw
+        cam_pitch = pitch
+        cam_ready = true
+    var k := 1.0 - exp(-dt * 10.0)
+    cam_t = cam_t.lerp(target, k)
+    cam_d = lerpf(cam_d, dist, k)
+    cam_yaw = cam_yaw + wrapf(yaw - cam_yaw, -PI, PI) * k
+    cam_pitch = lerpf(cam_pitch, pitch, k)
+    var off := Vector3(cos(cam_pitch) * sin(cam_yaw), sin(cam_pitch), cos(cam_pitch) * cos(cam_yaw)) * cam_d
+    cam.position = cam_t + off
+    cam.look_at(cam_t, Vector3.UP)
     # with the person sheet open on a phone, lift the view so what you look at sits in the upper half
     var sheet := inspector != null and inspector.visible and ui_root != null and ui_root.size.x < 640.0
-    cam.v_offset = lerpf(cam.v_offset, -0.2 * dist if sheet else 0.0, 0.15)
+    cam.v_offset = lerpf(cam.v_offset, -0.2 * cam_d if sheet else 0.0, 0.15)
 
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(ev: InputEvent) -> void:
     if ev is InputEventMouseButton or ev is InputEventScreenTouch:
         intro = false
+    # ---- touch: one finger drags the ground, two fingers pinch to zoom, twist to turn and slide up or down to tilt;
+    # tap to select or use a power, double-tap to zoom in there
+    var tc := ev as InputEventScreenTouch
+    if tc != null:
+        touch_mode = true
+        var now := Time.get_ticks_msec() / 1000.0
+        if tc.pressed:
+            touches[tc.index] = tc.position
+            pan_vel = Vector2.ZERO
+            if touches.size() == 1:
+                touch_multi = false
+                touch_start = tc.position
+                touch_t0 = now
+                drag_moved = 0.0
+            elif touches.size() == 2:
+                touch_multi = true
+                _pinch_reset()
+        else:
+            touches.erase(tc.index)
+            if touches.is_empty():
+                var quick := now - touch_t0 < 0.45
+                if not touch_multi and quick and tc.position.distance_to(touch_start) < 16.0:
+                    if now - last_tap_t < 0.32 and tc.position.distance_to(last_tap_p) < 40.0:
+                        _double_tap(tc.position)
+                        last_tap_t = -10.0
+                    else:
+                        _tap(tc.position)
+                        last_tap_t = now
+                        last_tap_p = tc.position
+                elif touch_multi:
+                    pan_vel = Vector2.ZERO
+            elif touches.size() == 1:
+                # one finger left after a pinch: carry on from where it is, no jump
+                pan_vel = Vector2.ZERO
+            elif touches.size() >= 2:
+                _pinch_reset()
+        return
+    var sd := ev as InputEventScreenDrag
+    if sd != null:
+        touch_mode = true
+        touches[sd.index] = sd.position
+        if touches.size() == 1 and not touch_multi:
+            drag_moved = sd.position.distance_to(touch_start)
+            if drag_moved >= 10.0:
+                _pan(sd.relative)
+                pan_vel = pan_vel.lerp(sd.relative / maxf(get_process_delta_time(), 0.008), 0.35)
+        elif touches.size() >= 2:
+            var ps: Array = touches.values()
+            var p0: Vector2 = ps[0]
+            var p1: Vector2 = ps[1]
+            var d := p0.distance_to(p1)
+            var a := (p1 - p0).angle()
+            var mid := (p0 + p1) * 0.5
+            if pinch_d > 0.0 and d > 0.0:
+                dist *= pinch_d / d
+            yaw -= wrapf(a - pinch_a, -PI, PI)
+            # both fingers sliding together up or down tilt the view
+            var spread := absf(d - pinch_d)
+            var dy := mid.y - pinch_mid.y
+            if spread < 6.0 and absf(dy) > 0.5:
+                pitch += dy * 0.006
+            pinch_d = d
+            pinch_a = a
+            pinch_mid = mid
+        return
+    # ---- mouse (a desktop); on a phone the browser copies touches into mouse events, which are ignored
     var mb := ev as InputEventMouseButton
     if mb != null:
         if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
             dist *= 0.9
         elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
             dist *= 1.1
+        elif touch_mode:
+            return
         elif mb.button_index == MOUSE_BUTTON_LEFT:
             if mb.pressed:
                 dragging = true
                 drag_moved = 0.0
+                pan_vel = Vector2.ZERO
             else:
-                if dragging and drag_moved < 12.0 and touches.size() < 2:
-                    _tap(mb.position)
+                if dragging and drag_moved < 8.0:
+                    if mb.double_click:
+                        _double_tap(mb.position)
+                    else:
+                        _tap(mb.position)
                 dragging = false
         elif mb.button_index == MOUSE_BUTTON_RIGHT:
             rotating = mb.pressed
         return
     var mm := ev as InputEventMouseMotion
     if mm != null:
+        if touch_mode:
+            return
         if rotating:
             yaw -= mm.relative.x * 0.005
             pitch += mm.relative.y * 0.004
-        elif dragging and touches.size() < 2:
+        elif dragging:
             drag_moved += mm.relative.length()
-            if drag_moved >= 12.0:
+            if drag_moved >= 8.0:
                 _pan(mm.relative)
-        return
-    var tc := ev as InputEventScreenTouch
-    if tc != null:
-        if tc.pressed:
-            touches[tc.index] = tc.position
-        else:
-            touches.erase(tc.index)
-        if touches.size() == 2:
-            var ps: Array = touches.values()
-            pinch_d = (ps[0] as Vector2).distance_to(ps[1])
-            pinch_a = ((ps[1] as Vector2) - (ps[0] as Vector2)).angle()
-            dragging = false
-        return
-    var sd := ev as InputEventScreenDrag
-    if sd != null:
-        touches[sd.index] = sd.position
-        if touches.size() == 2:
-            var ps: Array = touches.values()
-            var d := (ps[0] as Vector2).distance_to(ps[1])
-            var a := ((ps[1] as Vector2) - (ps[0] as Vector2)).angle()
-            if pinch_d > 0.0 and d > 0.0:
-                dist *= pinch_d / d
-            yaw -= wrapf(a - pinch_a, -PI, PI)
-            pinch_d = d
-            pinch_a = a
-            dragging = false
         return
     var mg := ev as InputEventMagnifyGesture
     if mg != null:
@@ -2416,40 +2495,70 @@ func _unhandled_input(ev: InputEvent) -> void:
         _pan(-pg.delta * 8.0)
 
 
+func _pinch_reset() -> void:
+    var ps: Array = touches.values()
+    var p0: Vector2 = ps[0]
+    var p1: Vector2 = ps[1]
+    pinch_d = p0.distance_to(p1)
+    pinch_a = (p1 - p0).angle()
+    pinch_mid = (p0 + p1) * 0.5
+    dragging = false
+
+
 func _pan(rel: Vector2) -> void:
-    var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
-    var right := Vector3(cos(yaw), 0, -sin(yaw))
-    target -= (right * rel.x - fwd * rel.y) * dist * 0.0022
+    # the ground follows your finger: how far a pixel goes depends on how far away and how tilted the view is
+    var vh := maxf(get_viewport().get_visible_rect().size.y, 1.0)
+    var per_px := cam_d * 2.0 * tan(deg_to_rad(cam.fov * 0.5)) / vh
+    var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+    var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+    target -= (right * rel.x - fwd * rel.y / maxf(sin(cam_pitch), 0.35)) * per_px
     follow = false
 
 
-func _pick(sp: Vector2) -> Vector3:
-    var o := cam.project_ray_origin(sp)
-    var d := cam.project_ray_normal(sp)
-    var t := 0.0
-    while t < 500.0:
-        var p := o + d * t
-        var inside := p.x > 0 and p.z > 0 and p.x < Sim.W and p.z < Sim.W
-        var hh := maxf(sim.height_at(p.x, p.z), 0.0) if inside else 0.0
-        if p.y <= hh:
-            return p
-        t += 0.35
-    return Vector3(-1, -1, -1)
+func _double_tap(sp: Vector2) -> void:
+    # zoom in on the spot, or back out if already close
+    var p := _pick(sp)
+    if p.x >= 0:
+        target = Vector3(p.x, 0, p.z)
+    dist = 14.0 if dist > 18.0 else 32.0
+    follow = false
+
+
+func _person_at_screen(sp: Vector2):
+    # the person drawn nearest the finger, within a comfortable thumb's reach
+    var best = null
+    var bd := 46.0
+    for pp in sim.people:
+        if not pp.alive or pp.away > 0.0:
+            continue
+        var wp := Vector3(pp.x, sim.height_at(pp.x, pp.z) + 0.9, pp.z)
+        if cam.is_position_behind(wp):
+            continue
+        var d := cam.unproject_position(wp).distance_to(sp)
+        if d < bd:
+            bd = d
+            best = pp
+    return best
 
 
 func _tap(sp: Vector2) -> void:
+    var best = _person_at_screen(sp)
+    if tool == "select" or tool == "inspire":
+        if tool == "select":
+            if best != null:
+                _select(best.id)
+                _haptic(10)
+            else:
+                _select(-1)
+            return
+        if best != null:
+            _show_banner(sim.power("inspire", best.x, best.z))
+            _ring_fx(Vector3(best.x, sim.height_at(best.x, best.z), best.z))
+            return
     var p := _pick(sp)
     if p.x < 0:
         return
-    var best = null
-    var bd := 2.2
-    for pp in sim.people:
-        if pp.alive:
-            var d := Vector2(pp.x - p.x, pp.z - p.z).length()
-            if d < bd:
-                bd = d
-                best = pp
-    if tool == "select" or best != null and tool == "select":
+    if tool == "select":
         if best != null:
             _select(best.id)
         else:
