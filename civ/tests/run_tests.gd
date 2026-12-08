@@ -564,5 +564,18 @@ func _initialize() -> void:
     check(bad.is_empty(), "all sounds synthesise and are audible")
     au.free()
 
+    # Divine progression is local and idempotent. No player profile is written by these tests.
+    var divine = preload("res://scripts/divine.gd")
+    var profile := {"xp":0, "claimed":{}, "skills":{"lesson":true}}
+    check(divine.rank(0)==1 and divine.available(profile)==0, "divine begins at level one with no extra points")
+    check(not divine.unlock(profile,"grove"), "divine cannot unlock without points")
+    check(divine.reward(profile,"mentor",100), "divine quest grants XP")
+    check(not divine.reward(profile,"mentor",100) and profile.xp==100, "divine quest reward cannot be repeated")
+    check(divine.rank(profile.xp)==2 and divine.available(profile)==1, "divine level unlocks a point")
+    check(not divine.unlock(profile,"invalid"), "divine rejects unknown powers")
+    check(divine.unlock(profile,"grove") and divine.available(profile)==0, "divine power spends exactly one point")
+    check(not divine.unlock(profile,"grove") and not divine.unlock(profile,"rain"), "divine cannot double unlock or overspend")
+    check(divine.reward(profile,"prayer",150) and divine.rank(profile.xp)==3, "divine XP crosses further level")
+    check(divine.unlock(profile,"rain") and divine.available(profile)==0, "divine second power unlock works")
     print("RESULT ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
     quit(0 if failures == 0 else 1)
