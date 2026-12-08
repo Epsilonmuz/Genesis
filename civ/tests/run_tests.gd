@@ -15,7 +15,41 @@ func check(ok: bool, what: String) -> void:
         failures += 1
 
 
+func _tree(n: Node, d: int, out: Array) -> void:
+    if out.size() > 40:
+        return
+    var extra := ""
+    if n is Skeleton3D:
+        extra = " bones=%d first=%s" % [(n as Skeleton3D).get_bone_count(), (n as Skeleton3D).get_bone_name(0)]
+    if n is MeshInstance3D:
+        extra = " skin=%s skel=%s" % [str((n as MeshInstance3D).skin != null), str((n as MeshInstance3D).skeleton)]
+    if n is AnimationPlayer:
+        var ap := n as AnimationPlayer
+        var names := ap.get_animation_list()
+        extra = " anims=%d %s" % [names.size(), str(Array(names).slice(0, 60))]
+        if names.size() > 0:
+            var an := ap.get_animation(names[0])
+            extra += " track0=%s len=%.2f" % [str(an.track_get_path(0)) if an.get_track_count() > 0 else "-", an.length]
+    out.append("  ".repeat(d) + "%s (%s)%s" % [n.name, n.get_class(), extra])
+    for c in n.get_children():
+        _tree(c, d + 1, out)
+
+
+func _inspect_people() -> void:
+    for path in ["res://assets/people/Superhero_Male_FullBody.gltf", "res://assets/people/hair/Hair_Long.gltf", "res://assets/people/animations.glb"]:
+        var ps = load(path)
+        if ps == null:
+            print("PEOPLE cannot load ", path)
+            continue
+        var inst: Node = ps.instantiate()
+        var out: Array = []
+        _tree(inst, 0, out)
+        print("PEOPLE ", path, "\n", "\n".join(PackedStringArray(out)))
+        inst.free()
+
+
 func _initialize() -> void:
+    _inspect_people()
     var t0 := Time.get_ticks_msec()
     var sim = Sim.new()
     sim.generate(12345)
