@@ -4,7 +4,21 @@ extends RefCounted
 
 const Brain := preload("res://scripts/brain.gd")
 
-const W := 96              # island grid size (cells, 1 unit each)
+const W := 160             # world grid size (cells, 1 unit each): an archipelago of five islands
+# the islands: centre x, centre z, radius, name
+const ISLANDS := [[80.0, 80.0, 46.0, "the Great Island"], [138.0, 26.0, 20.0, "the Northern Isle"], [24.0, 26.0, 19.0, "Wolf Island"],
+    [25.0, 136.0, 21.0, "the Sun Isle"], [136.0, 135.0, 22.0, "the Twin Isle"]]
+# every people: name, short name, colour, island, home landscape, temperament (aggression, trade, devotion), starting stores, known ideas, look
+const TRIBE_DEFS := [
+    {"name": "People of the Shore", "short": "Shore", "col": Color(0.25, 0.75, 1.0), "isle": 0, "want": 1, "aggr": 0.25, "trade": 0.6, "devout": 0.5, "stock": [9.0, 3.0, 1.0, 0.0], "tech": [], "outfit": "Peasant"},
+    {"name": "People of the Woods", "short": "Woods", "col": Color(0.45, 0.95, 0.4), "isle": 0, "want": 3, "aggr": 0.35, "trade": 0.5, "devout": 0.5, "stock": [5.0, 9.0, 0.0, 0.0], "tech": [], "outfit": "Ranger"},
+    {"name": "People of the Stone", "short": "Stone", "col": Color(1.0, 0.6, 0.3), "isle": 0, "want": 4, "aggr": 0.45, "trade": 0.4, "devout": 0.4, "stock": [5.0, 3.0, 6.0, 0.0], "tech": [], "outfit": "Peasant"},
+    {"name": "People of the Sea", "short": "Sea", "col": Color(0.2, 0.9, 0.85), "isle": 1, "want": 1, "aggr": 0.2, "trade": 0.9, "devout": 0.4, "stock": [10.0, 6.0, 1.0, 0.0], "tech": ["boats"], "outfit": "Peasant"},
+    {"name": "The Wolf Clan", "short": "Wolf", "col": Color(0.95, 0.25, 0.25), "isle": 2, "want": 3, "aggr": 0.9, "trade": 0.15, "devout": 0.3, "stock": [6.0, 8.0, 3.0, 0.0], "tech": ["spears"], "outfit": "Ranger"},
+    {"name": "The Sun Folk", "short": "Sun", "col": Color(1.0, 0.85, 0.25), "isle": 3, "want": 2, "aggr": 0.1, "trade": 0.6, "devout": 0.95, "stock": [12.0, 4.0, 2.0, 0.0], "tech": ["fire"], "outfit": "Peasant"},
+    {"name": "The Raven Clan", "short": "Raven", "col": Color(0.65, 0.4, 0.95), "isle": 4, "want": 3, "aggr": 0.7, "trade": 0.3, "devout": 0.3, "stock": [6.0, 7.0, 2.0, 0.0], "tech": [], "outfit": "Ranger"},
+    {"name": "People of the Reeds", "short": "Reed", "col": Color(1.0, 0.6, 0.8), "isle": 4, "want": 1, "aggr": 0.15, "trade": 0.7, "devout": 0.6, "stock": [9.0, 4.0, 1.0, 0.0], "tech": [], "outfit": "Peasant"},
+]
 const HS := 14.0           # height scale in world units
 const DAY := 60.0          # seconds per day
 const FOOD := 0
@@ -184,6 +198,8 @@ class Person:
     var belief := 0.2          # what they think of the god: -1 nobody is there .. 1 devout
     var house := ""            # the great family they belong to
     var heir := false          # the god's chosen heir
+    var hp := 1.0              # health in battle
+    var war := -1              # the raid they are fighting in
 
 var rng := RandomNumberGenerator.new()
 var seed_value := 0
@@ -235,7 +251,6 @@ var sparks_total := 0
 var sparks: Array = []         # new sparks for the view: {tribe, who, name, x, z}
 var relation := {}             # "a:b" -> how the two tribes feel about each other
 var expeditions: Array = []    # canoes at sea: {tribe, ids, sx, sz, t0, dur}
-const ISLE := Vector2(190.0, 10.0)   # the far island, out on the horizon
 var breakthroughs: Array = []  # discoveries for the view to celebrate: {tribe, id, name, desc, who, who_id, x, z, first, age_up, age_name}
 var omen := {}                 # the latest omen: {kind, text, tribe, until}
 var storm_until := 0.0
@@ -245,7 +260,10 @@ var _next_omen := DAY * 1.5
 var _meet_t := 0.0
 var _met := {}
 
-const SYL := [["ka", "lo", "mi", "ra", "nu", "te", "sa", "vo"], ["bri", "ol", "an", "fe", "dur", "wyn", "ev", "ty"], ["zo", "ark", "ul", "ix", "ma", "gor", "eth", "pa"]]
+const SYL := [["ka", "lo", "mi", "ra", "nu", "te", "sa", "vo"], ["bri", "ol", "an", "fe", "dur", "wyn", "ev", "ty"], ["zo", "ark", "ul", "ix", "ma", "gor", "eth", "pa"],
+    ["ma", "lei", "oa", "nui", "ha", "ko", "pe", "wai"], ["gr", "ul", "vok", "dra", "ska", "rak", "thur", "ga"], ["si", "ra", "eli", "an", "so", "lua", "en", "ta"],
+    ["kra", "vex", "ny", "cor", "zal", "mor", "esh", "ri"], ["ri", "nu", "pa", "lo", "we", "si", "mo", "la"]]
+var isl := PackedInt32Array()   # which island each cell belongs to (-1: sea)
 
 
 var word_lab = preload("res://scripts/lessons.gd").new()
@@ -267,14 +285,17 @@ func generate(sd: int) -> void:
     biomes.resize(W * W)
     for zz in W:
         for xx in W:
-            var dx := (xx - W / 2.0) / (W / 2.0)
-            var dz := (zz - W / 2.0) / (W / 2.0)
-            var d := sqrt(dx * dx + dz * dz)
-            var hh := n.get_noise_2d(xx, zz) * 0.55 + 0.42 - d * d * 1.05
+            var near := 0.0
+            for il in ISLANDS:
+                var dx := (xx - float(il[0])) / float(il[2])
+                var dz := (zz - float(il[1])) / float(il[2])
+                near = maxf(near, 1.0 - (dx * dx + dz * dz))
+            var hh := n.get_noise_2d(xx, zz) * 0.55 + 0.42 - (1.0 - near) * 1.05
             var i := zz * W + xx
             heights[i] = hh
             moist[i] = m.get_noise_2d(xx, zz) * 0.5 + 0.5
             biomes[i] = _biome(hh, moist[i])
+    _label_islands()
     nodes.clear()
     for zz in W:
         for xx in W:
@@ -294,6 +315,46 @@ func generate(sd: int) -> void:
             elif b == B_BEACH and _near_water(xx, zz) and rng.randf() < 0.22:
                 add_node(FISH, px, pz, 5.0, 0.05)
     _make_tribes()
+
+
+func _label_islands() -> void:
+    # each piece of land gets the number of the island it belongs to (nearest island centre for the main pieces)
+    isl.resize(W * W)
+    for i in W * W:
+        isl[i] = -1
+    for zz in W:
+        for xx in W:
+            if heights[zz * W + xx] <= 0.0:
+                continue
+            var best := 0
+            var bd := 1e9
+            for k in ISLANDS.size():
+                var il: Array = ISLANDS[k]
+                var d := Vector2(xx - float(il[0]), zz - float(il[1])).length() / float(il[2])
+                if d < bd:
+                    bd = d
+                    best = k
+            isl[zz * W + xx] = best
+
+
+func coast_point(k: int, toward: Vector2) -> Vector2:
+    # a beach on island k, on the side facing a point
+    var il: Array = ISLANDS[k]
+    var c := Vector2(float(il[0]), float(il[1]))
+    var dir := (toward - c).normalized()
+    if dir.length() < 0.1:
+        dir = Vector2(1, 0)
+    var p := c
+    for i in 120:
+        var q := c + dir * float(i) * 0.6
+        if not land(q.x, q.y):
+            break
+        p = q
+    return p + dir * 1.5
+
+
+func island_at(x: float, z: float) -> int:
+    return isl[cell(x, z)] if isl.size() == W * W else 0
 
 
 func _biome(hh: float, mo: float) -> int:
@@ -366,6 +427,7 @@ func nearest(types: Array, x: float, z: float, maxr: float) -> int:
     var cx := int(x) / 8
     var cz := int(z) / 8
     var rings := int(ceil(maxr / 8.0)) + 1
+    var here := island_at(x, z)
     for r in rings:
         for oz in range(-r, r + 1):
             for ox in range(-r, r + 1):
@@ -379,6 +441,8 @@ func nearest(types: Array, x: float, z: float, maxr: float) -> int:
                         var nd: Dictionary = nodes[idx]
                         if nd.amt < 0.5:
                             continue
+                        if nd.t != FISH and island_at(nd.x, nd.z) != here:
+                            continue   # across the sea: out of reach on foot
                         var dx: float = nd.x - x
                         var dz: float = nd.z - z
                         var dd := dx * dx + dz * dz
@@ -393,45 +457,48 @@ func nearest(types: Array, x: float, z: float, maxr: float) -> int:
 func _make_tribes() -> void:
     tribes.clear()
     people.clear()
-    # three homes in different landscapes: a coast, a forest, the hills
-    var wants := [B_BEACH, B_FOREST, B_HILLS]
-    var names := ["People of the Shore", "People of the Woods", "People of the Stone"]
-    var cols := [Color(0.25, 0.75, 1.0), Color(0.45, 0.95, 0.4), Color(1.0, 0.6, 0.3)]
+    # eight peoples on five islands, each at home in its own landscape
     var homes: Array = []
-    for k in 3:
-        var best := Vector2(W / 2.0, W / 2.0)
+    for k in TRIBE_DEFS.size():
+        var df: Dictionary = TRIBE_DEFS[k]
+        var il: Array = ISLANDS[int(df.isle)]
+        var best := Vector2(float(il[0]), float(il[1]))
         var bs := -1e9
-        for tries in 600:
-            var xx := rng.randi_range(6, W - 7)
-            var zz := rng.randi_range(6, W - 7)
+        for tries in 700:
+            var xx := clampi(int(float(il[0]) + rng.randf_range(-1.0, 1.0) * float(il[2])), 6, W - 7)
+            var zz := clampi(int(float(il[1]) + rng.randf_range(-1.0, 1.0) * float(il[2])), 6, W - 7)
             var b := biomes[zz * W + xx]
-            if b == B_WATER or b == B_SNOW:
+            if b == B_WATER or b == B_SNOW or isl[zz * W + xx] != int(df.isle):
                 continue
             var sc := 0.0
-            if b == wants[k]:
+            if b == int(df.want):
                 sc += 10.0
-            elif k == 0 and _near_water(xx, zz):
+            elif int(df.want) == B_BEACH and _near_water(xx, zz):
                 sc += 8.0
             for hm in homes:
                 var dd: float = Vector2(xx, zz).distance_to(hm)
-                if dd < 28.0:
+                if dd < (28.0 if int(df.isle) == 0 else 14.0):
                     sc -= 40.0
             sc += rng.randf()
             if sc > bs:
                 bs = sc
                 best = Vector2(xx + 0.5, zz + 0.5)
         homes.append(best)
-        var tribe := {"id": k, "name": names[k], "color": cols[k], "cx": best.x, "cz": best.y,
-            "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "tb": [0.0, 0.0, 0.0, 0.0], "warned": "", "goal": "", "focus": -1, "rate": 0.0, "minds": {}, "culture": 0.0, "clevel": 0, "own": "", "secrets": {}, "sc": {}, "cave": false, "isle": false, "exped_t": 0.0, "fest_t": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
+        var tribe := {"id": k, "name": df.name, "short": df.short, "color": df.col, "cx": best.x, "cz": best.y, "isle_id": int(df.isle),
+            "aggr": float(df.aggr), "trade_k": float(df.trade), "devout": float(df.devout), "outfit": df.outfit,
+            "stock": (df.stock as Array).duplicate(), "tech": {}, "insp": 0.0, "drought_until": 0.0, "tb": [0.0, 0.0, 0.0, 0.0], "warned": "", "goal": "", "focus": -1, "rate": 0.0, "minds": {}, "culture": 0.0, "clevel": 0, "own": "", "secrets": {}, "sc": {}, "cave": false, "isle": false, "exped_t": 0.0, "fest_t": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
+        for tk in df.tech:
+            tribe.tech[tk] = 0.0
         tribes.append(tribe)
         _society_init(tribe)
-        for i in 6:
+        tribe.belief = 0.15 + 0.4 * (float(df.devout) - 0.5)
+        for i in (6 if int(df.isle) == 0 else 5):
             var pp := _new_person(k, null, null)
             pp.age = rng.randf_range(5.5, 8.5)
             pp.stage_seen = stage(pp)
-            mile(pp, "born", "Woke on the island with the %s" % short_name(k))
+            mile(pp, "born", "Woke on %s with the %s" % [ISLANDS[int(df.isle)][3], short_name(k)])
             people.append(pp)
-    log_event("Three tribes wake on the island: the Shore, the Woods and the Stone.", -1)
+    log_event("Eight peoples wake on five islands. Three share the Great Island; the others live across the sea.", -1)
 
 
 func _new_person(tk: int, a, b) -> Person:
@@ -759,6 +826,7 @@ func step(dt: float) -> void:
         _build()
     if chosen >= 0 and tribes[chosen].tech.has("temple"):
         faith = minf(FAITH_MAX, faith + 0.05 * dt)
+    _wars(dt)
     _meet_t += dt
     if _meet_t > 5.0:
         _meet_t = 0.0
@@ -854,8 +922,16 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         pp.age += dt / DAY
         pp.hunger = 0.3
         if pp.away <= 0.0:
-            pp.x = t.cx + rng.randf_range(-1.0, 1.0)
-            pp.z = t.cz + rng.randf_range(-1.0, 1.0)
+            var rr := raid_of(pp) if pp.war >= 0 else {}
+            if not rr.is_empty() and String(rr.state) != "home":
+                pp.x = float(rr.get("lx", rr.tx)) + rng.randf_range(-1.0, 1.0)
+                pp.z = float(rr.get("lz", rr.tz)) + rng.randf_range(-1.0, 1.0)
+            elif not rr.is_empty():
+                pp.x = float(rr.sx) + rng.randf_range(-1.0, 1.0)
+                pp.z = float(rr.sz) + rng.randf_range(-1.0, 1.0)
+            else:
+                pp.x = t.cx + rng.randf_range(-1.0, 1.0)
+                pp.z = t.cz + rng.randf_range(-1.0, 1.0)
         return
     pp.working = false
     pp.whispered = maxf(0.0, pp.whispered - dt)
@@ -891,6 +967,9 @@ func _live(pp: Person, dt: float, nt: float) -> void:
             mile(pp, "stage%d" % stg, "Became %s %s" % ["an" if stg >= 3 else "a", STAGES[stg]])
     if stg == 0:
         _baby(pp, dt, t)
+        return
+    if pp.war >= 0:
+        _soldier(pp, dt, t)
         return
     pp.think_t -= dt
     if pp.think_t <= 0.0:
@@ -1106,7 +1185,16 @@ func _wander(pp: Person, dt: float) -> bool:
     return _move(pp, dt)
 
 
+func hold(id: int, secs: float) -> void:
+    # the god looks at them: they stop for a moment
+    var pp := person_by_id(id)
+    if pp != null:
+        pp.set_meta("hold", time + secs)
+
+
 func _move(pp: Person, dt: float) -> bool:
+    if time < float(pp.get_meta("hold", 0.0)):
+        return true
     var stg := stage(pp)
     var sp := 1.6 * (0.7 + 0.5 * pp.energy) * (0.55 if stg == 0 else (0.8 if stg == 1 else (0.85 if stg == 4 else 1.0)))
     var nx := pp.x + cos(pp.hd) * sp * dt
@@ -1133,7 +1221,7 @@ func _die(pp: Person, why: String) -> void:
         tribes[pp.tribe].heir = -1
         log_event("%s, heir of the %s, has died. Choose a new heir." % [pp.name, short_name(pp.tribe)], pp.tribe)
         chron("family", "%s, the heir, died." % pp.name, pp.x, pp.z, pp.tribe)
-    mile(pp, "", "Died %s at %d" % [{"starved": "of hunger", "fever": "of a fever"}.get(why, "of old age"), int(pp.age)])
+    mile(pp, "", "Died %s at %d" % [{"starved": "of hunger", "fever": "of a fever", "battle": "in battle"}.get(why, "of old age"), int(pp.age)])
     if why == "starved":
         log_event("%s of the %s starved." % [pp.name, short_name(pp.tribe)], pp.tribe)
     elif why == "fever":
@@ -1147,13 +1235,19 @@ func _die(pp: Person, why: String) -> void:
 
 
 func short_name(tk: int) -> String:
-    return ["Shore", "Woods", "Stone"][tk]
+    if tk < 0 or tk >= tribes.size():
+        return "?"
+    return String(tribes[tk].get("short", TRIBE_DEFS[tk].short))
+
+
+func island_name(tk: int) -> String:
+    return String(ISLANDS[int(tribes[tk].get("isle_id", 0))][3])
 
 
 func _births() -> void:
     for t in tribes:
         var pop := alive_in(t.id)
-        var cap: int = 6 + mini(int(t.huts), 8) * 3
+        var cap: int = (6 + mini(int(t.huts), 6) * 3) if int(t.get("isle_id", 0)) == 0 else (4 + mini(int(t.huts), 6) * 2)
         if pop.size() >= cap or t.stock[FOOD] < 6.0:
             continue
         # couples have children; unpaired adults fall in love with whoever they spend the most time with
@@ -1676,14 +1770,28 @@ func _explore(t: Dictionary, pop: Array) -> void:
     if crew.size() < 2:
         return
     t.exped_t = time
-    var dur := DAY * (0.45 if t.tech.has("sailing") else 0.9)
+    # where to: an island they have not seen yet, otherwise one where they have friends or trade
+    var home_isle := int(t.get("isle_id", 0))
+    var seen: Dictionary = t.get("seen_isles", {})
+    var choices: Array = []
+    for k in ISLANDS.size():
+        if k != home_isle and not seen.has(k):
+            choices.append(k)
+    if choices.is_empty():
+        for k in ISLANDS.size():
+            if k != home_isle:
+                choices.append(k)
+    var dest: int = choices[rng.randi() % choices.size()]
+    var landing := coast_point(dest, Vector2(float(t.cx), float(t.cz)))
+    var start := coast_point(home_isle, landing)
+    var dur := DAY * (0.45 if t.tech.has("sailing") else 0.9) * clampf(start.distance_to(landing) / 80.0, 0.6, 1.6)
     var ids: Array = []
     for q in crew:
         q.away = dur
         ids.append(q.id)
-        mile(q, "sailed", "Paddled out to the far island")
-    expeditions.append({"tribe": t.id, "ids": ids, "sx": t.cx, "sz": t.cz, "t0": time, "dur": dur})
-    log_event("%s and %s of the %s paddle out towards the far island." % [crew[0].name, crew[1].name, short_name(t.id)], t.id)
+        mile(q, "sailed", "Paddled out to %s" % ISLANDS[dest][3])
+    expeditions.append({"tribe": t.id, "ids": ids, "sx": start.x, "sz": start.y, "dx": landing.x, "dz": landing.y, "dest": dest, "t0": time, "dur": dur})
+    log_event("%s and %s of the %s paddle out towards %s." % [crew[0].name, crew[1].name, short_name(t.id), ISLANDS[dest][3]], t.id)
 
 
 func _expeditions() -> void:
@@ -1693,27 +1801,53 @@ func _expeditions() -> void:
         if time - float(e.t0) < float(e.dur):
             keep.append(e)
             continue
+        if e.get("war", false) or e.ids.is_empty():
+            continue
         var t: Dictionary = tribes[int(e.tribe)]
         var who = person_by_id(int(e.ids[0]))
-        if not t.isle:
-            t.isle = true
-            # coconut palms, planted along their beach
-            for i in 4:
-                var a := rng.randf() * TAU
-                for r in [6.0, 8.0, 10.0]:
-                    var x: float = t.cx + cos(a) * r
-                    var z: float = t.cz + sin(a) * r
-                    if land(x, z):
-                        nodes.append({"t": FOOD, "x": x, "z": z, "amt": 10.0, "max": 10.0, "rg": 0.12})
+        var dest := int(e.get("dest", -1))
+        if dest < 0:
+            continue
+        if not t.has("seen_isles"):
+            t["seen_isles"] = {}
+        var first: bool = not t.seen_isles.has(dest)
+        t.seen_isles[dest] = time
+        t["isle"] = true
+        # who lives there: the crew meets them, learns a few words, and trades if they can talk
+        var met: Array = []
+        for o in tribes:
+            if int(o.get("isle_id", 0)) != dest or alive_in(o.id).is_empty():
+                continue
+            met.append(short_name(o.id))
+            var key := "%d:%d" % [t.id, o.id]
+            if not understand.has(key):
+                understand[key] = {}
+            for c in CONCEPTS:
+                if rng.randf() < 0.25:
+                    understand[key][c] = o.lex[c]
+            _bond(t, o, 2.0 + 4.0 * float(t.get("trade_k", 0.5)) * float(o.get("trade_k", 0.5)))
+            if understanding(t.id, o.id) >= 0.25:
+                t.stock[FOOD] = float(t.stock[FOOD]) + 6.0
+                t.insp = float(t.insp) + 8.0
+                for tech in TECHS:
+                    if o.tech.has(tech.id) and not t.tech.has(tech.id):
+                        t.insp = float(t.insp) + 10.0
                         break
-            t.stock[ORE] = float(t.stock[ORE]) + 4.0
-            log_event("Discovery! The %s's canoe found the far island and came back with coconuts and ore." % short_name(t.id), t.id)
-            _announce(t, "explore", "The far island", "A new land across the sea: coconut palms now grow at home, and the canoe brought ore.", who)
+            if not t.has("met"):
+                t["met"] = {}
+            if not t.met.has(o.id):
+                t.met[o.id] = time
+                chron("voyage", "The %s's canoe reached %s and met the %s." % [short_name(t.id), ISLANDS[dest][3], short_name(o.id)], float(e.dx), float(e.dz), t.id)
+        t.stock[ORE] = float(t.stock[ORE]) + 2.0
+        if first:
+            var txt := "A new land across the sea: %s." % ISLANDS[dest][3]
+            if not met.is_empty():
+                txt += " The %s live there. The crew came back with a few of their words." % ", the ".join(PackedStringArray(met))
+            log_event("Discovery! The %s's canoe found %s%s." % [short_name(t.id), ISLANDS[dest][3], (", home of the " + ", ".join(PackedStringArray(met))) if not met.is_empty() else ""], t.id)
+            _announce(t, "explore", ISLANDS[dest][3], txt, who)
         else:
-            t.stock[FOOD] = float(t.stock[FOOD]) + 15.0
-            t.stock[ORE] = float(t.stock[ORE]) + 2.0
-            t.insp = float(t.insp) + 10.0
-            log_event("The %s's canoe is back from the far island with food, ore and new ideas." % short_name(t.id), t.id)
+            t.stock[FOOD] = float(t.stock[FOOD]) + 8.0
+            log_event("The %s's canoe is back from %s with goods and news." % [short_name(t.id), ISLANDS[dest][3]], t.id)
         cue("cheer", t.cx, t.cz)
     expeditions = keep
 
@@ -1729,31 +1863,7 @@ func relation_of(ka: int, kb: int) -> float:
 
 
 func _rivalry() -> void:
-    # hungry tribes raid their neighbours' stores at night, unless walls or a treaty stop them
-    var ph := fmod(time / DAY, 1.0)
-    if ph < 0.82:
-        return
-    for t in tribes:
-        var pop := alive_in(t.id)
-        if pop.size() < 4 or float(t.stock[FOOD]) > 3.0:
-            continue
-        for o in tribes:
-            if o.id == t.id or float(o.stock[FOOD]) < 25.0 or o.tech.has("walls") or relation_of(t.id, o.id) >= 20.0:
-                continue
-            if rng.randf() > 0.3:
-                continue
-            var took := float(o.stock[FOOD]) * 0.4
-            o.stock[FOOD] = float(o.stock[FOOD]) - took
-            t.stock[FOOD] = float(t.stock[FOOD]) + took
-            o.raided = true
-            _bond(t, o, -10.0)
-            log_event("Raid! The %s crept into the %s's camp at night and took %d food." % [short_name(t.id), short_name(o.id), int(took)], o.id)
-            chron("war", "The %s raided the %s and took %d food." % [short_name(t.id), short_name(o.id), int(took)], o.cx, o.cz, o.id)
-            cue("raid", o.cx, o.cz)
-            if chosen == o.id:
-                prayers.append({"tribe": o.id, "kind": "bless", "kind_name": "protection from the %s" % short_name(t.id), "until": time + DAY * 0.5})
-            return
-
+    _restless()
 
 func secret_progress(id: String) -> int:
     var t: Dictionary = tribes[maxi(chosen, 0)]
@@ -2188,6 +2298,9 @@ func _power(kind: String, x: float, z: float) -> String:
                 t.drought_until = 0.0
             return "Rain: everything regrows five times faster for a while."
         "lightning":
+            for q in people.duplicate():
+                if q.alive and q.war >= 0 and Vector2(q.x - x, q.z - z).length() < 3.5:
+                    _hurt(q, 0.7, null)
             for q in people:
                 if q.alive and Vector2(q.x - x, q.z - z).length() < 7.0:
                     q.fear = 0.35 if (q.minds.has("courage") or tribes[q.tribe].tech.has("astronomy")) else 1.0
@@ -2326,6 +2439,7 @@ func bless(pp: Person) -> String:
     pp.hunger = 0.0
     pp.energy = 1.0
     pp.fear = 0.0
+    pp.hp = 1.0
     if pp.sick > 0.0:
         pp.sick = 0.0
         pp.sick_fatal = false
@@ -3164,3 +3278,340 @@ func _migrate(t: Dictionary, why: String) -> void:
     log_event("Migration! %s drove the %s from their home. They carry what they can to higher ground." % [why.capitalize(), short_name(t.id)], t.id)
     chron("migration", "%s drove the %s to a new home." % [why.capitalize(), short_name(t.id)], from_x, from_z, t.id)
     _announce(t, "migration", "A new home", "%s took their camp. They saved half their homes and are rebuilding on higher ground." % why.capitalize(), null)
+
+
+# ================================================================ war: raids by land and sea, defenders, wounds, loot
+var raids: Array = []          # {id, from, to, ids, state, tx, tz, sea, lx, lz, t0, n0, loot, by_player, dead, fell}
+var _raid_n := 0
+var war_seen := {}             # for the tests: what happened in battle
+
+
+func weapon(t: Dictionary) -> float:
+    return 1.0 + (0.35 if t.tech.has("spears") else 0.0) + (0.3 if t.tech.has("metal") else 0.0)
+
+
+func raid_of(pp: Person) -> Dictionary:
+    for r in raids:
+        if int(r.id) == pp.war:
+            return r
+    return {}
+
+
+func can_reach(a: Dictionary, b: Dictionary) -> bool:
+    return int(a.get("isle_id", 0)) == int(b.get("isle_id", 0)) or a.tech.has("boats")
+
+
+func order_raid(target: int) -> String:
+    # the player sends warriors against another people
+    if chosen < 0:
+        return "Choose your people first."
+    var a: Dictionary = tribes[chosen]
+    if target == chosen or target < 0 or target >= tribes.size():
+        return "Tap another people's camp to send your warriors there."
+    var b: Dictionary = tribes[target]
+    if alive_in(target).is_empty():
+        return "Nobody lives there any more."
+    if not can_reach(a, b):
+        return "The %s live across the sea. Your people need Boats to raid them." % short_name(target)
+    for r in raids:
+        if int(r.from) == chosen:
+            return "Your warriors are already out."
+    if time - float(a.get("war_t", -1e9)) < DAY * 0.4:
+        return "Your people need time to recover before another raid."
+    var treaty: bool = relation_of(chosen, target) >= 20.0
+    var msg := start_raid(a, b, true)
+    if msg != "" and treaty:
+        _bond(a, b, -40.0)
+        log_event("The %s broke their treaty with the %s." % [short_name(chosen), short_name(target)], chosen)
+        msg += " You broke your treaty with them."
+    return msg
+
+
+func start_raid(a: Dictionary, b: Dictionary, by_player: bool) -> String:
+    var pop := alive_in(a.id)
+    var cand: Array = []
+    for q in pop:
+        if stage(q) == 3 and q.sick <= 0.0 and q.away <= 0.0 and q.war < 0 and q.hp > 0.6:
+            cand.append(q)
+    if cand.size() < 3:
+        return "Too few fighters: at least three healthy adults are needed."
+    cand.sort_custom(func(x, y): return x.bold > y.bold)
+    var n := clampi(cand.size() / 2, 3, 7)
+    var party: Array = cand.slice(0, n)
+    _raid_n += 1
+    var sea := int(a.get("isle_id", 0)) != int(b.get("isle_id", 0))
+    var r := {"id": _raid_n, "from": a.id, "to": b.id, "ids": [], "state": "sail" if sea else "march", "tx": float(b.cx), "tz": float(b.cz),
+        "sea": sea, "t0": time, "n0": n, "loot": [0.0, 0.0, 0.0], "by_player": by_player, "dead": 0, "fell": 0, "sx": float(a.cx), "sz": float(a.cz)}
+    if sea:
+        var landing := coast_point(int(b.get("isle_id", 0)), Vector2(float(a.cx), float(a.cz)))
+        var start := coast_point(int(a.get("isle_id", 0)), landing)
+        r["lx"] = landing.x
+        r["lz"] = landing.y
+        r["sx"] = start.x
+        r["sz"] = start.y
+        r["dur"] = DAY * 0.35 * clampf(start.distance_to(landing) / 80.0, 0.6, 1.6)
+        expeditions.append({"tribe": a.id, "ids": [], "sx": start.x, "sz": start.y, "dx": landing.x, "dz": landing.y, "dest": -1, "t0": time, "dur": float(r.dur) * 2.0, "war": true})
+    for q in party:
+        q.war = int(r.id)
+        q.target = -1
+        r.ids.append(q.id)
+        if sea:
+            q.away = float(r.dur)
+        mile(q, "raid%d" % r.id, "Went to war against the %s" % short_name(b.id))
+    raids.append(r)
+    a["war_t"] = time
+    _bond(a, b, -12.0)
+    b["raided"] = true
+    war_seen["raids"] = int(war_seen.get("raids", 0)) + 1
+    mind_cue("say", party[0].id, "\"%s!\" (to war)" % word(a, "danger"))
+    log_event("War! %d warriors of the %s set out against the %s%s." % [n, short_name(a.id), short_name(b.id), " by canoe" if sea else ""], a.id)
+    chron("war", "The %s raided the %s." % [short_name(a.id), short_name(b.id)], float(b.cx), float(b.cz), a.id)
+    if chosen == b.id:
+        _announce(b, "war", "Raiders are coming", "%d warriors of the %s are on their way%s. Your people will defend their homes. Lightning and blessings can turn a battle." % [n, short_name(a.id), " by sea" if sea else ""], null)
+        omen = {"kind": "war", "text": "The %s are coming to raid your camp!" % short_name(a.id), "tribe": b.id, "until": time + 10.0}
+    elif chosen == a.id:
+        _announce(a, "war", "To war", "%d of your bravest set out against the %s%s." % [n, short_name(b.id), " by canoe" if sea else ""], party[0])
+    cue("raid", float(a.cx), float(a.cz))
+    return "%d warriors set out against the %s." % [n, short_name(b.id)]
+
+
+func _soldier(pp: Person, dt: float, t: Dictionary) -> void:
+    # a person at war: march, fight, loot, come home
+    var r := raid_of(pp)
+    if r.is_empty():
+        pp.war = -1
+        return
+    pp.working = false
+    var attacker: bool = int(r.from) == pp.tribe
+    var st := String(r.state)
+    if not attacker:
+        # a defender: fight the nearest raider close to home, otherwise stand down
+        var foe := _nearest_foe(pp, int(r.from), 12.0)
+        if foe == null or st == "home":
+            pp.war = -1
+            return
+        _close_and_strike(pp, foe, dt, t)
+        return
+    if st == "march" or st == "fight":
+        var foe2 := _nearest_foe(pp, int(r.to), 9.0)
+        if foe2 != null and Vector2(pp.x - float(r.tx), pp.z - float(r.tz)).length() < 16.0:
+            r.state = "fight"
+            _call_defenders(r)
+            _close_and_strike(pp, foe2, dt, t)
+            return
+        var d := Vector2(float(r.tx) - pp.x, float(r.tz) - pp.z).length()
+        if d > 1.8:
+            pp.intent = 6
+            _walk(pp, float(r.tx), float(r.tz), dt)
+            pp.set_meta("marching", true)
+            return
+        # in the camp and nobody left to stop them: take what they can carry and burn a home
+        if st == "fight" or st == "march":
+            _plunder(r)
+        return
+    if st == "home":
+        var hx: float = float(r.sx) if bool(r.sea) else float(t.cx)
+        var hz: float = float(r.sz) if bool(r.sea) else float(t.cz)
+        if Vector2(hx - pp.x, hz - pp.z).length() > 1.8:
+            pp.intent = 3
+            _walk(pp, hx, hz, dt)
+            return
+        _arrive_home(pp, r, t)
+
+
+func _nearest_foe(pp: Person, foe_tribe: int, maxd: float) -> Person:
+    var best: Person = null
+    var bd := maxd
+    for q in alive_in(foe_tribe):
+        if stage(q) < 2 or q.away > 0.0:
+            continue
+        var d := Vector2(q.x - pp.x, q.z - pp.z).length()
+        if d < bd:
+            bd = d
+            best = q
+    return best
+
+
+func _call_defenders(r: Dictionary) -> void:
+    var b: Dictionary = tribes[int(r.to)]
+    for q in alive_in(b.id):
+        if stage(q) >= 3 and q.war < 0 and q.hp > 0.3 and Vector2(q.x - float(b.cx), q.z - float(b.cz)).length() < 18.0:
+            q.war = int(r.id)
+            q.target = -1
+            mile(q, "defend%d" % int(r.id), "Defended home against the %s" % short_name(int(r.from)))
+
+
+func _close_and_strike(pp: Person, foe: Person, dt: float, t: Dictionary) -> void:
+    var d := Vector2(foe.x - pp.x, foe.z - pp.z).length()
+    if d > 1.1:
+        _walk(pp, foe.x, foe.z, dt)
+        pp.set_meta("marching", true)
+        return
+    pp.set_meta("marching", false)
+    pp.hd = atan2(foe.z - pp.z, foe.x - pp.x)
+    pp.working = true
+    pp.intent = 1
+    var cd := float(pp.get_meta("strike", 0.0)) - dt
+    if cd > 0.0:
+        pp.set_meta("strike", cd)
+        return
+    pp.set_meta("strike", rng.randf_range(0.8, 1.2))
+    var ft: Dictionary = tribes[foe.tribe]
+    var dmg := 0.2 * weapon(t) * (0.75 + 0.5 * pp.bold) * rng.randf_range(0.7, 1.3) * (1.1 if pp.heir else 1.0)
+    var defending_walls: bool = ft.tech.has("walls") and Vector2(foe.x - float(ft.cx), foe.z - float(ft.cz)).length() < 12.0
+    if defending_walls:
+        dmg *= 0.6
+    _hurt(foe, dmg, pp)
+
+
+func _hurt(q: Person, dmg: float, by: Person) -> void:
+    q.hp -= dmg
+    q.fear = minf(1.0, q.fear + 0.2)
+    mind_cue("hit", q.id, "")
+    cue("hit", q.x, q.z)
+    war_seen["hits"] = int(war_seen.get("hits", 0)) + 1
+    if q.hp > 0.0:
+        return
+    var r := raid_of(q)
+    if rng.randf() < 0.45:
+        mind_cue("fell", q.id, "Fell in battle")
+        war_seen["fell"] = int(war_seen.get("fell", 0)) + 1
+        if not r.is_empty():
+            r.fell = int(r.fell) + 1
+            if int(r.from) == q.tribe:
+                r.dead = int(r.dead) + 1
+        _die(q, "battle")
+    else:
+        # wounded: out of the fight, limping home
+        q.hp = 0.15
+        q.war = -1
+        q.intent = 3
+        q.target = -1
+        q.energy = 0.2
+        mind_cue("say", q.id, "Wounded!")
+        mile(q, "wounded", "Was wounded in battle%s" % (" by %s" % by.name if by != null else ""))
+        war_seen["wounded"] = int(war_seen.get("wounded", 0)) + 1
+        if not r.is_empty() and int(r.from) == q.tribe:
+            r.dead = int(r.dead) + 1
+
+
+func _plunder(r: Dictionary) -> void:
+    if String(r.state) == "home":
+        return
+    var a: Dictionary = tribes[int(r.from)]
+    var b: Dictionary = tribes[int(r.to)]
+    for k in 3:
+        var took := float(b.stock[k]) * 0.35
+        b.stock[k] = float(b.stock[k]) - took
+        r.loot[k] = float(r.loot[k]) + took
+    var burnt := 0
+    if int(b.huts) > 1:
+        b.huts = int(b.huts) - 1
+        if b.hut_pos.size() > int(b.huts):
+            b.hut_pos.pop_back()
+        burnt = 1
+        huts_dirty = true
+    r.state = "home"
+    r["won"] = true
+    war_seen["plunder"] = int(war_seen.get("plunder", 0)) + 1
+    log_event("The %s plundered the %s's camp: %d food, %d wood, %d stone%s." % [short_name(a.id), short_name(b.id), int(r.loot[0]), int(r.loot[1]), int(r.loot[2]), " and burned a home" if burnt > 0 else ""], b.id)
+    chron("war", "The %s plundered the %s." % [short_name(a.id), short_name(b.id)], float(b.cx), float(b.cz), a.id)
+    cue("raid", float(b.cx), float(b.cz))
+    if chosen == b.id:
+        _announce(b, "war", "Your camp was plundered", "The %s broke through: they took %d food and %s." % [short_name(a.id), int(r.loot[0]), "burned a home" if burnt > 0 else "much of your stores"], null)
+    elif chosen == a.id:
+        _announce(a, "war", "Victory", "Your warriors broke into the %s's camp and are coming home with %d food, %d wood and %d stone." % [short_name(b.id), int(r.loot[0]), int(r.loot[1]), int(r.loot[2])], null)
+
+
+func _arrive_home(pp: Person, r: Dictionary, t: Dictionary) -> void:
+    if bool(r.sea) and float(pp.get_meta("sailed_home", 0.0)) <= 0.0:
+        # back in the canoe
+        pp.set_meta("sailed_home", 1.0)
+        pp.away = float(r.get("dur", DAY * 0.3))
+        return
+    pp.war = -1
+    pp.set_meta("sailed_home", 0.0)
+    pp.reward += 0.5 if r.get("won", false) else -0.2
+    if not r.get("paid", false):
+        r["paid"] = true
+        for k in 3:
+            t.stock[k] = float(t.stock[k]) + float(r.loot[k])
+
+
+func _wars(dt: float) -> void:
+    # the course of each raid, and new raids by the restless
+    var keep: Array = []
+    for r in raids:
+        var a: Dictionary = tribes[int(r.from)]
+        var b: Dictionary = tribes[int(r.to)]
+        var alive := 0
+        var out := 0
+        for id in r.ids:
+            var q := person_by_id(int(id))
+            if q != null and q.alive and q.war == int(r.id):
+                alive += 1
+                if q.away <= 0.0:
+                    out += 1
+        if String(r.state) == "sail":
+            if out > 0:
+                r.state = "march"
+        # too many fallen: retreat
+        if (String(r.state) == "march" or String(r.state) == "fight") and alive <= int(r.n0) / 2 and int(r.dead) > 0:
+            r.state = "home"
+            r["won"] = false
+            war_seen["repelled"] = int(war_seen.get("repelled", 0)) + 1
+            log_event("The %s drove off the raiders of the %s!" % [short_name(b.id), short_name(a.id)], b.id)
+            chron("war", "The %s drove off the %s's raiders." % [short_name(b.id), short_name(a.id)], float(b.cx), float(b.cz), b.id)
+            b.insp = float(b.insp) + 10.0
+            if chosen == b.id:
+                _announce(b, "war", "Raiders driven off", "Your people stood together and drove the %s away. %d of the raiders fell." % [short_name(a.id), int(r.fell)], null)
+            elif chosen == a.id:
+                _announce(a, "war", "Defeat", "The %s fought back too hard. Your warriors are coming home without loot." % short_name(b.id), null)
+        if alive == 0 and String(r.state) != "sail":
+            continue
+        if time - float(r.t0) > DAY * 3.0:
+            for id in r.ids:
+                var q2 := person_by_id(int(id))
+                if q2 != null and q2.war == int(r.id):
+                    q2.war = -1
+            continue
+        keep.append(r)
+    raids = keep
+    for q in people:
+        if q.alive and q.war < 0 and q.hp < 1.0:
+            q.hp = minf(1.0, q.hp + 0.01 * dt)
+
+
+func _restless() -> void:
+    # tribes with fighting in their blood raid the weak, the rich and those they hate
+    for a in tribes:
+        if a.id == chosen or ended:
+            continue
+        var pop := alive_in(a.id)
+        if pop.size() < 6 or time < DAY * 2.0 or time - float(a.get("war_t", -1e9)) < DAY * 1.5:
+            continue
+        var busy := false
+        for r in raids:
+            if int(r.from) == a.id:
+                busy = true
+        if busy:
+            continue
+        var hungry: float = 2.0 if float(a.stock[FOOD]) < 6.0 else 1.0
+        if rng.randf() > float(a.get("aggr", 0.3)) * 0.03 * hungry:
+            continue
+        var best: Dictionary = {}
+        var bs := -1e9
+        for b in tribes:
+            if b.id == a.id or alive_in(b.id).is_empty() or not can_reach(a, b) or relation_of(a.id, b.id) >= 20.0:
+                continue
+            var sc := float(b.stock[FOOD]) * 0.5 - float(alive_in(b.id).size()) * 2.0 - relation_of(a.id, b.id) * 0.5
+            if int(b.get("isle_id", 0)) != int(a.get("isle_id", 0)):
+                sc -= 10.0
+            if b.tech.has("walls"):
+                sc -= 15.0
+            sc += rng.randf() * 4.0
+            if sc > bs:
+                bs = sc
+                best = b
+        if not best.is_empty():
+            start_raid(a, best, false)

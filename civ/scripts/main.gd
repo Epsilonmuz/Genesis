@@ -161,7 +161,6 @@ func _ready() -> void:
     _build_fx()
     _build_resources()
     _build_grass()
-    _build_far_isle()
     _build_camps()
     _build_selection()
     cam = Camera3D.new()
@@ -1517,6 +1516,7 @@ const CHAR_KIT := ["Rogue_Hooded", "Barbarian", "Knight"]
 const HIDE_PARTS := ["Shield", "Sword", "Crossbow", "Knife", "Throwable", "Mug", "Axe", "Spellbook", "Wand", "Staff"]
 var char_scenes := {}
 var cheer := {}          # person id -> time until which they cheer
+var press_spots := {}    # person id -> where they were when the finger came down
 
 
 func _person_node(pp) -> Node3D:
@@ -1732,16 +1732,20 @@ func _person_human(pp, n: Node3D, hrng: RandomNumberGenerator) -> Node3D:
             var bn2 := String(base2.resource_name) if base2 != null else ""
             if bn2.contains("Superhero") or bn2.contains("Regular"):
                 hm.set_surface_override_material(si, _skin_mat(base2, tone))
+        hm.visibility_range_end = 40.0 if String(hm.name).contains("Eye") else 120.0
         if String(hm.name).contains("Eye"):
-            hm.visibility_range_end = 45.0
+            hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     # hair, and a beard on some men
     var styles: Array = ["Hair_SimpleParted", "Hair_Buzzed", "Hair_Long", "Hair_SimpleParted"] if male else ["Hair_Long", "Hair_Buns", "Hair_BuzzedFemale", "Hair_Long"]
     var hair_tint: Color = HAIR_TINTS[hrng.randi() % HAIR_TINTS.size()]
     var pieces: Array = _graft(PEOPLE + "hair/%s.gltf" % styles[hrng.randi() % styles.size()], sk)
     if male and hrng.randf() < 0.45:
         pieces.append_array(_graft(PEOPLE + "hair/Hair_Beard.gltf", sk))
+    for m2 in model.find_children("*", "MeshInstance3D", true, false):
+        (m2 as MeshInstance3D).visibility_range_end = 120.0
     for p in pieces:
         var hp: MeshInstance3D = p
+        hp.visibility_range_end = 70.0
         for si in hp.get_surface_override_material_count():
             var hb := hp.get_active_material(si)
             if hb is StandardMaterial3D:
@@ -1907,7 +1911,7 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     if cheer.has(pp.id) and tnow < float(cheer[pp.id]):
         want = "Cheer"
     elif moved:
-        want = "Running_A" if pp.fear > 0.4 else "Walking_A"
+        want = "Running_A" if (pp.fear > 0.4 or pp.war >= 0) else "Walking_A"
     elif pp.working:
         if pp.intent == 1 or pp.intent == 2:
             want = "1H_Melee_Attack_Chop"
@@ -2365,36 +2369,6 @@ var sea_boats := {}     # expedition start time -> canoe node
 var caves := {}
 
 
-func _build_far_isle() -> void:
-    # an island on the horizon that canoes can reach once a tribe knows boats
-    var isle := Node3D.new()
-    isle.position = Vector3(Sim.ISLE.x, -1.2, Sim.ISLE.y)
-    add_child(isle)
-    var mound := SphereMesh.new()
-    mound.radius = 16.0
-    mound.height = 9.0
-    mound.radial_segments = 32
-    mound.rings = 12
-    _mpart(isle, mound, _rmat("coast_sand_01", 0.25, Color(0.95, 0.9, 0.8)), Vector3.ZERO)
-    var top := SphereMesh.new()
-    top.radius = 11.0
-    top.height = 7.5
-    top.radial_segments = 28
-    top.rings = 10
-    _mpart(isle, top, _rmat("rocky_terrain_02", 0.25), Vector3(1.5, 2.2, -1.0))
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 404
-    for i in 26:
-        var a := rng.randf() * TAU
-        var r := rng.randf_range(2.0, 9.0)
-        var tr := MeshInstance3D.new()
-        tr.mesh = tree_meshes[i % tree_meshes.size()]
-        tr.position = Vector3(cos(a) * r + 1.5, 4.6 - r * 0.25, sin(a) * r - 1.0)
-        tr.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
-        tr.rotation.y = rng.randf() * TAU
-        isle.add_child(tr)
-
-
 func _sync_sea() -> void:
     # canoes paddling out and back; caves opening in the hills
     var live := {}
@@ -2409,7 +2383,7 @@ func _sync_sea() -> void:
         var go := f < 0.5
         var k := f * 2.0 if go else (1.0 - f) * 2.0
         var a := Vector3(float(e.sx), 0.05, float(e.sz))
-        var to := Vector3(Sim.ISLE.x - 14.0, 0.05, Sim.ISLE.y)
+        var to := Vector3(float(e.get("dx", e.sx)), 0.05, float(e.get("dz", e.sz)))
         var boat: Node3D = sea_boats[key]
         boat.position = a.lerp(to, smoothstep(0.0, 1.0, k)) + Vector3(0, sin(Time.get_ticks_msec() / 400.0) * 0.06, 0)
         var dir := (to - a) if go else (a - to)
@@ -2792,6 +2766,12 @@ func _process(dt: float) -> void:
                 _toggle_plan()
             elif what == "history":
                 _toggle_history()
+            elif what == "war":
+                sim.start_raid(sim.tribes[1], sim.tribes[0], false)
+                target = Vector3(float(sim.tribes[0].cx), 0, float(sim.tribes[0].cz))
+                dist = 16.0
+                pitch = 0.5
+                intro = false
             elif what == "lineup":
                 _lineup()
             elif what == "person":
@@ -2997,6 +2977,13 @@ func _mind_events(dt: float) -> void:
                     target = n.position
                     dist = minf(dist, 20.0)
                     follow = false
+            "hit":
+                if close and fx_budget >= 0.3:
+                    fx_budget -= 0.3
+                    _burst(head, Color(0.85, 0.15, 0.1), 10, 1.4, 120.0)
+            "fell":
+                _burst(head, Color(0.5, 0.1, 0.08), 24, 1.6, 180.0)
+                _float_text(head + Vector3(0, 0.3, 0), "Fell in battle", Color(0.85, 0.8, 0.8), 34, 3.0)
             "say", "doubt":
                 if close and fx_budget >= 0.5:
                     fx_budget -= 0.5
@@ -3131,6 +3118,8 @@ func _sounds(dt: float) -> void:
         if pos.x >= 0.0:
             pos.y = sim.height_at(pos.x, pos.z) + 1.0
         match k:
+            "hit":
+                audio.play_at("chop", pos, 0.0, randf_range(0.7, 0.9))
             "flood":
                 audio.play("rumble", -2.0, 0.5)
             "volcano":
@@ -3347,6 +3336,7 @@ func _unhandled_input(ev: InputEvent) -> void:
                 touch_start = tc.position
                 touch_t0 = now
                 drag_moved = 0.0
+                _remember_press()
             elif touches.size() == 2:
                 touch_multi = true
                 _pinch_reset()
@@ -3412,6 +3402,7 @@ func _unhandled_input(ev: InputEvent) -> void:
                 dragging = true
                 drag_moved = 0.0
                 pan_vel = Vector2.ZERO
+                _remember_press()
             else:
                 if dragging and drag_moved < 8.0:
                     if mb.double_click:
@@ -3473,20 +3464,35 @@ func _double_tap(sp: Vector2) -> void:
 
 
 func _person_at_screen(sp: Vector2):
-    # the person drawn nearest the finger, within a comfortable thumb's reach
+    # the person drawn nearest the finger: where they are on screen now, or where they were when the finger came down
     var best = null
-    var bd := 46.0
+    var bd := 62.0
     for pp in sim.people:
-        if not pp.alive or pp.away > 0.0:
+        if not pp.alive or pp.away > 0.0 or not people_nodes.has(pp.id):
             continue
-        var wp := Vector3(pp.x, sim.height_at(pp.x, pp.z) + 0.9, pp.z)
-        if cam.is_position_behind(wp):
+        var n: Node3D = people_nodes[pp.id]
+        if not n.visible:
             continue
-        var d := cam.unproject_position(wp).distance_to(sp)
-        if d < bd:
-            bd = d
-            best = pp
+        var spots: Array = [n.position + Vector3(0, 0.9 * n.scale.y, 0), n.position + Vector3(0, 0.3, 0)]
+        if press_spots.has(pp.id):
+            spots.append(press_spots[pp.id])
+        for wp in spots:
+            if cam.is_position_behind(wp):
+                continue
+            var d := cam.unproject_position(wp).distance_to(sp)
+            if d < bd:
+                bd = d
+                best = pp
     return best
+
+
+func _remember_press() -> void:
+    # where everyone stood when the finger touched the screen
+    press_spots.clear()
+    for id in people_nodes.keys():
+        var n: Node3D = people_nodes[id]
+        if n.visible:
+            press_spots[id] = n.position + Vector3(0, 0.9 * n.scale.y, 0)
 
 
 func _pick(sp: Vector2) -> Vector3:
@@ -3504,6 +3510,22 @@ func _pick(sp: Vector2) -> Vector3:
 
 
 func _tap(sp: Vector2) -> void:
+    if tool == "war":
+        # tap an enemy camp to send your warriors there
+        var pw := _pick(sp)
+        var tk := -1
+        var bdw := 16.0
+        for t in sim.tribes:
+            var dw := Vector2(pw.x - float(t.cx), pw.z - float(t.cz)).length()
+            if pw.x >= 0.0 and dw < bdw:
+                bdw = dw
+                tk = t.id
+        if tk < 0:
+            _show_banner("Tap the camp of the people you want to raid.")
+            return
+        _show_banner(sim.order_raid(tk))
+        _set_tool("select")
+        return
     var best = _person_at_screen(sp)
     if tool == "select" or tool == "inspire":
         if tool == "select":
@@ -3549,6 +3571,8 @@ func _ring_fx(p: Vector3) -> void:
 
 func _select(id: int) -> void:
     selected_id = id
+    if id >= 0:
+        sim.hold(id, 3.0)
     sim.watch_id = id
     sim.watch_x.clear()
     sim.watch_h.clear()
@@ -3571,8 +3595,8 @@ const C_PANEL := Color(0.04, 0.07, 0.11)
 const C_GOLD := Color(1.0, 0.84, 0.45)
 const C_TEXT := Color(0.9, 0.93, 0.96)
 const C_MUTED := Color(0.62, 0.7, 0.77)
-const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Bolt", "lightning"], ["Inspire", "inspire"], ["Feast", "feast"]]
-const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast"}
+const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Bolt", "lightning"], ["Inspire", "inspire"], ["Feast", "feast"], ["War", "war"]]
+const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast", "war": "War"}
 
 var ui_root: Control
 var btn_plan: Button
@@ -3587,6 +3611,7 @@ var top_row: HBoxContainer
 var quest_row: HBoxContainer
 var faith_bar: ProgressBar
 var tribe_box: HBoxContainer
+var tribe_scroll: ScrollContainer
 var tribe_cards: Array = []       # per tribe: {btn, name, bar, hint, stock}
 var toasts: VBoxContainer
 var banner_panel: PanelContainer
@@ -3759,9 +3784,14 @@ func _build_ui() -> void:
     _set_speed(1.0)
 
     # ---- tribe cards: who they are, their age, how close the next breakthrough is (tap to fly there)
+    # eight peoples: the cards slide sideways
+    tribe_scroll = ScrollContainer.new()
+    tribe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    tribe_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+    root.add_child(tribe_scroll)
     tribe_box = HBoxContainer.new()
     tribe_box.add_theme_constant_override("separation", 6)
-    root.add_child(tribe_box)
+    tribe_scroll.add_child(tribe_box)
     for t in sim.tribes:
         var k: int = t.id
         var b := Button.new()
@@ -3842,7 +3872,8 @@ func _build_ui() -> void:
     for tl in TOOLS:
         var id: String = tl[1]
         var cost: float = Sim.COST.get(id, 0.0)
-        var b := _button(tl[0] + ("\n%d" % int(cost) if cost > 0.0 else "\npeople"), func(): _set_tool(id), true)
+        var sub := ("%d" % int(cost)) if cost > 0.0 else ("raid" if id == "war" else "people")
+        var b := _button(tl[0] + "\n" + sub, func(): _set_tool(id), true)
         b.custom_minimum_size = Vector2(52, 52)
         b.add_theme_font_size_override("font_size", 12)
         for st in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -3851,7 +3882,7 @@ func _build_ui() -> void:
             sbx.content_margin_right = 3
             b.add_theme_stylebox_override(st, sbx)
         b.set_meta("long", b.text)
-        b.set_meta("short", "%s\n%s" % [TOOLS_SHORT[id], ("%d" % int(cost)) if cost > 0.0 else "people"])
+        b.set_meta("short", "%s\n%s" % [TOOLS_SHORT[id], sub])
         tool_row.add_child(b)
         tool_btns[id] = b
         b.visible = sim.unlocked(id)
@@ -4560,13 +4591,16 @@ func _layout() -> void:
     var below := top_panel.get_rect().end.y
     if below < 20.0:
         below = 52.0
-    var card_w := clampf((vsz.x - 16.0 - 12.0) / 3.0, 104.0, 170.0)
+    var card_w := clampf((vsz.x - 16.0 - 12.0) / 3.2, 104.0, 170.0)
     for c in tribe_cards:
         (c.btn as Button).custom_minimum_size = Vector2(card_w, 70)
         (c.hint as Label).custom_minimum_size = Vector2(card_w - 20.0, 0)
-    tribe_box.position = Vector2(8, below + 6)
+    tribe_scroll.position = Vector2(8, below + 6)
+    tribe_scroll.size = Vector2(vsz.x - 16.0, 76.0)
+    tribe_scroll.custom_minimum_size = Vector2(vsz.x - 16.0, 76.0)
     var person_open := inspector.visible
-    tribe_box.visible = not (person_open and (narrow or short))
+    tribe_scroll.visible = not (person_open and (narrow or short))
+    tribe_box.visible = tribe_scroll.visible
     var cards_end := below + (82.0 if tribe_box.visible else 0.0)
     toasts.position = Vector2(8, cards_end + 4)
     toasts.visible = not (person_open and narrow)
@@ -4578,7 +4612,7 @@ func _layout() -> void:
     tool_row.add_theme_constant_override("separation", 2 if tiny else 4)
     for id in tool_btns.keys():
         var tbn: Button = tool_btns[id]
-        tbn.custom_minimum_size = Vector2(42 if tiny else 56, 50)
+        tbn.custom_minimum_size = Vector2(minf(42.0, (vsz.x - 34.0) / float(tool_btns.size()) - 2.0) if tiny else 56.0, 50)
         tbn.add_theme_font_size_override("font_size", 11 if tiny else 12)
         tbn.text = String(tbn.get_meta("short" if tiny else "long"))
     prayer_box.offset_bottom = -(tool_h + 10.0)
@@ -5133,7 +5167,7 @@ func _celebrate(dt: float) -> void:
         var col: Color = sim.tribes[tk].color
         var rival: bool = sim.chosen >= 0 and tk != sim.chosen
         var kind: String = b.get("kind", "idea")
-        var kick := {"belief": "WHAT THEY BELIEVE", "town": "THEIR HOME GROWS", "family": "A GREAT FAMILY", "disaster": "DISASTER", "migration": "MIGRATION", "invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
+        var kick := {"war": "WAR", "voyage": "ACROSS THE SEA", "belief": "WHAT THEY BELIEVE", "town": "THEIR HOME GROWS", "family": "A GREAT FAMILY", "disaster": "DISASTER", "migration": "MIGRATION", "invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
         bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else (kick[kind] if kick.has(kind) else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH")))
         bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
