@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['dev-people*']
-    paths: ['.github/workflows/fetch-people.yml']
+    paths: ['.github/workflows/fetch-people.yml', '.github/people-files.txt']
 
 permissions:
   contents: write
@@ -17,12 +17,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download from the Godot Asset Store
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dl x civ/assets/people
           curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip
           unzip -q dl/anims.zip -d x
           cp "x/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb" civ/assets/people/animations.glb
           cp "x/Animation Library[Standard]/License.txt" civ/assets/people/LICENSE-animations.txt
+          # the characters, from this repository's own "people" release
+          gh release download people -R "${{ github.repository }}" -p "*.zip" -D dl --clobber
+          for z in dl/*.zip; do echo "== $z"; unzip -l "$z" | grep -vE "/$" | awk '{$2="";$3="";print}' | head -120; done
           ls -la civ/assets/people
       - name: Commit
         run: |
