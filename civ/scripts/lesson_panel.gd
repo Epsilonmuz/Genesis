@@ -34,6 +34,8 @@ func build(host):
     chart.custom_minimum_size.y = 164
     chart.draw.connect(draw_map)
     add_child(chart)
+    slider.min_value = 0
+    slider.max_value = 0
     slider.step = 1
     slider.value_changed.connect(seek)
     add_child(slider)
@@ -47,7 +49,7 @@ func teach():
         report.text = "Select a person and enter a word."
         return
     world.sim.word_lab.teach(p,entry.text,action.selected,world.sim.time)
-    report.text = "Demonstrated " + world.sim.INTENTS[action.selected] + " to " + p.name
+    report.text = "Linked the word to " + world.sim.INTENTS[action.selected] + " to " + p.name
 
 func probe():
     var p = pupil()
@@ -103,6 +105,15 @@ func _process(dt):
     for w in p.words:
         var k = sim.word_lab.recall(p,w,sim.time)
         detail.text += "%s → %s · from %s\n" % [w,sim.INTENTS[k] if k >= 0 else "uncertain",p.words[w].source]
+    var j = world.brain_view.selected
+    if j >= 0 and j < p.brain.nh:
+        var b = p.brain
+        detail.text += "Neuron %d · direct action contributions before planning\n" % (j+1)
+        for k in sim.INTENTS.size():
+            var n = j*sim.INTENTS.size()+k
+            var innate = b.h[j]*b.w2[n]
+            var learned = b.h[j]*(b.pl[n]+b.st[n])
+            detail.text += "%s   base %+.2f   plastic %+.2f\n" % [sim.INTENTS[k],innate,learned]
     if subject == p.id:
         for i in baseline.size():
             detail.text += "%s %+.1f   " % [sim.INTENTS[i],100*(p.brain.p[i]-baseline[i])]
