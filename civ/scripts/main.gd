@@ -4286,7 +4286,11 @@ func _layout() -> void:
         if want_parent == top_row:
             top_row.move_child(goal_btn, 2)
     quest_row.visible = narrow
-    btn_sound.visible = not (narrow and vsz.x < 360.0)
+    # Leave the date, faith, Plan and pause reachable on portrait phones.
+    for control in [btn_sound,btn_speed]:
+        if control.get_parent()!=want_parent:
+            control.reparent(want_parent,false)
+    btn_sound.visible = true
     var below := top_panel.get_rect().end.y
     if below < 20.0:
         below = 52.0
