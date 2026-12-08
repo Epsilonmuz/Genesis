@@ -24,6 +24,18 @@ func _initialize():
         sim.people.append(c)
     lab.sample(sim)
     check(lab.recall(c,"casa",0)==3,"nearby child learns")
+    lab.teach(a,"dormir",5,0)
+    check(lab.interpret(a,"casa, dormir",0)==[3,5],"generalizes to an unseen sequence")
+    check(lab.interpret(a,"casa desconocida",0).is_empty(),"rejects partial understanding")
+    sim.faith=3
+    lab.say(sim,a,"casa dormir")
+    check(sim.faith==3 and a.sequence.is_empty(),"no partial charge")
+    sim.faith=40
+    lab.say(sim,a,"casa dormir")
+    check(a.intent==3 and a.sequence==[5],"sequences recognized actions")
+    var visitor=sim.alive_in(1)[0]
+    sim._learn_words(a,visitor)
+    check(sim.mutual_speech(a,visitor)>sim.mutual_speech(b,visitor),"translation knowledge stays personal")
     lab.teach(a,"casa",1,0)
     check(lab.recall(a,"casa",0)==-1,"ambiguous word")
     a.age=10
