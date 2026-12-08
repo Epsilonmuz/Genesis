@@ -610,5 +610,32 @@ func _initialize() -> void:
     check(not divine.unlock(profile,"grove") and not divine.unlock(profile,"rain"), "divine cannot double unlock or overspend")
     check(divine.reward(profile,"prayer",150) and divine.rank(profile.xp)==3, "divine XP crosses further level")
     check(divine.unlock(profile,"rain") and divine.available(profile)==0, "divine second power unlock works")
+    var divine_world = preload("res://scripts/divine_world.gd")
+    var sculpt_sim = Sim.new()
+    sculpt_sim.generate(4217)
+    var tc: Dictionary = sculpt_sim.tribes[0]
+    var center := Vector3(float(tc.cx),0,float(tc.cz))
+    # Find dry interior, not shoreline.
+    for zz in Sim.W:
+        for xx in Sim.W:
+            if sculpt_sim.heights[zz*Sim.W+xx]>0.2 and sculpt_sim.heights[zz*Sim.W+xx]<0.5:
+                center=Vector3(xx+0.5,0,zz+0.5)
+                break
+        if sculpt_sim.heights[sculpt_sim.cell(center.x,center.z)]>0.2:
+            break
+    var original: PackedFloat32Array=sculpt_sim.heights.duplicate()
+    check(divine_world.sculpt(sculpt_sim,[center],0.12)>0,"divine sculpt actually raises terrain")
+    var no_flood := true
+    for i in original.size():
+        if original[i]<0.08 and original[i]!=sculpt_sim.heights[i]:
+            no_flood=false
+    check(no_flood,"divine sculpt leaves shoreline and sea untouched")
+    check(divine_world.sculpt(sculpt_sim,[center],-0.12)>0,"divine sculpt lowers terrain")
+    check(divine_world.sculpt(sculpt_sim,[Vector3(-10,0,-10)],0.12)==0,"divine sculpt rejects outside world")
+    check(divine_world.irrigate(sculpt_sim,[Vector3(-10,0,-10),center])==0,"divine irrigation rejects ocean and invalid strokes")
+    var before: float=sculpt_sim.tribes[0].stock[0]
+    divine_world.configure_world(sculpt_sim,"Solara",0.45)
+    check(divine_world.world_name(sculpt_sim)=="Solara" and is_equal_approx(float(sculpt_sim.tribes[0].stock[0]),before*0.45),"realm rules change actual supplies")
+    check(divine_world.beat_score(0.0)==2 and divine_world.beat_score(0.18)==1 and divine_world.beat_score(0.4)==0,"rhythm scoring uses timing windows")
     print("RESULT ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
     quit(0 if failures == 0 else 1)
