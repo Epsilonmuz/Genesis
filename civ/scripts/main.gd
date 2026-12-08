@@ -3713,6 +3713,9 @@ func _build_ui() -> void:
     ins_lessons = _label("", 12, C_MUTED)
     ins_lessons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     mind_box.add_child(ins_lessons)
+    var lab = preload("res://scripts/lesson_panel.gd").new()
+    mind_box.add_child(lab)
+    lab.build(self)
     _tab(false)
 
     # ---- a followed life ends: their epitaph, and a way to follow one of their children
@@ -4641,7 +4644,7 @@ func _update_ui() -> void:
     var br = pp.brain
     var know := ", ".join(pp.discoveries) if pp.discoveries.size() > 0 else "nothing yet"
     var depth_words := ["acts on instinct and habit", "thinks one step ahead", "plans two steps ahead"]
-    know += "\nBrain: %d neurons (born with %d, grew %d) · understands its world %d%% · %s" % [br.nh, br.nh_born, br.grown, int(br.accuracy() * 100.0), depth_words[br.depth()]]
+    know += "\nBrain: %d neurons (born with %d, grew %d) · prediction score %d%% · %s" % [br.nh, br.nh_born, br.grown, int(br.accuracy() * 100.0), depth_words[br.depth()]]
     if br.plan.size() > 0:
         var steps2: Array = []
         for a in br.plan:
