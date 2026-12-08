@@ -161,6 +161,7 @@ func _initialize() -> void:
         voyages += t.get("seen_isles", {}).size()
     print("STAT voyages: %d islands reached by canoe" % voyages)
     check(voyages >= 1, "canoes cross the sea to other islands")
+    print("STAT wars in 30 days: %s" % str(sim.war_seen))
     check(techs > 0, "at least one discovery")
     var learned := 0.0
     var mem := 0
@@ -386,6 +387,32 @@ func _initialize() -> void:
     var cx0: float = tb0.cx
     sgod._migrate(tb0, "the test")
     check(sgod.ruins.size() >= 1 and absf(float(tb0.cx) - cx0) > 0.1 and int(tb0.moved) >= 1, "a tribe can lose its home and move")
+    # war: a raid between neighbours ends in plunder or a retreat, with real blows struck
+    var sw = Sim.new()
+    sw.generate(4242)
+    sw.choose(0)
+    for i in 600:
+        sw.step(0.1)
+    for q in sw.alive_in(1):
+        q.age = maxf(q.age, 6.0)
+    var msg0: String = sw.start_raid(sw.tribes[1], sw.tribes[0], false)
+    print("STAT war start: ", msg0)
+    var ended_raid := false
+    for i in 6000:
+        sw.step(0.1)
+        if sw.raids.is_empty():
+            ended_raid = true
+            break
+    print("STAT war: %s" % str(sw.war_seen))
+    check(int(sw.war_seen.get("hits", 0)) > 0, "warriors and defenders really fight")
+    check(ended_raid and (int(sw.war_seen.get("plunder", 0)) + int(sw.war_seen.get("repelled", 0))) > 0, "a raid ends in plunder or a retreat")
+    var far: int = -1
+    for t in sw.tribes:
+        if int(t.isle_id) != 0 and not sw.tribes[0].tech.has("boats"):
+            far = t.id
+            break
+    if far >= 0:
+        check(sw.order_raid(far).contains("Boats"), "raiding across the sea needs boats")
     # secrets: only the player can cause them
     var sg = Sim.new()
     sg.generate(31)

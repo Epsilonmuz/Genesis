@@ -1907,7 +1907,7 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     if cheer.has(pp.id) and tnow < float(cheer[pp.id]):
         want = "Cheer"
     elif moved:
-        want = "Running_A" if pp.fear > 0.4 else "Walking_A"
+        want = "Running_A" if (pp.fear > 0.4 or pp.war >= 0) else "Walking_A"
     elif pp.working:
         if pp.intent == 1 or pp.intent == 2:
             want = "1H_Melee_Attack_Chop"
@@ -2967,6 +2967,13 @@ func _mind_events(dt: float) -> void:
                     target = n.position
                     dist = minf(dist, 20.0)
                     follow = false
+            "hit":
+                if close and fx_budget >= 0.3:
+                    fx_budget -= 0.3
+                    _burst(head, Color(0.85, 0.15, 0.1), 10, 1.4, 120.0)
+            "fell":
+                _burst(head, Color(0.5, 0.1, 0.08), 24, 1.6, 180.0)
+                _float_text(head + Vector3(0, 0.3, 0), "Fell in battle", Color(0.85, 0.8, 0.8), 34, 3.0)
             "say", "doubt":
                 if close and fx_budget >= 0.5:
                     fx_budget -= 0.5
@@ -3101,6 +3108,8 @@ func _sounds(dt: float) -> void:
         if pos.x >= 0.0:
             pos.y = sim.height_at(pos.x, pos.z) + 1.0
         match k:
+            "hit":
+                audio.play_at("chop", pos, 0.0, randf_range(0.7, 0.9))
             "flood":
                 audio.play("rumble", -2.0, 0.5)
             "volcano":
@@ -3491,6 +3500,22 @@ func _pick(sp: Vector2) -> Vector3:
 
 
 func _tap(sp: Vector2) -> void:
+    if tool == "war":
+        # tap an enemy camp to send your warriors there
+        var pw := _pick(sp)
+        var tk := -1
+        var bdw := 16.0
+        for t in sim.tribes:
+            var dw := Vector2(pw.x - float(t.cx), pw.z - float(t.cz)).length()
+            if pw.x >= 0.0 and dw < bdw:
+                bdw = dw
+                tk = t.id
+        if tk < 0:
+            _show_banner("Tap the camp of the people you want to raid.")
+            return
+        _show_banner(sim.order_raid(tk))
+        _set_tool("select")
+        return
     var best = _person_at_screen(sp)
     if tool == "select" or tool == "inspire":
         if tool == "select":
@@ -3560,8 +3585,8 @@ const C_PANEL := Color(0.04, 0.07, 0.11)
 const C_GOLD := Color(1.0, 0.84, 0.45)
 const C_TEXT := Color(0.9, 0.93, 0.96)
 const C_MUTED := Color(0.62, 0.7, 0.77)
-const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Bolt", "lightning"], ["Inspire", "inspire"], ["Feast", "feast"]]
-const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast"}
+const TOOLS := [["Select", "select"], ["Berries", "food"], ["Forest", "forest"], ["Stone", "stone"], ["Rain", "rain"], ["Bolt", "lightning"], ["Inspire", "inspire"], ["Feast", "feast"], ["War", "war"]]
+const TOOLS_SHORT := {"select": "Tap", "food": "Berry", "forest": "Tree", "stone": "Rock", "rain": "Rain", "lightning": "Bolt", "inspire": "Idea", "feast": "Feast", "war": "War"}
 
 var ui_root: Control
 var btn_plan: Button
@@ -3837,7 +3862,8 @@ func _build_ui() -> void:
     for tl in TOOLS:
         var id: String = tl[1]
         var cost: float = Sim.COST.get(id, 0.0)
-        var b := _button(tl[0] + ("\n%d" % int(cost) if cost > 0.0 else "\npeople"), func(): _set_tool(id), true)
+        var sub := ("%d" % int(cost)) if cost > 0.0 else ("raid" if id == "war" else "people")
+        var b := _button(tl[0] + "\n" + sub, func(): _set_tool(id), true)
         b.custom_minimum_size = Vector2(52, 52)
         b.add_theme_font_size_override("font_size", 12)
         for st in ["normal", "hover", "pressed", "hover_pressed"]:
@@ -3846,7 +3872,7 @@ func _build_ui() -> void:
             sbx.content_margin_right = 3
             b.add_theme_stylebox_override(st, sbx)
         b.set_meta("long", b.text)
-        b.set_meta("short", "%s\n%s" % [TOOLS_SHORT[id], ("%d" % int(cost)) if cost > 0.0 else "people"])
+        b.set_meta("short", "%s\n%s" % [TOOLS_SHORT[id], sub])
         tool_row.add_child(b)
         tool_btns[id] = b
         b.visible = sim.unlocked(id)
@@ -4576,7 +4602,7 @@ func _layout() -> void:
     tool_row.add_theme_constant_override("separation", 2 if tiny else 4)
     for id in tool_btns.keys():
         var tbn: Button = tool_btns[id]
-        tbn.custom_minimum_size = Vector2(42 if tiny else 56, 50)
+        tbn.custom_minimum_size = Vector2(minf(42.0, (vsz.x - 34.0) / float(tool_btns.size()) - 2.0) if tiny else 56.0, 50)
         tbn.add_theme_font_size_override("font_size", 11 if tiny else 12)
         tbn.text = String(tbn.get_meta("short" if tiny else "long"))
     prayer_box.offset_bottom = -(tool_h + 10.0)
@@ -5131,7 +5157,7 @@ func _celebrate(dt: float) -> void:
         var col: Color = sim.tribes[tk].color
         var rival: bool = sim.chosen >= 0 and tk != sim.chosen
         var kind: String = b.get("kind", "idea")
-        var kick := {"belief": "WHAT THEY BELIEVE", "town": "THEIR HOME GROWS", "family": "A GREAT FAMILY", "disaster": "DISASTER", "migration": "MIGRATION", "invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
+        var kick := {"war": "WAR", "voyage": "ACROSS THE SEA", "belief": "WHAT THEY BELIEVE", "town": "THEIR HOME GROWS", "family": "A GREAT FAMILY", "disaster": "DISASTER", "migration": "MIGRATION", "invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
         bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else (kick[kind] if kick.has(kind) else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH")))
         bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
