@@ -1405,7 +1405,7 @@ func _discover() -> void:
 func _announce(t: Dictionary, kind: String, name: String, desc: String, who: Person) -> void:
     # a breakthrough that is not an idea: a new way of thinking, a step of culture, a discovery, a bond between tribes, a secret
     if not ["belief", "town", "family", "disaster", "migration"].has(kind):
-        chron(kind, "%s: %s" % [name, desc], who.x if who != null else float(t.cx), who.z if who != null else float(t.cz), t.id)
+        chron(kind, "The %s · %s: %s" % [short_name(t.id), name, desc], who.x if who != null else float(t.cx), who.z if who != null else float(t.cz), t.id)
     _deed(who, kind, name.to_lower())
     var mine: bool = chosen < 0 or t.id == chosen
     if not mine:
@@ -2557,7 +2557,7 @@ func _beliefs(t: Dictionary) -> void:
     for k in t.seen.keys():
         signs += int(t.seen[k])
     # silence breeds doubt
-    if time - float(t.last_sign) > DAY * 2.0:
+    if time - float(t.last_sign) > DAY * 2.0 and (chosen < 0 or t.id == chosen):
         t.belief = clampf(float(t.belief) - 0.01, -1.0, 1.0)
     var avg := 0.0
     for q in pop:

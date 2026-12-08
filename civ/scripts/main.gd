@@ -3806,9 +3806,12 @@ func _toggle_plan() -> void:
         head.add_child(_button("Close", func(): plan_panel.visible = false))
         plan_info = _label("", 13, Color(0.9, 0.92, 1.0))
         plan_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        plan_info.custom_minimum_size = Vector2(320, 0)
+        plan_info.custom_minimum_size = Vector2(300, 0)
         v.add_child(plan_info)
-        v.add_child(_label("What should your people work at?", 13, C_MUTED))
+        var wl := _label("What should your people work at?", 13, C_MUTED)
+        wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        wl.custom_minimum_size = Vector2(300, 0)
+        v.add_child(wl)
         var fr := HBoxContainer.new()
         fr.add_theme_constant_override("separation", 4)
         v.add_child(fr)
@@ -3820,9 +3823,12 @@ func _toggle_plan() -> void:
             fb.add_theme_font_size_override("font_size", 12)
             fr.add_child(fb)
             plan_focus.append(fb)
-        v.add_child(_label("Which idea should they reach for? Tap one to make it the goal.", 13, C_MUTED))
+        var il := _label("Which idea should they reach for? Tap one to make it the goal.", 13, C_MUTED)
+        il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        il.custom_minimum_size = Vector2(300, 0)
+        v.add_child(il)
         var sc := ScrollContainer.new()
-        sc.custom_minimum_size = Vector2(330, 280)
+        sc.custom_minimum_size = Vector2(300, 280)
         sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
         v.add_child(sc)
         plan_list = VBoxContainer.new()
@@ -3964,7 +3970,7 @@ func _fill_history() -> void:
     if not near.is_empty():
         for k in sim.tribes.size():
             if k < near.pop.size():
-                parts.append("%s %d people, %d homes, brains %.0f" % [sim.short_name(k), int(near.pop[k]), int(near.huts[k]), float(near.nh[k])])
+                parts.append("%s %d people, %d homes, brains of %.0f neurons" % [sim.short_name(k), int(near.pop[k]), int(near.huts[k]), float(near.nh[k])])
     hist_stats.text = " · ".join(parts)
     for c in hist_list.get_children():
         c.queue_free()
