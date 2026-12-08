@@ -1861,6 +1861,15 @@ func _person_common(n: Node3D, pp) -> Node3D:
     idea.position = Vector3(0, 2.5, 0)
     idea.visible = false
     n.add_child(idea)
+    var tagl := Label3D.new()
+    tagl.name = "Tag"
+    tagl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    tagl.font_size = 34
+    tagl.outline_size = 9
+    tagl.no_depth_test = true
+    tagl.position = Vector3(0, 2.65, 0)
+    tagl.visible = false
+    n.add_child(tagl)
     var plan := Label3D.new()
     plan.name = "Plan"
     plan.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1948,6 +1957,15 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
     # up close you can read what the planners are thinking, and see whose brains have grown
     var br = pp.brain
     var near := cam_d < 32.0 and n.position.distance_to(cam_t) < 16.0 and n.visible
+    var tag: Label3D = n.get_node_or_null("Tag")
+    if tag != null:
+        var starred: bool = favs.has(pp.id)
+        tag.visible = n.visible and (starred or (names_on and near and (sim.chosen < 0 or pp.tribe == sim.chosen)))
+        if tag.visible:
+            tag.text = ("* " + pp.name) if starred else pp.name
+            tag.modulate = Color(1.0, 0.85, 0.3) if starred else Color(1, 1, 1, 0.85)
+            tag.fixed_size = starred
+            tag.pixel_size = 0.0016 if starred else 0.005
     var plan_l: Label3D = n.get_node("Plan")
     plan_l.visible = near and not idea.visible and br.plan.size() > 0 and br.depth() >= 1 and pp.id != selected_id
     if plan_l.visible:
@@ -2752,6 +2770,7 @@ func _process(dt: float) -> void:
     _day_night()
     _seasons(dt)
     _replay_step(dt)
+    _track(dt)
     if open_req != "":
         open_t -= dt
         if open_t <= 0.0:
@@ -3510,6 +3529,18 @@ func _pick(sp: Vector2) -> Vector3:
 
 
 func _tap(sp: Vector2) -> void:
+    if tool == "goto" or tool == "rally":
+        var pg := _pick(sp)
+        if pg.x < 0.0:
+            _show_banner("Tap the ground where you want them.")
+            return
+        if tool == "goto":
+            _show_banner(sim.order(sim.person_by_id(selected_id), "goto", pg.x, pg.z))
+        else:
+            _show_banner(sim.order_all("goto", pg.x, pg.z))
+        _ring_fx(Vector3(pg.x, sim.height_at(pg.x, pg.z), pg.z))
+        _set_tool("select")
+        return
     if tool == "war":
         # tap an enemy camp to send your warriors there
         var pw := _pick(sp)
@@ -3619,6 +3650,17 @@ var tools_panel: PanelContainer
 var tool_row: HBoxContainer
 var tab_life: Button
 var ins_family: Label
+var btn_star: Button
+var favs := {}               # person id -> true: the people you keep an eye on
+var names_on := false
+var people_panel: PanelContainer
+var people_list: VBoxContainer
+var people_all := false
+var map_panel: PanelContainer
+var map_view
+var map_rows: VBoxContainer
+var side_box: VBoxContainer
+var arrows: Array = []
 var btn_heir: Button
 var tab_mind: Button
 var life_box: VBoxContainer
@@ -3970,6 +4012,24 @@ func _build_ui() -> void:
     mind_box.visible = false
     body.add_child(mind_box)
     # life
+    var nav := HBoxContainer.new()
+    life_box.add_child(nav)
+    for spec0 in [["Prev", func(): _step_person(-1)], ["Star", func(): _toggle_fav()], ["Next", func(): _step_person(1)]]:
+        var nb := _button(spec0[0], spec0[1])
+        nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        nb.add_theme_font_size_override("font_size", 13)
+        nav.add_child(nb)
+        if spec0[0] == "Star":
+            btn_star = nb
+    life_box.add_child(_label("Ask them to", 13, C_GOLD))
+    var orow := HFlowContainer.new()
+    life_box.add_child(orow)
+    for spec1 in [["Food", "food"], ["Wood", "wood"], ["Stone", "stone"], ["Rest", "rest"], ["Home", "home"], ["Come here", "goto"]]:
+        var ok: String = spec1[1]
+        var ob := _button(spec1[0], func(): _order(ok))
+        ob.custom_minimum_size = Vector2(0, 38)
+        ob.add_theme_font_size_override("font_size", 13)
+        orow.add_child(ob)
     ins_hunger = _bar(life_box, "Hunger", Color(1.0, 0.55, 0.45))
     ins_energy = _bar(life_box, "Energy", Color(0.45, 0.9, 0.75))
     var row1 := HBoxContainer.new()
@@ -4094,6 +4154,7 @@ func _build_ui() -> void:
     bt_age = _label("", 17, C_GOLD)
     bt_age.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     bv.add_child(bt_age)
+    _side_buttons()
     _layout()
 
 
@@ -4555,6 +4616,350 @@ func _name_heir() -> void:
     _show_banner(sim.bless_heir(pp))
 
 
+func _order(kind: String) -> void:
+    var pp = sim.person_by_id(selected_id)
+    if pp == null:
+        return
+    if kind == "goto":
+        tool = "goto"
+        _show_banner("Tap the ground where %s should go." % pp.name)
+        return
+    _show_banner(sim.order(pp, kind))
+
+
+func _my_people() -> Array:
+    var out: Array = []
+    for q in sim.people:
+        if q.alive and (sim.chosen < 0 or q.tribe == sim.chosen or people_all):
+            out.append(q)
+    out.sort_custom(func(a, b): return (1 if favs.has(a.id) else 0) * 1000 + a.tribe * -100 + sim.stage(a) > (1 if favs.has(b.id) else 0) * 1000 + b.tribe * -100 + sim.stage(b))
+    return out
+
+
+func _step_person(dir: int) -> void:
+    # through your people one by one
+    var list: Array = []
+    for q in sim.people:
+        if q.alive and q.away <= 0.0 and (sim.chosen < 0 or q.tribe == sim.chosen):
+            list.append(q)
+    if list.is_empty():
+        return
+    var i := 0
+    for k in list.size():
+        if list[k].id == selected_id:
+            i = k
+    var q2 = list[(i + dir + list.size()) % list.size()]
+    _go_to_person(q2)
+
+
+func _go_to_person(q) -> void:
+    _select(q.id)
+    target = Vector3(q.x, 0, q.z)
+    dist = minf(dist, 14.0)
+    follow = true
+    intro = false
+
+
+func _toggle_fav() -> void:
+    if selected_id < 0:
+        return
+    if favs.has(selected_id):
+        favs.erase(selected_id)
+    else:
+        favs[selected_id] = true
+        _show_banner("Starred: you will always see where they are.")
+
+
+func _doing(q) -> String:
+    if q.away > 0.0:
+        return "at sea"
+    if q.trip >= 0:
+        return "exploring %s" % Sim.ISLANDS[sim.island_at(q.x, q.z)][3] if sim.island_at(q.x, q.z) >= 0 else "exploring"
+    if q.war >= 0:
+        return "at war"
+    if not q.order.is_empty():
+        return "doing as you asked: %s" % Sim.ORDER_WORDS.get(String(q.order.kind), "")
+    if q.sick > 0.0:
+        return "sick"
+    return String(Sim.INTENTS[q.intent]).to_lower()
+
+
+func _toggle_people() -> void:
+    if people_panel == null:
+        people_panel = PanelContainer.new()
+        people_panel.add_theme_stylebox_override("panel", _panel_style(0.94, 22, Color(0.6, 0.85, 1.0, 0.6)))
+        people_panel.anchor_left = 0.03
+        people_panel.anchor_right = 0.97
+        people_panel.anchor_top = 0.12
+        people_panel.anchor_bottom = 0.9
+        people_panel.visible = false
+        ui_root.add_child(people_panel)
+        var v := VBoxContainer.new()
+        v.add_theme_constant_override("separation", 6)
+        people_panel.add_child(v)
+        var head := HBoxContainer.new()
+        v.add_child(head)
+        var ttl := _label("People", 24, C_GOLD)
+        ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        head.add_child(ttl)
+        head.add_child(_button("Close", func(): people_panel.visible = false))
+        var cmd := HFlowContainer.new()
+        v.add_child(cmd)
+        cmd.add_child(_button("Everyone home", func(): _show_banner(sim.order_all("home"))))
+        cmd.add_child(_button("Everyone here", func(): _rally_tap()))
+        cmd.add_child(_button("Names", func(): _toggle_names()))
+        cmd.add_child(_button("Mine / all", func(): _toggle_all()))
+        var sc := ScrollContainer.new()
+        sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        v.add_child(sc)
+        people_list = VBoxContainer.new()
+        people_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        people_list.add_theme_constant_override("separation", 3)
+        sc.add_child(people_list)
+    people_panel.visible = not people_panel.visible
+    if people_panel.visible:
+        _fill_people()
+
+
+func _fill_people() -> void:
+    for c in people_list.get_children():
+        c.queue_free()
+    for q in _my_people():
+        var where: String = Sim.ISLANDS[maxi(0, sim.island_at(q.x, q.z))][3] if q.away <= 0.0 else "the sea"
+        var txt := "%s%s · %s · %s · %s" % ["* " if favs.has(q.id) else "", q.name, Sim.STAGES[sim.stage(q)], _doing(q), where]
+        if people_all:
+            txt = "%s · %s" % [sim.short_name(q.tribe), txt]
+        var b := _button(txt, func(): _pick_from_list(q))
+        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        b.add_theme_font_size_override("font_size", 13)
+        b.add_theme_color_override("font_color", C_GOLD if favs.has(q.id) else (sim.tribes[q.tribe].color as Color).lightened(0.35))
+        people_list.add_child(b)
+
+
+class MapView extends Control:
+    # the whole archipelago: islands, camps, your people, the ones you starred
+    var main = null
+    var tex: ImageTexture
+    func _gui_input(ev: InputEvent) -> void:
+        if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
+            var p: Vector2 = ev.position
+            var s := minf(size.x, size.y)
+            var o := (size - Vector2(s, s)) * 0.5
+            var w := (p - o) / s * float(Sim.W)
+            main._map_tap(w)
+            accept_event()
+    func _draw() -> void:
+        var sim = main.sim
+        var s := minf(size.x, size.y)
+        var o := (size - Vector2(s, s)) * 0.5
+        var k := s / float(Sim.W)
+        if tex == null:
+            var img := Image.create(Sim.W, Sim.W, false, Image.FORMAT_RGB8)
+            for z in Sim.W:
+                for x in Sim.W:
+                    var h: float = sim.heights[z * Sim.W + x]
+                    var c := Color(0.08, 0.22, 0.36) if h <= 0.0 else (Color(0.82, 0.76, 0.55) if h < 0.9 else Color(0.3, 0.5, 0.26).lerp(Color(0.55, 0.5, 0.45), clampf((h - 3.0) / 6.0, 0.0, 1.0)))
+                    img.set_pixel(x, z, c)
+            tex = ImageTexture.create_from_image(img)
+        draw_texture_rect(tex, Rect2(o, Vector2(s, s)), false)
+        for il in Sim.ISLANDS:
+            draw_string(ThemeDB.fallback_font, o + Vector2(float(il[0]) - float(il[2]) * 0.8, float(il[1]) - float(il[2]) - 2.0) * k, String(il[3]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.85))
+        for t in sim.tribes:
+            if sim.alive_in(t.id).is_empty():
+                continue
+            var cp: Vector2 = o + Vector2(float(t.cx), float(t.cz)) * k
+            draw_circle(cp, 6.0, t.color)
+            draw_string(ThemeDB.fallback_font, cp + Vector2(8, 4), sim.short_name(t.id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, t.color)
+        for q in sim.people:
+            if not q.alive or q.away > 0.0:
+                continue
+            var mine: bool = sim.chosen < 0 or q.tribe == sim.chosen
+            var pp: Vector2 = o + Vector2(q.x, q.z) * k
+            if main.favs.has(q.id):
+                draw_circle(pp, 4.0, Color(1.0, 0.85, 0.3))
+                draw_string(ThemeDB.fallback_font, pp + Vector2(5, -3), q.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.85, 0.3))
+            elif mine:
+                draw_circle(pp, 1.8, Color(1, 1, 1, 0.9))
+        for e in sim.expeditions:
+            var f := clampf((sim.time - float(e.t0)) / maxf(1.0, float(e.dur)), 0.0, 1.0)
+            var a := Vector2(float(e.sx), float(e.sz))
+            var b := Vector2(float(e.get("dx", e.sx)), float(e.get("dz", e.sz)))
+            var g: float = minf(1.0, f * 2.0) if f < 0.5 else maxf(0.0, 2.0 - f * 2.0)
+            draw_circle(o + a.lerp(b, g) * k, 3.0, Color(0.9, 0.7, 0.4))
+        var cam_p: Vector2 = o + Vector2(main.target.x, main.target.z) * k
+        draw_arc(cam_p, 10.0, 0.0, TAU, 24, Color(1, 1, 1, 0.8), 1.5)
+
+
+func _toggle_map() -> void:
+    if map_panel == null:
+        map_panel = PanelContainer.new()
+        map_panel.add_theme_stylebox_override("panel", _panel_style(0.95, 22, Color(0.6, 0.85, 1.0, 0.6)))
+        map_panel.anchor_left = 0.03
+        map_panel.anchor_right = 0.97
+        map_panel.anchor_top = 0.1
+        map_panel.anchor_bottom = 0.92
+        map_panel.visible = false
+        ui_root.add_child(map_panel)
+        var v := VBoxContainer.new()
+        v.add_theme_constant_override("separation", 6)
+        map_panel.add_child(v)
+        var head := HBoxContainer.new()
+        v.add_child(head)
+        var ttl := _label("The islands", 22, C_GOLD)
+        ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        head.add_child(ttl)
+        head.add_child(_button("Close", func(): map_panel.visible = false))
+        v.add_child(_label("Tap the map to fly there. Gold dots are the people you starred.", 12, C_MUTED))
+        map_view = MapView.new()
+        map_view.main = self
+        map_view.custom_minimum_size = Vector2(300, 300)
+        map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        v.add_child(map_view)
+        var sc := ScrollContainer.new()
+        sc.custom_minimum_size = Vector2(0, 150)
+        sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        v.add_child(sc)
+        map_rows = VBoxContainer.new()
+        map_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        sc.add_child(map_rows)
+    map_panel.visible = not map_panel.visible
+    if map_panel.visible:
+        for c in map_rows.get_children():
+            c.queue_free()
+        for k in Sim.ISLANDS.size():
+            var kk: int = k
+            var il: Array = Sim.ISLANDS[k]
+            var who: Array = []
+            for t in sim.tribes:
+                if int(t.get("isle_id", 0)) == k and not sim.alive_in(t.id).is_empty():
+                    who.append(sim.short_name(t.id))
+            var row := HBoxContainer.new()
+            var l := _label("%s · %s" % [il[3], ", ".join(PackedStringArray(who)) if not who.is_empty() else "nobody"], 13, C_TEXT)
+            l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+            row.add_child(l)
+            row.add_child(_button("Look", func(): _map_look(kk)))
+            var mine_isle: bool = sim.chosen >= 0 and int(sim.tribes[sim.chosen].get("isle_id", 0)) == k
+            if not mine_isle:
+                row.add_child(_button("Voyage", func(): _map_voyage(kk)))
+            map_rows.add_child(row)
+
+
+func _rally_tap() -> void:
+    people_panel.visible = false
+    tool = "rally"
+    _show_banner("Tap the ground where your people should gather.")
+
+
+func _toggle_names() -> void:
+    names_on = not names_on
+    _show_banner("Names shown up close." if names_on else "Names hidden.")
+
+
+func _toggle_all() -> void:
+    people_all = not people_all
+    _fill_people()
+
+
+func _pick_from_list(q) -> void:
+    people_panel.visible = false
+    _go_to_person(q)
+
+
+func _map_look(k: int) -> void:
+    map_panel.visible = false
+    var il: Array = Sim.ISLANDS[k]
+    _look_at(Vector2(float(il[0]), float(il[1])))
+
+
+func _map_voyage(k: int) -> void:
+    map_panel.visible = false
+    _show_banner(sim.order_voyage(k))
+
+
+func _map_tap(w: Vector2) -> void:
+    if w.x < 0.0 or w.y < 0.0 or w.x > Sim.W or w.y > Sim.W:
+        return
+    map_panel.visible = false
+    _look_at(w)
+
+
+func _look_at(w: Vector2) -> void:
+    target = Vector3(w.x, 0, w.y)
+    dist = clampf(dist, 25.0, 45.0)
+    follow = false
+    intro = false
+
+
+func _side_buttons() -> void:
+    # always at hand on the right: your people, the map
+    side_box = VBoxContainer.new()
+    side_box.add_theme_constant_override("separation", 8)
+    side_box.anchor_left = 1.0
+    side_box.anchor_right = 1.0
+    side_box.anchor_top = 1.0
+    side_box.anchor_bottom = 1.0
+    side_box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+    side_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+    ui_root.add_child(side_box)
+    for spec in [["People", func(): _toggle_people()], ["Map", func(): _toggle_map()]]:
+        var b := _button(spec[0], spec[1])
+        b.custom_minimum_size = Vector2(70, 46)
+        b.add_theme_font_size_override("font_size", 14)
+        b.add_theme_color_override("font_color", C_GOLD)
+        side_box.add_child(b)
+    for i in 6:
+        var a := _button("", func(): pass)
+        a.add_theme_font_size_override("font_size", 12)
+        a.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+        a.visible = false
+        ui_root.add_child(a)
+        arrows.append(a)
+
+
+func _track(_dt: float) -> void:
+    # names over heads, and arrows at the edge of the screen pointing to starred people out of sight
+    if side_box == null:
+        return
+    var vsz := get_viewport().get_visible_rect().size
+    side_box.offset_right = -10.0
+    side_box.offset_bottom = -(84.0 + prayer_box.size.y + 14.0)
+    var ai := 0
+    for id in favs.keys():
+        var q = sim.person_by_id(int(id))
+        if q == null or not q.alive or not people_nodes.has(int(id)):
+            favs.erase(id)
+            continue
+        var n: Node3D = people_nodes[int(id)]
+        var wp := n.position + Vector3(0, 1.0, 0)
+        var behind := cam.is_position_behind(wp)
+        var sp := cam.unproject_position(wp)
+        var inside := not behind and sp.x > 20.0 and sp.y > 120.0 and sp.x < vsz.x - 20.0 and sp.y < vsz.y - 120.0
+        if inside or ai >= arrows.size() or q.away > 0.0:
+            continue
+        var c := vsz * 0.5
+        var d := (sp - c) if not behind else (c - sp)
+        if d.length() < 1.0:
+            d = Vector2(0, 1)
+        var e := c + d.normalized() * minf(vsz.x, vsz.y) * 2.0
+        e.x = clampf(e.x, 10.0, vsz.x - 110.0)
+        e.y = clampf(e.y, 130.0, vsz.y - 150.0)
+        var a: Button = arrows[ai]
+        ai += 1
+        var dirc := ">" if d.x > absf(d.y) else ("<" if -d.x > absf(d.y) else ("v" if d.y > 0.0 else "^"))
+        a.text = "%s %s" % [dirc, q.name] if dirc != ">" else "%s %s" % [q.name, dirc]
+        a.position = e
+        a.visible = true
+        for cn in a.pressed.get_connections():
+            a.pressed.disconnect(cn.callable)
+        var qq = q
+        a.pressed.connect(func(): _go_to_person(qq))
+    for k in range(ai, arrows.size()):
+        (arrows[k] as Button).visible = false
+
+
 func _tab(mind: bool) -> void:
     life_box.visible = not mind
     mind_box.visible = mind
@@ -4952,6 +5357,8 @@ func _update_ui() -> void:
         role_txt = "\nLearns by copying %s" % role.name
     ins_life.text = "Doing: %s · feels %s\n%s\n%s%s" % [Sim.INTENTS[pp.intent], mood_word, _cap1(sim.traits_text(pp)), fam_txt, role_txt]
     btn_follow_life.text = "Following" if sim.followed == pp.id else "Follow life"
+    if btn_star != null:
+        btn_star.text = "Starred" if favs.has(pp.id) else "Star"
     ins_family.text = _family_text(pp)
     btn_heir.visible = (sim.chosen < 0 or pp.tribe == sim.chosen) and sim.stage(pp) >= 2
     btn_heir.disabled = pp.heir

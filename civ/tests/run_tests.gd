@@ -413,6 +413,39 @@ func _initialize() -> void:
             break
     if far >= 0:
         check(sw.order_raid(far).contains("Boats"), "raiding across the sea needs boats")
+    # the god's hand: orders, a gathering, and a voyage you send
+    var so = Sim.new()
+    so.generate(515)
+    so.choose(0)
+    for i in 300:
+        so.step(0.1)
+    var ad = null
+    for q in so.alive_in(0):
+        if so.stage(q) >= 2:
+            ad = q
+            break
+    so.tribes[0].belief = 0.5
+    so.order(ad, "wood")
+    for i in 40:
+        so.step(0.1)
+    check(ad.intent == 1, "a person you ask to gather wood does it")
+    var gx: float = float(so.tribes[0].cx) + 5.0
+    var gz: float = float(so.tribes[0].cz)
+    if so.land(gx, gz):
+        so.order(ad, "goto", gx, gz)
+        for i in 200:
+            so.step(0.1)
+        check(Vector2(ad.x - gx, ad.z - gz).length() < 2.0, "a person you call comes to where you tapped")
+    so.faith = 100.0
+    var vmsg: String = so.order_voyage(1)
+    print("STAT voyage: ", vmsg)
+    for i in 12000:
+        so.step(0.1)
+        if int(so.orders_seen.get("home_again", 0)) > 0:
+            break
+    print("STAT voyage result: %s" % str(so.orders_seen))
+    check(int(so.orders_seen.get("explored", 0)) > 0, "a crew you send lands and explores the island on foot")
+    check(int(so.orders_seen.get("home_again", 0)) > 0, "the crew comes home")
     # secrets: only the player can cause them
     var sg = Sim.new()
     sg.generate(31)
