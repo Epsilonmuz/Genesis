@@ -1,28 +1,42 @@
-# Teaching a person in Genesis Tribes
+# Raise a learner and revisit their island
 
-Select someone, open Mind and scroll below the neuron diagram.
+## Try a sentence the person has never heard
 
-1. Enter **casa**, select **Go home**, then press **Teach**. This records an association for that individual.
-2. Press **Test**. Recall is free and leaves memory unchanged. Try the same word with a stranger.
-3. Press **Mark brain**, then **Say**. A recognized command uses the normal whisper, costs two faith and sets an intent. Terrain and needs can affect what happens next.
-4. Tap a neuron. The panel shows activation times each outgoing weight, split into base and plastic components. These are contributions before planning. The percentage point changes compare current action probabilities with the marked moment. Other experiences can also change them.
-5. Follow a family. Every five simulation seconds a living parent within four tiles can pass one association to a child. Check the source beside the word. Repetition strengthens recall. Tied meanings produce uncertainty.
-6. Toggle orbit while following. Scrub the map or play the last 180 samples. Colors distinguish tribes and white squares mark homes. The live island keeps running unless paused separately.
+1. Select a person and open **Mind**. Scroll below the neuron diagram.
+2. Teach **casa** as **Go home** and **duerme** as **Rest**.
+3. Enter **casa duerme** and press **Test**. You should see both intentions in order. Try the reverse order. Testing is free.
+4. Press **Say** to spend two faith per intention. The first uses the ordinary whisper. Subsequent intentions start at decision boundaries. Hunger, terrain and interruptions can affect the outcome. Another whisper cancels the queue.
+5. Try the phrase with a stranger. Watch nearby children and neighbors pick up words. The vocabulary panel names the latest teacher.
+6. Tap a parent portrait to follow a living parent or see a deceased parent's deeds. Portraits reflect inherited appearance, mood, age and heir status.
 
-## Model boundaries
+People can coin names after rewarding actions. The interpreter combines remembered chunks and prefers longer learned expressions when they reduce the number of chunks. Unknown phrases fail without a charge. Seven action meanings are available. This is a small compositional vocabulary without general conversation or object grounding.
 
-Words use decaying association scores. Recall requires a unique winner scoring at least 0.35. Memory half-life varies around the parental average with Gaussian variation and bounds of 45–240 simulation seconds. Vocabulary must be learned. These are game parameters. The seven action meanings are fixed. This system runs alongside tribal diplomacy vocabulary. It has no grammar, object recognition or free-form conversation.
+Memory scores decay with an inherited half-life of 45–240 simulation seconds. Recall needs a unique winner scoring at least 0.35. These are game parameters. Diplomatic vocabulary is separate. Trade and treaty checks use the two participants' current translations. The tribe overview aggregates encountered vocabulary.
 
-The map stores positions and homes for roughly 15 simulated minutes in memory. It cannot restore terrain, weather, brains or an earlier playable save. Regeneration clears the archive. Custom lessons are session-only.
+## Inspect a decision
 
-## Integration for concurrent development
+Press **Mark brain** and compare the next action probabilities in percentage points. Tap a neuron for its activation times each outgoing weight, split into base and plastic contributions before planning. Other experiences can change the probabilities. The prediction score measures model error.
 
-Keep the Mind panel registration in main.gd and the Person fields, generation reset, birth trait, sample hook and heir guard in sim.gd when reconciling branches. The separate lesson scripts own the new logic. No changes to deployment, assets or Claude's branch are required by this patch.
+## Keep your island
 
-Run from civ with Godot 4 after importing the project.
+Choose **Plan → Archive → Save island**. This replaces one local slot. Load from the opening tribe chooser or Archive. Loaded worlds start paused. Press play to continue. Save before closing. Browser storage belongs to that browser and site and may be cleared. There is no cloud sync.
+
+## Walk through history
+
+After choosing a tribe, open **Plan → Archive**, choose a timestamp and press **Visit in 3D**. The game rebuilds a playable island from that checkpoint. Explore or run an alternate future. Choose **Plan → Archive → Return to present** to discard the visit and resume the original island paused. Return before closing. The protected present and checkpoint list live in memory.
+
+The game samples every 30 simulated seconds, keeping up to 12 compressed worlds within a soft 16 MiB budget. Snapshots over 32 MiB uncompressed are skipped. The separate Mind map samples people and housing every five seconds. Camera position, transient animations and audio are recreated. The event tour remains available under History.
+
+## Integration and verification
+
+Keep the archive startup and Plan hooks in main.gd, personal translation and intent fields in sim.gd, and the Mind registration when combining branches. Archive format 1 stores simulation script fields, metadata, RNG state, people, brains and word memory. Review the schema when adding object-valued fields.
+
+Run from civ after importing assets with Godot 4.4.1.
 
     godot --headless -s tests/learning.gd
+    godot --headless -s tests/archive.gd
     godot --headless -s tests/lesson_ui.gd
+    godot --headless -s tests/visit.gd
     godot --headless -s tests/run_tests.gd
 
-Check mobile keyboard, scrolling, camera motion and web export on device before release. Future work includes contextual generalization tests, individual diplomatic comprehension, persistent world snapshots and historical 3D rendering.
+The visit test writes user://test-only.bin. Verify the virtual keyboard, touch scrolling, local storage and checkpoint performance on physical iPhone hardware before release.
