@@ -252,33 +252,33 @@ func _initialize() -> void:
     check(sim.lineage.size() >= sim.births + 18 and sim.houses.size() >= 1, "every life is recorded and great minds found houses")
     check(culture_max >= 2, "tribes climb the culture ladder")
     # a god who answers: a faith, a shrine and a statue
-    var sb = Sim.new()
-    sb.generate(77)
-    sb.choose(0)
-    var tb0: Dictionary = sb.tribes[0]
+    var sgod = Sim.new()
+    sgod.generate(77)
+    sgod.choose(0)
+    var tb0: Dictionary = sgod.tribes[0]
     for i in 6000:
-        sb.step(0.1)
+        sgod.step(0.1)
         tb0.stock[1] = maxf(float(tb0.stock[1]), 40.0)
         tb0.stock[2] = maxf(float(tb0.stock[2]), 40.0)
-        for pr in sb.prayers.duplicate():
+        for pr in sgod.prayers.duplicate():
             if int(pr.tribe) == 0:
-                sb.witness(String(pr.kind), float(tb0.cx), float(tb0.cz))
-                sb._answer(String(pr.kind), float(tb0.cx), float(tb0.cz), 0)
+                sgod.witness(String(pr.kind), float(tb0.cx), float(tb0.cz))
+                sgod._answer(String(pr.kind), float(tb0.cx), float(tb0.cz), 0)
     print("STAT answered god: belief %.2f, faith '%s', shrines %d, statues %s" % [tb0.belief, tb0.faith_name, tb0.shrines, str(tb0.statues)])
     check(tb0.faith_name != "" and int(tb0.shrines) >= 1, "a god who answers becomes a faith with shrines")
     # an heir, and a tribe that must move
-    var adult = null
-    for q in sb.alive_in(0):
-        if sb.stage(q) >= 3:
-            adult = q
-    if adult != null:
-        sb.faith = 50.0
-        var nh0: int = adult.brain.nh
-        sb.bless_heir(adult)
-        check(adult.heir and adult.brain.nh >= mini(nh0 + 2, 16) and int(tb0.heir) == adult.id, "the god can name an heir whose mind grows")
+    var heir_c = null
+    for q in sgod.alive_in(0):
+        if sgod.stage(q) >= 3:
+            heir_c = q
+    if heir_c != null:
+        sgod.faith = 50.0
+        var nh0: int = heir_c.brain.nh
+        sgod.bless_heir(heir_c)
+        check(heir_c.heir and heir_c.brain.nh >= mini(nh0 + 2, 16) and int(tb0.heir) == heir_c.id, "the god can name an heir whose mind grows")
     var cx0: float = tb0.cx
-    sb._migrate(tb0, "the test")
-    check(sb.ruins.size() >= 1 and absf(float(tb0.cx) - cx0) > 0.1 and int(tb0.moved) >= 1, "a tribe can lose its home and move")
+    sgod._migrate(tb0, "the test")
+    check(sgod.ruins.size() >= 1 and absf(float(tb0.cx) - cx0) > 0.1 and int(tb0.moved) >= 1, "a tribe can lose its home and move")
     # secrets: only the player can cause them
     var sg = Sim.new()
     sg.generate(31)
