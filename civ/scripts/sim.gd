@@ -1584,7 +1584,7 @@ func _check_inventions(t: Dictionary, q: Person) -> void:
     log_event("Invention! %s of the %s worked out for themselves: %s when %s." % [q.name, short_name(t.id), INTENTS[ka].to_lower(), pr[0]], t.id)
     inventions.append({"tribe": t.id, "who": q.name, "key": key})
     # they act on it at once, and the people nearby watch and pick it up
-    mind_cue("invent", q.id, "Invented!\n%s when %s" % [INTENTS[ka], pr[0]])
+    mind_cue("invent", q.id, "Invented: %s!\n%s when %s" % [INTENTS[ka], INTENTS[ka], pr[0]])
     q.intent = ka
     q.target = -1
     q.think_t = TASK_T[ka]

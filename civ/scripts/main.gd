@@ -136,6 +136,7 @@ func _ready() -> void:
             sim.faith = maxf(sim.faith, 60.0)
         # ?open=plan|history|person opens a screen a few seconds in (for previews)
         var qo = JavaScriptBridge.eval("new URLSearchParams(location.search).get('open') || ''", true)
+        print("preview param open=", qo)
         if qo is String:
             open_req = String(qo)
     print("island seed %d" % sd)
@@ -2503,6 +2504,7 @@ func _process(dt: float) -> void:
         if open_t <= 0.0:
             var what := open_req
             open_req = ""
+            print("preview opens ", what)
             bt_queue.clear()
             if what == "plan":
                 _toggle_plan()
@@ -2689,7 +2691,9 @@ func _mind_events(dt: float) -> void:
             "invent":
                 _burst(head, Color(1.0, 0.92, 0.5), 60, 4.0, 180.0)
                 _ring_pulse(n.position, Color(1.0, 0.85, 0.4, 0.95))
-                _float_text(head + Vector3(0, 0.5, 0), String(e.txt), Color(1.0, 0.9, 0.5), 44, 5.0)
+                if Time.get_ticks_msec() / 1000.0 > invent_text_t:
+                    invent_text_t = Time.get_ticks_msec() / 1000.0 + 4.0
+                    _float_text(head + Vector3(0, 0.5, 0), String(e.txt).split("\n")[0], Color(1.0, 0.9, 0.5), 44, 4.0)
                 var lt := OmniLight3D.new()
                 lt.light_color = Color(1.0, 0.85, 0.5)
                 lt.light_energy = 6.0
@@ -2722,6 +2726,7 @@ func _mind_events(dt: float) -> void:
 
 
 var open_req := ""
+var invent_text_t := 0.0
 var open_t := 4.0
 var snow_fx: CPUParticles3D
 var volcano_fx: Node3D
