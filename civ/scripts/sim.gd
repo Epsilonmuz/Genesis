@@ -2534,7 +2534,7 @@ func witness(kind: String, x: float, z: float) -> void:
 
 
 func _believe(t: Dictionary, sign: float) -> void:
-    t.belief = clampf(float(t.belief) + (0.14 if sign > 0.0 else -0.1), -1.0, 1.0)
+    t.belief = clampf(float(t.belief) + (0.14 if sign > 0.0 else -0.06), -1.0, 1.0)
     t.last_sign = time
     for q in alive_in(t.id):
         # some trust easily, some never do
@@ -2743,10 +2743,13 @@ func _learn_words(a: Person, b: Person) -> String:
                 miss.append(c)
         if miss.is_empty():
             continue
-        var c2: String = miss[rng.randi() % miss.size()]
-        known[c2] = them.lex[c2]
-        if out == "":
-            out = "the %s learned the %s's word for %s: '%s'" % [short_name(me.id), short_name(them.id), c2, them.lex[c2]]
+        var picks: Array = []
+        while picks.size() < 2 and not miss.is_empty():
+            picks.append(miss.pop_at(rng.randi() % miss.size()))
+        for c2 in picks:
+            known[c2] = them.lex[c2]
+            if out == "":
+                out = "the %s learned the %s's word for %s: '%s'" % [short_name(me.id), short_name(them.id), c2, them.lex[c2]]
     return out
 
 
@@ -2877,6 +2880,11 @@ func _deed(who: Person, kind: String, what: String) -> void:
     if not GREAT_DEEDS.has(kind):
         return
     var t: Dictionary = tribes[who.tribe]
+    var great := 0
+    if lineage.has(who.id):
+        great = lineage[who.id].deeds.size()
+    if who.house == "" and great < 3:
+        return   # a house is founded by someone with a string of great deeds
     if who.house == "":
         var hn := "House of %s" % who.name
         if houses.has(hn):
