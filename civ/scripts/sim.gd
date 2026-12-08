@@ -924,8 +924,8 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         if pp.away <= 0.0:
             var rr := raid_of(pp) if pp.war >= 0 else {}
             if not rr.is_empty() and String(rr.state) != "home":
-                pp.x = float(rr.lx) + rng.randf_range(-1.0, 1.0)
-                pp.z = float(rr.lz) + rng.randf_range(-1.0, 1.0)
+                pp.x = float(rr.get("lx", rr.tx)) + rng.randf_range(-1.0, 1.0)
+                pp.z = float(rr.get("lz", rr.tz)) + rng.randf_range(-1.0, 1.0)
             elif not rr.is_empty():
                 pp.x = float(rr.sx) + rng.randf_range(-1.0, 1.0)
                 pp.z = float(rr.sz) + rng.randf_range(-1.0, 1.0)

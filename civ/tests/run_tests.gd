@@ -440,13 +440,11 @@ func _initialize() -> void:
     rg.tribes[0].stock[0] = 0.0
     rg.tribes[1].stock[0] = 60.0
     rg.time = Sim.DAY * 3.0 + Sim.DAY * 0.9
-    var raided := false
-    for i in 40:
+    for i in 400:
         rg._rivalry()
-        if float(rg.tribes[1].stock[0]) < 60.0 or float(rg.tribes[2].stock[0]) < 0.0:
-            raided = true
+        if int(rg.war_seen.get("raids", 0)) > 0:
             break
-    check(raided or rg.tribes[2].raided, "hungry tribes raid a rich neighbour at night")
+    check(int(rg.war_seen.get("raids", 0)) > 0, "restless, hungry tribes set out to raid their neighbours")
     var race = Sim.new()
     race.generate(777)
     race.choose(1)

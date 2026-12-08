@@ -1732,16 +1732,20 @@ func _person_human(pp, n: Node3D, hrng: RandomNumberGenerator) -> Node3D:
             var bn2 := String(base2.resource_name) if base2 != null else ""
             if bn2.contains("Superhero") or bn2.contains("Regular"):
                 hm.set_surface_override_material(si, _skin_mat(base2, tone))
+        hm.visibility_range_end = 40.0 if String(hm.name).contains("Eye") else 120.0
         if String(hm.name).contains("Eye"):
-            hm.visibility_range_end = 45.0
+            hm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     # hair, and a beard on some men
     var styles: Array = ["Hair_SimpleParted", "Hair_Buzzed", "Hair_Long", "Hair_SimpleParted"] if male else ["Hair_Long", "Hair_Buns", "Hair_BuzzedFemale", "Hair_Long"]
     var hair_tint: Color = HAIR_TINTS[hrng.randi() % HAIR_TINTS.size()]
     var pieces: Array = _graft(PEOPLE + "hair/%s.gltf" % styles[hrng.randi() % styles.size()], sk)
     if male and hrng.randf() < 0.45:
         pieces.append_array(_graft(PEOPLE + "hair/Hair_Beard.gltf", sk))
+    for m2 in model.find_children("*", "MeshInstance3D", true, false):
+        (m2 as MeshInstance3D).visibility_range_end = 120.0
     for p in pieces:
         var hp: MeshInstance3D = p
+        hp.visibility_range_end = 70.0
         for si in hp.get_surface_override_material_count():
             var hb := hp.get_active_material(si)
             if hb is StandardMaterial3D:
@@ -2762,6 +2766,12 @@ func _process(dt: float) -> void:
                 _toggle_plan()
             elif what == "history":
                 _toggle_history()
+            elif what == "war":
+                sim.start_raid(sim.tribes[1], sim.tribes[0], false)
+                target = Vector3(float(sim.tribes[0].cx), 0, float(sim.tribes[0].cz))
+                dist = 16.0
+                pitch = 0.5
+                intro = false
             elif what == "lineup":
                 _lineup()
             elif what == "person":
