@@ -21,6 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dl x civ/assets/people
+          command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null; }
           curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip
           unzip -q dl/anims.zip -d x
           cp "x/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb" civ/assets/people/animations.glb
