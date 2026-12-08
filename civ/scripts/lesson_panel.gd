@@ -1,5 +1,6 @@
 extends VBoxContainer
 
+var portrait=preload("res://scripts/portrait.gd").new()
 var world
 var entry := LineEdit.new()
 var action := OptionButton.new()
@@ -16,8 +17,10 @@ var cursor_time := -1.0
 
 func build(host):
     world = host
+    portrait.world=host
+    add_child(portrait)
     entry.placeholder_text = "Teach a word, e.g. casa"
-    entry.max_length = 32
+    entry.max_length = 128
     add_child(entry)
     for label in world.sim.INTENTS:
         action.add_item(label)
@@ -29,7 +32,7 @@ func build(host):
     for label in [report,detail]:
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         add_child(label)
-    report.text = "Teach links a word to an action. Test checks recall. Say uses the existing whisper (2 faith)."
+    report.text = "Teach links a word to an action. Test checks recall. Combine familiar words in a new order. Say costs 2 faith per action."
     add_child(world._button("Play / pause island history",toggle_play))
     chart.custom_minimum_size.y = 164
     chart.draw.connect(draw_map)
@@ -48,6 +51,9 @@ func teach():
     if p == null or entry.text.strip_edges().is_empty():
         report.text = "Select a person and enter a word."
         return
+    if entry.text.strip_edges().length()>32:
+        report.text="Teach chunks up to 32 characters, then combine them."
+        return
     world.sim.word_lab.teach(p,entry.text,action.selected,world.sim.time)
     report.text = "Linked the word to " + world.sim.INTENTS[action.selected] + " to " + p.name
 
@@ -55,14 +61,17 @@ func probe():
     var p = pupil()
     if p == null:
         return -1
-    var k = world.sim.word_lab.recall(p,entry.text,world.sim.time)
-    report.text = "No clear association." if k < 0 else p.name + " recalls " + world.sim.INTENTS[k]
-    return k
+    var actions=world.sim.word_lab.interpret(p,entry.text,world.sim.time)
+    var names=[]
+    for k in actions:
+        names.append(world.sim.INTENTS[k])
+    report.text="No clear association." if actions.is_empty() else p.name+" recalls "+" → ".join(names)
+    return -1 if actions.is_empty() else actions[0]
 
 func speak():
     var k = probe()
     if k >= 0:
-        report.text = world.sim.whisper(pupil(),k)
+        report.text = world.sim.word_lab.say(world.sim,pupil(),entry.text)
 
 func mark():
     var p = pupil()
@@ -97,11 +106,14 @@ func _process(dt):
     if stamp < 0.35:
         return
     stamp = 0
+    portrait.queue_redraw()
     var p = pupil()
     if p == null:
         return
     var sim = world.sim
     detail.text = "Generation %d · inherited memory half-life %.0fs\n" % [p.gen,p.retention]
+    for tribe in p.translations:
+        detail.text+="Heard from "+sim.short_name(tribe)+": "+str(p.translations[tribe])+"\n"
     for w in p.words:
         var k = sim.word_lab.recall(p,w,sim.time)
         detail.text += "%s → %s · from %s\n" % [w,sim.INTENTS[k] if k >= 0 else "uncertain",p.words[w].source]
