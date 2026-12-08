@@ -138,6 +138,9 @@ class Person:
     var reward := 0.0
     var last_reward := 0.0
     var fear := 0.0
+    var words := {}
+    var retention := 120.0
+    var crowned_once := false
     var alive := true
     var mom := -1
     var dad := -1
@@ -242,7 +245,10 @@ var _met := {}
 const SYL := [["ka", "lo", "mi", "ra", "nu", "te", "sa", "vo"], ["bri", "ol", "an", "fe", "dur", "wyn", "ev", "ty"], ["zo", "ark", "ul", "ix", "ma", "gor", "eth", "pa"]]
 
 
+var word_lab = preload("res://scripts/lessons.gd").new()
+
 func generate(sd: int) -> void:
+    word_lab = preload("res://scripts/lessons.gd").new()
     seed_value = sd
     rng.seed = sd
     var n := FastNoiseLite.new()
@@ -437,6 +443,11 @@ func _new_person(tk: int, a, b) -> Person:
     pp.life = rng.randf_range(17.0, 23.0)
     if tribes[tk].tech.has("medicine"):
         pp.life += 2.5
+    # Independent mutation stream keeps the island RNG sequence intact.
+    var genes := RandomNumberGenerator.new()
+    genes.seed = hash([rng.seed,pp.id,"retention"])
+    var base := 120.0 if a == null else float(a.retention+b.retention)*0.5
+    pp.retention = clampf(base+genes.randfn(0,15),45,240)
     pp.brain = Brain.new()
     var syl: Array = SYL[tk]
     pp.name = (syl[rng.randi() % syl.size()] + syl[rng.randi() % syl.size()]).capitalize()
@@ -690,6 +701,7 @@ func alive_in(tk: int) -> Array:
 
 func step(dt: float) -> void:
     time += dt
+    word_lab.sample(self)
     var nt := night()
     for t in tribes:
         if not t.tech.has("granary"):
@@ -2955,6 +2967,9 @@ func bless_heir(pp: Person) -> String:
     if faith < 10.0:
         cue("deny")
         return "Not enough faith: naming an heir needs 10."
+    if pp.crowned_once:
+        return "This person has already received the heir blessing."
+    pp.crowned_once = true
     faith -= 10.0
     if int(t.heir) >= 0:
         var old := person_by_id(int(t.heir))
