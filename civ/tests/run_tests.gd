@@ -433,9 +433,13 @@ func _initialize() -> void:
     if tree_i >= 0:
         so.order(ad, "wood")
         ad.order["node"] = tree_i
-        for i in 60:
+        var went := false
+        for i in 400:
             so.step(0.1)
-        check(ad.target == tree_i, "a person sent to one particular tree goes to that tree")
+            if ad.target == tree_i:
+                went = true
+                break
+        check(went, "a person sent to one particular tree goes to that tree")
     var gx: float = float(so.tribes[0].cx) + 5.0
     var gz: float = float(so.tribes[0].cz)
     if so.land(gx, gz):

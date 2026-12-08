@@ -3793,14 +3793,19 @@ func _voyager(pp: Person, dt: float, t: Dictionary) -> void:
     var dest := Vector2(float(tr.lx), float(tr.lz))
     if leg < pts.size():
         dest = pts[leg]
-    if Vector2(dest.x - pp.x, dest.y - pp.z).length() > 1.4:
+    var leg_t := float(pp.get_meta("leg_t", 0.0)) + dt
+    pp.set_meta("leg_t", leg_t)
+    var stuck: bool = leg_t > DAY * 0.2   # a bay or a cliff in the way: give up on that spot
+    if Vector2(dest.x - pp.x, dest.y - pp.z).length() > 1.4 and not stuck:
         _walk(pp, dest.x, dest.y, dt)
     elif leg < pts.size():
+        pp.set_meta("leg_t", 0.0)
         pp.set_meta("leg", leg + 1)
         mile(pp, "saw%d_%d" % [tr.id, leg], "Explored %s" % ISLANDS[int(tr.dest)][3])
         orders_seen["explored"] = int(orders_seen.get("explored", 0)) + 1
     else:
         # back at the canoe: sail home
+        pp.set_meta("leg_t", 0.0)
         pp.away = float(tr.dur)
         pp.set_meta("homeward", true)
         return
