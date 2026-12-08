@@ -43,9 +43,13 @@ func _initialize() -> void:
     sim.watch_id = watch.id
 
     var steps := 0
+    var low_pop := [999, 999, 999]
     while sim.time < 60.0 * 30.0:   # 30 days
         sim.step(0.1)
         steps += 1
+        if steps % 600 == 0 and sim.time > 60.0 * 5.0:
+            for k in 3:
+                low_pop[k] = mini(low_pop[k], sim.alive_in(k).size())
     var pop: int = sim.population()
     print("STAT after 30 days: population %d, births %d, deaths %d, %d ms for %d steps" % [pop, sim.births, sim.deaths, Time.get_ticks_msec() - t0, steps])
     var techs := 0
@@ -54,6 +58,8 @@ func _initialize() -> void:
         print("STAT %s: %d alive, huts %d, stock food %.0f wood %.0f stone %.0f ore %.0f, tech %s" % [t.name, sim.alive_in(t.id).size(), t.huts, t.stock[0], t.stock[1], t.stock[2], t.stock[3], ", ".join(PackedStringArray(t.tech.keys()))])
     check(sim.births > 0, "people are born")
     check(pop > 0, "the island is still alive after 30 days")
+    print("STAT lowest population per tribe after day 5: %s" % str(low_pop))
+    check(low_pop[0] + low_pop[1] + low_pop[2] >= 9, "winters and disasters are hard but do not wipe the tribes out")
     check(techs > 0, "at least one discovery")
     var learned := 0.0
     var mem := 0

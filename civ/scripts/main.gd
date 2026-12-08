@@ -2740,7 +2740,7 @@ func _seasons(dt: float) -> void:
     snow_now = lerpf(snow_now, minf(want_snow, 40.0), k)
     if terrain_mat != null:
         terrain_mat.set_shader_parameter("snow_h", snow_base if snow_now > 39.0 else snow_now)
-    var tints := [Color(0.9, 1.12, 0.85), Color(1, 1, 1), Color(1.55, 0.85, 0.32), Color(1.3, 1.38, 1.5)]
+    var tints := [Color(0.9, 1.12, 0.85), Color(1, 1, 1), Color(1.55, 0.85, 0.32), Color(1.6, 1.7, 1.85)]
     leaf_tint = leaf_tint.lerp(tints[sim.season], k)
     for sm in sway_mats:
         (sm as ShaderMaterial).set_shader_parameter("season", Vector3(leaf_tint.r, leaf_tint.g, leaf_tint.b))

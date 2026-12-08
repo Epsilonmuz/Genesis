@@ -845,7 +845,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     pp.inspired = maxf(0.0, pp.inspired - dt)
     pp.age += dt / DAY
     var stg := stage(pp)
-    pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt * (1.15 if season == 3 else 1.0))
+    pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt * (1.06 if season == 3 else 1.0))
     pp.fear = maxf(0.0, pp.fear - 0.1 * dt)
     if pp.hunger >= 1.0:
         pp.starving += dt
@@ -2408,7 +2408,7 @@ func is_winter() -> bool:
 
 
 func regrow_mult() -> float:
-    return [1.3, 1.0, 1.5, 0.15][season]
+    return [1.3, 1.0, 1.5, 0.5][season]
 
 
 func _society(dt: float) -> void:
@@ -2423,14 +2423,13 @@ func _society(dt: float) -> void:
             if pop.is_empty():
                 continue
             # fires burn all winter: wood keeps them warm, without it they freeze
-            var burn := 0.008 * float(pop.size()) * dt
+            var burn := 0.005 * float(pop.size()) * dt
             if float(t.stock[WOOD]) > burn:
                 t.stock[WOOD] = float(t.stock[WOOD]) - burn
             else:
                 t.stock[WOOD] = 0.0
                 for q in pop:
-                    q.energy = maxf(0.05, q.energy - 0.006 * dt)
-                    q.hunger = minf(1.0, q.hunger + 0.002 * dt)
+                    q.energy = maxf(0.15, q.energy - 0.003 * dt)
                 if not t.get("froze", false):
                     t.froze = true
                     log_event("The %s are freezing: no wood left for their fires." % short_name(t.id), t.id)
