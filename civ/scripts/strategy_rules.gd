@@ -134,13 +134,14 @@ static func assign(sim,p,role: String) -> bool:
     else:
         p.set_meta("rts_role",role)
     p.order.clear()
+    p.sequence.clear()
     p.think_t=0.0
     p.target=-1
     return true
 
 static func role_intent(p, current: int) -> int:
     var role:=String(p.get_meta("rts_role","auto"))
-    if role=="auto" or role=="builder" or not p.order.is_empty() or not p.sequence.is_empty():
+    if role=="auto" or not p.order.is_empty() or not p.sequence.is_empty():
         return current
     # Essential self-care is never suppressed by the strategy assignment.
     if p.hunger>=0.62:
