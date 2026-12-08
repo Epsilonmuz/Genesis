@@ -28,6 +28,7 @@ jobs:
           cp "x/Animation Library[Standard]/License.txt" civ/assets/people/LICENSE-animations.txt
           # the characters, from this repository's own "people" release
           gh release download people -R "${{ github.repository }}" -p "*.zip" -D dl --clobber
+          ls -la dl
           unzip -q -o dl/Universal*.zip -d x
           rm -rf x/__MACOSX
           U="x/Universal Base Characters[Standard]"
@@ -63,6 +64,14 @@ jobs:
             for u in $(jq -r '.images[]?.uri' "$f"); do tex "$u"; done
             jq '(.images[]?.uri) |= ("../" + (sub("_png\\.png$"; ".jpg") | sub("\\.png$"; ".jpg")))' "$D/hair/$n.gltf" > t.json && mv t.json "$D/hair/$n.gltf"
           done
+          O=$(ls dl/*Outfit*.zip 2>/dev/null | head -1)
+          if [ -n "$O" ]; then
+            mkdir -p xo && unzip -q -o "$O" -d xo && rm -rf xo/__MACOSX
+            find xo -maxdepth 3 -type d | head -30
+            find xo -iname "*.gltf" -o -iname "*.glb" | grep -iv unity | sed 's#^xo/##' | head -120
+            find xo -iname "*.png" | sed 's#.*/##' | sort -u | head -60
+            cp "$(find xo -iname 'preview*.png' | head -1)" .github/previews/outfits.png 2>/dev/null || true
+          fi
           ls -la $D $D/hair
           du -sh $D
           ls -la civ/assets/people
