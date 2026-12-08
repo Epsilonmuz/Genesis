@@ -138,6 +138,9 @@ class Person:
     var reward := 0.0
     var last_reward := 0.0
     var fear := 0.0
+    var sequence := []
+    var translations := {}
+    var appearance := Vector3.ZERO
     var words := {}
     var retention := 120.0
     var crowned_once := false
@@ -448,6 +451,8 @@ func _new_person(tk: int, a, b) -> Person:
     genes.seed = hash([rng.seed,pp.id,"retention"])
     var base := 120.0 if a == null else float(a.retention+b.retention)*0.5
     pp.retention = clampf(base+genes.randfn(0,15),45,240)
+    var traits=Vector3(genes.randf(),genes.randf(),genes.randf())
+    pp.appearance=traits if a==null else ((a.appearance+b.appearance)*0.5+(traits-Vector3.ONE*0.5)*0.2).clamp(Vector3.ZERO,Vector3.ONE)
     pp.brain = Brain.new()
     var syl: Array = SYL[tk]
     pp.name = (syl[rng.randi() % syl.size()] + syl[rng.randi() % syl.size()]).capitalize()
@@ -918,6 +923,10 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         if fo >= 0 and fo <= 2 and stg >= 2 and pp.hunger < 0.7 and pp.energy > 0.25 and pp.intent != fo and rng.randf() < 0.45:
             pp.intent = fo
             pp.brain.suggest(fo)
+        if not pp.sequence.is_empty():
+            pp.intent=pp.sequence.pop_front()
+            pp.brain.suggest(pp.intent)
+            mind_cue("say",pp.id,INTENTS[pp.intent])
         pp.brain.commit(pp.intent, inp)
         pp.target = -1
         pp.think_t = TASK_T[pp.intent] * (0.7 + 0.6 * pp.patient)
@@ -1881,9 +1890,9 @@ func _meetings() -> void:
             var ta: Dictionary = tribes[a.tribe]
             var tb: Dictionary = tribes[b.tribe]
             var heard: Array = []
-            var u := understanding(ta.id, tb.id)
+            var u := mutual_speech(a,b)
             var words := _learn_words(a, b)
-            var u2 := understanding(ta.id, tb.id)
+            var u2 := mutual_speech(a,b)
             if u < 0.25:
                 mind_cue("say", a.id, "\"%s?\"" % word(ta, "friend"))
                 mind_cue("say", b.id, "\"%s...?\"" % word(tb, "friend"))
@@ -1892,9 +1901,9 @@ func _meetings() -> void:
             if words != "":
                 heard.append(words)
             if u < 0.5 and u2 >= 0.5:
-                log_event("The %s and the %s can understand each other now." % [short_name(ta.id), short_name(tb.id)], -1)
-                chron("language", "The %s and the %s learned enough of each other's words to talk." % [short_name(ta.id), short_name(tb.id)], a.x, a.z, ta.id)
-                _announce(ta if (chosen < 0 or ta.id == chosen) else tb, "bond", "They understand each other", "Meeting by meeting, word by word, the %s and the %s learned each other's speech. Now they can make treaties." % [short_name(ta.id), short_name(tb.id)], a)
+                log_event("%s and %s can understand each other now." % [a.name,b.name], -1)
+                chron("language", "%s and %s learned enough words to talk." % [a.name,b.name], a.x, a.z, ta.id)
+                _announce(ta if (chosen < 0 or ta.id == chosen) else tb, "bond", "They understand each other", "%s and %s now share enough words to negotiate." % [a.name,b.name], a)
             u = u2
             var before := relation_of(ta.id, tb.id)
             var rel := _bond(ta, tb, 3.0)
@@ -2293,6 +2302,7 @@ func whisper(pp: Person, k: int) -> String:
     if faith < COST.whisper:
         cue("deny")
         return "Not enough faith to whisper (needs %d)." % int(COST.whisper)
+    pp.sequence.clear()
     faith -= COST.whisper
     pp.brain.suggest(k)
     pp.intent = k
@@ -2736,7 +2746,19 @@ func understanding(a: int, b: int) -> float:
     return float(n) / float(2 * CONCEPTS.size())
 
 
+func mutual_speech(a:Person,b:Person) -> float:
+    var n=0
+    for pair in [[a,b],[b,a]]:
+        var other=tribes[pair[1].tribe]
+        var known=pair[0].translations.get(other.id,{})
+        for c in CONCEPTS:
+            if known.get(c,"")==other.lex[c]:
+                n+=1
+    return float(n)/(2*CONCEPTS.size())
+
 func _learn_words(a: Person, b: Person) -> String:
+    word_lab.share(a,b,time)
+    word_lab.share(b,a,time)
     # meeting people teaches you their words, one at a time
     var ta: Dictionary = tribes[a.tribe]
     var tb: Dictionary = tribes[b.tribe]
@@ -2747,7 +2769,10 @@ func _learn_words(a: Person, b: Person) -> String:
         var key := "%d:%d" % [me.id, them.id]
         if not understand.has(key):
             understand[key] = {}
-        var known: Dictionary = understand[key]
+        var listener=a if me.id==a.tribe else b
+        if not listener.translations.has(them.id):
+            listener.translations[them.id]={}
+        var known: Dictionary = listener.translations[them.id]
         var miss: Array = []
         for c in CONCEPTS:
             if String(known.get(c, "")) != String(them.lex[c]):
@@ -2759,6 +2784,7 @@ func _learn_words(a: Person, b: Person) -> String:
             picks.append(miss.pop_at(rng.randi() % miss.size()))
         for c2 in picks:
             known[c2] = them.lex[c2]
+            understand[key][c2]=them.lex[c2]
             if out == "":
                 out = "the %s learned the %s's word for %s: '%s'" % [short_name(me.id), short_name(them.id), c2, them.lex[c2]]
     return out
@@ -2866,7 +2892,7 @@ func _town(t: Dictionary) -> void:
 
 # ---- families: great minds found houses, and their children carry the name
 func _record(pp: Person) -> void:
-    lineage[pp.id] = {"name": pp.name, "tribe": pp.tribe, "gen": pp.gen, "mom": pp.mom, "dad": pp.dad, "nh": pp.brain.nh_born,
+    lineage[pp.id] = {"appearance":pp.appearance,"name": pp.name, "tribe": pp.tribe, "gen": pp.gen, "mom": pp.mom, "dad": pp.dad, "nh": pp.brain.nh_born,
         "house": pp.house, "born": time, "died": -1.0, "deeds": [], "alive": true}
 
 
