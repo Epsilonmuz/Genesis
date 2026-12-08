@@ -1,0 +1,25 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+
+[deps]
+
+source_file="res://assets/people/hair/Eyebrows_Regular.gltf"
+
+[params]
+
+_subresources={
+"nodes": {
+"PATH:Armature/Skeleton3D": {
+"retarget/bone_map": Resource("res://assets/people/body_bonemap.tres"),
+"retarget/bone_renamer/rename_bones": true,
+"retarget/bone_renamer/unique_node/make_unique": true,
+"retarget/bone_renamer/unique_node/skeleton_name": "GeneralSkeleton",
+"retarget/remove_tracks/unimportant_positions": true,
+"retarget/rest_fixer/fix_silhouette/enable": true,
+"retarget/rest_fixer/overwrite_axis": true
+}
+}
+}

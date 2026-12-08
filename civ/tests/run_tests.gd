@@ -15,7 +15,86 @@ func check(ok: bool, what: String) -> void:
         failures += 1
 
 
+func _tree(n: Node, d: int, out: Array) -> void:
+    if out.size() > 40:
+        return
+    var extra := ""
+    if n is Skeleton3D:
+        extra = " bones=%d first=%s" % [(n as Skeleton3D).get_bone_count(), (n as Skeleton3D).get_bone_name(0)]
+    if n is MeshInstance3D:
+        extra = " skin=%s skel=%s" % [str((n as MeshInstance3D).skin != null), str((n as MeshInstance3D).skeleton)]
+    if n is AnimationPlayer:
+        var ap := n as AnimationPlayer
+        var names := ap.get_animation_list()
+        extra = " anims=%d %s" % [names.size(), str(Array(names).slice(0, 60))]
+        if names.size() > 0:
+            var an := ap.get_animation(names[0])
+            extra += " track0=%s len=%.2f" % [str(an.track_get_path(0)) if an.get_track_count() > 0 else "-", an.length]
+    out.append("  ".repeat(d) + "%s (%s)%s" % [n.name, n.get_class(), extra])
+    for c in n.get_children():
+        _tree(c, d + 1, out)
+
+
+func _inspect_people() -> void:
+    for path in ["res://assets/people/Superhero_Male_FullBody.gltf", "res://assets/people/hair/Hair_Long.gltf", "res://assets/people/animations.glb"]:
+        var ps = load(path)
+        if ps == null:
+            print("PEOPLE cannot load ", path)
+            continue
+        var inst: Node = ps.instantiate()
+        var out: Array = []
+        _tree(inst, 0, out)
+        print("PEOPLE ", path)
+        for l in out:
+            print("PEOPLE |", l)
+        inst.free()
+
+
+func _check_people() -> void:
+    # a dressed person with a face and hair, walking with the shared animations
+    if not ResourceLoader.exists("res://assets/people/outfits/Male_Peasant.gltf"):
+        print("PEOPLE no outfits in this build")
+        return
+    var body: Node = (load("res://assets/people/outfits/Male_Peasant.gltf") as PackedScene).instantiate()
+    var out: Array = []
+    _tree(body, 0, out)
+    for l in out:
+        print("PEOPLE outfit |", l)
+    var sks := body.find_children("*", "Skeleton3D", true, false)
+    check(sks.size() == 1 and (sks[0] as Skeleton3D).find_bone("LeftUpperLeg") >= 0, "outfits use the shared humanoid skeleton")
+    if sks.is_empty():
+        return
+    var sk: Skeleton3D = sks[0]
+    var head: Node = (load("res://assets/people/Head_Male.gltf") as PackedScene).instantiate()
+    var hm := head.find_children("*", "MeshInstance3D", true, false)
+    print("PEOPLE head meshes: ", hm.map(func(m): return "%s %d surfaces, material %s" % [m.name, m.mesh.get_surface_count(), m.get_active_material(0).resource_name if m.get_active_material(0) else "-"]))
+    head.free()
+    var src: Node = (load("res://assets/people/animations.glb") as PackedScene).instantiate()
+    var sap: AnimationPlayer = src.find_children("*", "AnimationPlayer", true, false)[0]
+    var lib := AnimationLibrary.new()
+    lib.add_animation("Walk", sap.get_animation("Walk"))
+    var ap := AnimationPlayer.new()
+    body.add_child(ap)
+    ap.root_node = NodePath("..")
+    ap.add_animation_library("", lib)
+    var root := Node3D.new()
+    get_root().add_child(root)
+    root.add_child(body)
+    var leg := sk.find_bone("LeftUpperLeg")
+    var q0 := sk.get_bone_pose_rotation(leg)
+    ap.play("Walk")
+    ap.advance(0.3)
+    var q1 := sk.get_bone_pose_rotation(leg)
+    ap.advance(0.3)
+    var q2 := sk.get_bone_pose_rotation(leg)
+    print("PEOPLE walk: thigh rotation %s -> %s -> %s" % [q0, q1, q2])
+    check(q1.angle_to(q2) > 0.02 or q0.angle_to(q1) > 0.02, "the shared animations move the new people's legs")
+    root.queue_free()
+    src.free()
+
+
 func _initialize() -> void:
+    _check_people()
     var t0 := Time.get_ticks_msec()
     var sim = Sim.new()
     sim.generate(12345)

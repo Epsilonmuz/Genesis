@@ -1,0 +1,99 @@
+name: Fetch realistic people (Quaternius, CC0)
+
+# Downloads the free Universal Animation Library from the official Godot Asset Store
+# and commits the Godot file into civ/assets/people.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev-people-fetch*']
+    paths: ['.github/workflows/fetch-people.yml', '.github/scripts/head_only.py']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from the Godot Asset Store
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dl x civ/assets/people
+          command -v convert || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null; }
+          curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip
+          unzip -q dl/anims.zip -d x
+          cp "x/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb" civ/assets/people/animations.glb
+          cp "x/Animation Library[Standard]/License.txt" civ/assets/people/LICENSE-animations.txt
+          # the characters, from this repository's own "people" release
+          gh release download people -R "${{ github.repository }}" -p "*.zip" -D dl --clobber
+          ls -la dl
+          unzip -q -o dl/Universal*.zip -d x
+          rm -rf x/__MACOSX
+          U="x/Universal Base Characters[Standard]"
+          D=civ/assets/people
+          cp "$U/License_Standard.txt" $D/LICENSE-characters.txt
+          # textures: one phone-sized JPG per name; normal maps from the Godot (OpenGL) set
+          tex() {   # $1 = name the glTF asks for
+            local want=$1 base src
+            base=$(echo "$want" | sed -E 's/_png\.png$/.png/; s/\.png$//')
+            src=$(find "$U" -path "*Normals Unity - Godot*" -name "$base.png" | head -1)
+            [ -z "$src" ] && src=$(find "$U" -name "$base.png" | head -1)
+            [ -z "$src" ] && { echo "NO TEXTURE $want"; return; }
+            [ -f "$D/$base.jpg" ] || convert "$src" -resize 1024x1024\> -quality 85 "$D/$base.jpg"
+          }
+          fix() {   # point a glTF at our JPGs
+            local f=$1
+            for u in $(jq -r '.images[]?.uri' "$f"); do tex "$u"; done
+            jq '(.images[]?.uri) |= (sub("_png\\.png$"; ".jpg") | sub("\\.png$"; ".jpg") | if test("/") then . else . end)' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+          }
+          for sx in Male Female; do
+            cp "$U/Base Characters/Godot - UE/Superhero_${sx}_FullBody.gltf" "$U/Base Characters/Godot - UE/Superhero_${sx}_FullBody.bin" $D/
+            fix $D/Superhero_${sx}_FullBody.gltf
+          done
+          # both skin tones for each body
+          for t in T_Superhero_Male_Ligh T_Superhero_Male_Dark T_Superhero_Female_Light_BaseColor T_Superhero_Female_Dark_BaseColor; do tex "$t.png"; done
+          H="$U/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)"
+          for f in "$H"/*.gltf; do
+            n=$(basename "$f" .gltf)
+            cp "$f" $D/hair/
+            for b in $(jq -r '.buffers[]?.uri' "$f"); do cp "$H/$b" $D/hair/; done
+            for u in $(jq -r '.images[]?.uri' "$f"); do tex "$u"; done
+            jq '(.images[]?.uri) |= ("../" + (sub("_png\\.png$"; ".jpg") | sub("\\.png$"; ".jpg")))' "$D/hair/$n.gltf" > t.json && mv t.json "$D/hair/$n.gltf"
+          done
+          O=$(ls dl/*Outfit*.zip 2>/dev/null | head -1)
+          if [ -n "$O" ]; then
+            mkdir -p xo && unzip -q -o "$O" -d xo && rm -rf xo/__MACOSX
+            OU="xo/Modular Character Outfits - Fantasy[Standard]"
+            G="$OU/Exports/glTF (Godot-Unreal)/Outfits"
+            mkdir -p $D/outfits
+            cp "$OU/License"* $D/LICENSE-outfits.txt 2>/dev/null || true
+            otex() {
+              local want=$1 base src
+              base=$(echo "$want" | sed -E 's/_png\.png$/.png/; s/\.png$//')
+              src=$(find "$OU" -name "$base.png" | head -1)
+              [ -z "$src" ] && { echo "NO TEXTURE $want"; return; }
+              [ -f "$D/outfits/$base.jpg" ] || convert "$src" -resize 1024x1024\> -quality 85 "$D/outfits/$base.jpg"
+            }
+            for o in Male_Peasant Female_Peasant Male_Ranger Female_Ranger; do
+              cp "$G/$o.gltf" $D/outfits/
+              for b in $(jq -r '.buffers[]?.uri' "$G/$o.gltf"); do cp "$G/$b" $D/outfits/; done
+              for u in $(jq -r '.images[]?.uri' "$G/$o.gltf"); do otex "$u"; done
+              jq '(.images[]?.uri) |= (sub("_png\\.png$"; ".jpg") | sub("\\.png$"; ".jpg"))' "$D/outfits/$o.gltf" > t.json && mv t.json "$D/outfits/$o.gltf"
+            done
+            otex T_Peasant_2_BaseColor.png
+            otex T_Ranger_3_BaseColor.png
+          fi
+          # heads cut from the base characters, to sit on the outfits
+          for sx in Male Female; do python3 .github/scripts/head_only.py $D/Superhero_${sx}_FullBody.gltf $D/Head_${sx}.gltf; done
+          ls -la $D $D/hair
+          du -sh $D
+          ls -la civ/assets/people
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
+          git commit -m "Quaternius Universal Animation Library (CC0) from the Godot Asset Store"
+          git push
