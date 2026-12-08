@@ -2735,8 +2735,9 @@ func _process(dt: float) -> void:
                 for q in sim.alive_in(maxi(0, sim.chosen)):
                     if sim.stage(q) >= 3:
                         _select(q.id)
-                        dist = 6.0
-                        pitch = 0.32
+                        dist = 7.5
+                        pitch = 0.2
+                        inspector.visible = false
                         break
     if follow and selected_id >= 0:
         var pp = sim.person_by_id(selected_id)
