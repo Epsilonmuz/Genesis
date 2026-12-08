@@ -161,7 +161,6 @@ func _ready() -> void:
     _build_fx()
     _build_resources()
     _build_grass()
-    _build_far_isle()
     _build_camps()
     _build_selection()
     cam = Camera3D.new()
@@ -2365,36 +2364,6 @@ var sea_boats := {}     # expedition start time -> canoe node
 var caves := {}
 
 
-func _build_far_isle() -> void:
-    # an island on the horizon that canoes can reach once a tribe knows boats
-    var isle := Node3D.new()
-    isle.position = Vector3(Sim.ISLE.x, -1.2, Sim.ISLE.y)
-    add_child(isle)
-    var mound := SphereMesh.new()
-    mound.radius = 16.0
-    mound.height = 9.0
-    mound.radial_segments = 32
-    mound.rings = 12
-    _mpart(isle, mound, _rmat("coast_sand_01", 0.25, Color(0.95, 0.9, 0.8)), Vector3.ZERO)
-    var top := SphereMesh.new()
-    top.radius = 11.0
-    top.height = 7.5
-    top.radial_segments = 28
-    top.rings = 10
-    _mpart(isle, top, _rmat("rocky_terrain_02", 0.25), Vector3(1.5, 2.2, -1.0))
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 404
-    for i in 26:
-        var a := rng.randf() * TAU
-        var r := rng.randf_range(2.0, 9.0)
-        var tr := MeshInstance3D.new()
-        tr.mesh = tree_meshes[i % tree_meshes.size()]
-        tr.position = Vector3(cos(a) * r + 1.5, 4.6 - r * 0.25, sin(a) * r - 1.0)
-        tr.scale = Vector3.ONE * rng.randf_range(1.0, 1.5)
-        tr.rotation.y = rng.randf() * TAU
-        isle.add_child(tr)
-
-
 func _sync_sea() -> void:
     # canoes paddling out and back; caves opening in the hills
     var live := {}
@@ -2409,7 +2378,7 @@ func _sync_sea() -> void:
         var go := f < 0.5
         var k := f * 2.0 if go else (1.0 - f) * 2.0
         var a := Vector3(float(e.sx), 0.05, float(e.sz))
-        var to := Vector3(Sim.ISLE.x - 14.0, 0.05, Sim.ISLE.y)
+        var to := Vector3(float(e.get("dx", e.sx)), 0.05, float(e.get("dz", e.sz)))
         var boat: Node3D = sea_boats[key]
         boat.position = a.lerp(to, smoothstep(0.0, 1.0, k)) + Vector3(0, sin(Time.get_ticks_msec() / 400.0) * 0.06, 0)
         var dir := (to - a) if go else (a - to)
@@ -3587,6 +3556,7 @@ var top_row: HBoxContainer
 var quest_row: HBoxContainer
 var faith_bar: ProgressBar
 var tribe_box: HBoxContainer
+var tribe_scroll: ScrollContainer
 var tribe_cards: Array = []       # per tribe: {btn, name, bar, hint, stock}
 var toasts: VBoxContainer
 var banner_panel: PanelContainer
@@ -3759,9 +3729,14 @@ func _build_ui() -> void:
     _set_speed(1.0)
 
     # ---- tribe cards: who they are, their age, how close the next breakthrough is (tap to fly there)
+    # eight peoples: the cards slide sideways
+    tribe_scroll = ScrollContainer.new()
+    tribe_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    tribe_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+    root.add_child(tribe_scroll)
     tribe_box = HBoxContainer.new()
     tribe_box.add_theme_constant_override("separation", 6)
-    root.add_child(tribe_box)
+    tribe_scroll.add_child(tribe_box)
     for t in sim.tribes:
         var k: int = t.id
         var b := Button.new()
@@ -4560,13 +4535,16 @@ func _layout() -> void:
     var below := top_panel.get_rect().end.y
     if below < 20.0:
         below = 52.0
-    var card_w := clampf((vsz.x - 16.0 - 12.0) / 3.0, 104.0, 170.0)
+    var card_w := clampf((vsz.x - 16.0 - 12.0) / 3.2, 104.0, 170.0)
     for c in tribe_cards:
         (c.btn as Button).custom_minimum_size = Vector2(card_w, 70)
         (c.hint as Label).custom_minimum_size = Vector2(card_w - 20.0, 0)
-    tribe_box.position = Vector2(8, below + 6)
+    tribe_scroll.position = Vector2(8, below + 6)
+    tribe_scroll.size = Vector2(vsz.x - 16.0, 76.0)
+    tribe_scroll.custom_minimum_size = Vector2(vsz.x - 16.0, 76.0)
     var person_open := inspector.visible
-    tribe_box.visible = not (person_open and (narrow or short))
+    tribe_scroll.visible = not (person_open and (narrow or short))
+    tribe_box.visible = tribe_scroll.visible
     var cards_end := below + (82.0 if tribe_box.visible else 0.0)
     toasts.position = Vector2(8, cards_end + 4)
     toasts.visible = not (person_open and narrow)

@@ -106,9 +106,21 @@ func _initialize() -> void:
     for nd in sim.nodes:
         counts[nd.t] += 1
     print("STAT land cells %d of %d, resources berries %d wood %d stone %d ore %d fish %d" % [land, Sim.W * Sim.W, counts[0], counts[1], counts[2], counts[3], counts[4]])
-    check(land > 1500 and land < 7000, "the island has land and sea")
+    check(land > 3000 and land < 18000, "the islands have land and sea between them")
     check(counts[1] > 50 and counts[0] > 10 and counts[2] > 5, "resources are spread by geography")
-    check(sim.tribes.size() == 3 and sim.population() == 18, "three tribes of six people")
+    check(sim.tribes.size() == 8 and sim.population() == 3 * 6 + 5 * 5, "eight peoples: six each on the Great Island, five on the others")
+    var on_isle := true
+    for t in sim.tribes:
+        if sim.island_at(float(t.cx), float(t.cz)) != int(t.isle_id):
+            on_isle = false
+    check(on_isle, "every people lives on its own island")
+    var reach_ok := true
+    for t in sim.tribes:
+        for kind in [Sim.FOOD, Sim.WOOD, Sim.STONE]:
+            var ni: int = sim.nearest([kind], float(t.cx), float(t.cz), 60.0)
+            if ni >= 0 and sim.island_at(float(sim.nodes[ni].x), float(sim.nodes[ni].z)) != int(t.isle_id):
+                reach_ok = false
+    check(reach_ok, "nobody walks to a bush across the sea")
     var homes: Array = []
     for t in sim.tribes:
         homes.append("%s on %s" % [t.name, t.biome])
@@ -122,12 +134,14 @@ func _initialize() -> void:
     sim.watch_id = watch.id
 
     var steps := 0
-    var low_pop := [999, 999, 999]
+    var low_pop: Array = []
+    for t in sim.tribes:
+        low_pop.append(999)
     while sim.time < 60.0 * 30.0:   # 30 days
         sim.step(0.1)
         steps += 1
         if steps % 600 == 0 and sim.time > 60.0 * 5.0:
-            for k in 3:
+            for k in sim.tribes.size():
                 low_pop[k] = mini(low_pop[k], sim.alive_in(k).size())
     var pop: int = sim.population()
     print("STAT after 30 days: population %d, births %d, deaths %d, %d ms for %d steps" % [pop, sim.births, sim.deaths, Time.get_ticks_msec() - t0, steps])
@@ -138,7 +152,15 @@ func _initialize() -> void:
     check(sim.births > 0, "people are born")
     check(pop > 0, "the island is still alive after 30 days")
     print("STAT lowest population per tribe after day 5: %s" % str(low_pop))
-    check(low_pop[0] + low_pop[1] + low_pop[2] >= 9, "winters and disasters are hard but do not wipe the tribes out")
+    var low_sum := 0
+    for v in low_pop:
+        low_sum += int(v)
+    check(low_sum >= 20, "winters and disasters are hard but do not wipe the tribes out")
+    var voyages := 0
+    for t in sim.tribes:
+        voyages += t.get("seen_isles", {}).size()
+    print("STAT voyages: %d islands reached by canoe" % voyages)
+    check(voyages >= 1, "canoes cross the sea to other islands")
     check(techs > 0, "at least one discovery")
     var learned := 0.0
     var mem := 0
