@@ -1,0 +1,74 @@
+name: Fetch realistic people (Quaternius, CC0)
+
+# Downloads the CC0 Universal Base Characters and Universal Animation Library, lists what is inside,
+# and commits the files the game uses into civ/assets/people.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev-people*']
+    paths: ['.github/workflows/fetch-people.yml', '.github/people-files.txt']
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download from itch.io (free, name-your-own-price)
+        run: |
+          set -u
+          mkdir -p dl
+          itch() {
+            local game=$1 out=$2 jar=dl/jar.txt page csrf key dlpage
+            page=$(curl -fsSL -c $jar -b $jar "https://quaternius.itch.io/$game")
+            csrf=$(echo "$page" | grep -oP 'name="csrf_token" value="\K[^"]+' | head -1)
+            [ -z "$csrf" ] && csrf=$(echo "$page" | grep -oP '"csrf_token":"\K[^"]+' | head -1)
+            echo "csrf for $game: ${csrf:0:6}..."
+            key=$(curl -fsSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf" "https://quaternius.itch.io/$game/download_url" | jq -r .url)
+            echo "download page: $key"
+            dlpage=$(curl -fsSL -c $jar -b $jar "$key")
+            echo "$dlpage" | grep -oP 'data-upload_id="\K[0-9]+' | sort -u > dl/uploads_$game.txt
+            echo "$dlpage" | grep -oP 'class="upload_name"[^>]*>.*?</div>' | head -20 || true
+            echo "$dlpage" | grep -oP 'title="\K[^"]+\.zip' | head -20 || true
+            csrf2=$(echo "$dlpage" | grep -oP 'name="csrf_token" value="\K[^"]+' | head -1)
+            [ -z "$csrf2" ] && csrf2=$csrf
+            k=$(echo "$key" | grep -oP 'download/\K[^?/]+')
+            for up in $(cat dl/uploads_$game.txt); do
+              u=$(curl -fsSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" "https://quaternius.itch.io/$game/file/$up?source=game_download&key=$k" | jq -r .url)
+              name=$(curl -sIL "$u" | grep -i '^content-disposition' | grep -oP 'filename="?\K[^";\r]+' | tail -1)
+              size=$(curl -sIL "$u" | grep -i '^content-length' | tail -1 | tr -dc 0-9)
+              echo "upload $up: $name ($size bytes)"
+              case "$name" in
+                *Standard*|*standard*) curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $name";;
+              esac
+            done
+          }
+          itch universal-base-characters chars || echo "chars failed"
+          itch universal-animation-library anims || echo "anims failed"
+          ls -la dl
+      - name: List contents
+        run: |
+          for z in dl/*.zip; do echo "== $z"; unzip -l "$z" | awk '{print $1, $4}' | grep -iE "\.(glb|gltf|fbx|png|jpg|tscn|res|tres|bin)$" | head -150; done
+      - name: Keep what the game uses
+        run: |
+          set -u
+          mkdir -p x civ/assets/people
+          for z in dl/*.zip; do unzip -q -o "$z" -d x; done
+          if [ -f .github/people-files.txt ]; then
+            while read -r src dst; do
+              [ -z "$src" ] && continue
+              f=$(find x -path "*$src" | head -1)
+              if [ -n "$f" ]; then mkdir -p "civ/assets/people/$(dirname "$dst")"; cp "$f" "civ/assets/people/$dst"; echo "KEPT $src -> $dst ($(stat -c %s "$f") bytes)"; else echo "MISSING $src"; fi
+            done < .github/people-files.txt
+          fi
+          du -sh civ/assets/people || true
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add civ/assets/people
+          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
+          git commit -m "Realistic people: Quaternius Universal Base Characters and Animation Library (CC0)"
+          git push
