@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['dev-people*']
-    paths: ['.github/workflows/fetch-people.yml', '.github/people-files.txt']
+    paths: ['.github/workflows/fetch-people.yml', '.github/scripts/head_only.py']
 
 permissions:
   contents: write
@@ -67,16 +67,28 @@ jobs:
           O=$(ls dl/*Outfit*.zip 2>/dev/null | head -1)
           if [ -n "$O" ]; then
             mkdir -p xo && unzip -q -o "$O" -d xo && rm -rf xo/__MACOSX
-            find xo -maxdepth 3 -type d | head -30
-            find xo -iname "*.gltf" -o -iname "*.glb" | grep -iv unity | sed 's#^xo/##' | head -120
-            find xo -iname "*.png" | sed 's#.*/##' | sort -u | head -60
-            cp "$(find xo -iname 'preview*.png' | head -1)" .github/previews/outfits.png 2>/dev/null || true
-            G="xo/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)"
-            for f in "$G/Outfits/Male_Peasant.gltf" "$G/Modular Parts/Male_Peasant_Body.gltf"; do
-              echo "== $f"; jq -c '{images: [.images[]?.uri], materials: [.materials[]?.name], meshes: [.meshes[]? | .name], skins: [.skins[]? | (.joints|length)], buffers: [.buffers[]? | "\(.uri) \(.byteLength)"]}' "$f"
+            OU="xo/Modular Character Outfits - Fantasy[Standard]"
+            G="$OU/Exports/glTF (Godot-Unreal)/Outfits"
+            mkdir -p $D/outfits
+            cp "$OU/License"* $D/LICENSE-outfits.txt 2>/dev/null || true
+            otex() {
+              local want=$1 base src
+              base=$(echo "$want" | sed -E 's/_png\.png$/.png/; s/\.png$//')
+              src=$(find "$OU" -name "$base.png" | head -1)
+              [ -z "$src" ] && { echo "NO TEXTURE $want"; return; }
+              [ -f "$D/outfits/$base.jpg" ] || convert "$src" -resize 1024x1024\> -quality 85 "$D/outfits/$base.jpg"
+            }
+            for o in Male_Peasant Female_Peasant Male_Ranger Female_Ranger; do
+              cp "$G/$o.gltf" $D/outfits/
+              for b in $(jq -r '.buffers[]?.uri' "$G/$o.gltf"); do cp "$G/$b" $D/outfits/; done
+              for u in $(jq -r '.images[]?.uri' "$G/$o.gltf"); do otex "$u"; done
+              jq '(.images[]?.uri) |= (sub("_png\\.png$"; ".jpg") | sub("\\.png$"; ".jpg"))' "$D/outfits/$o.gltf" > t.json && mv t.json "$D/outfits/$o.gltf"
             done
-            ls -la "xo/Modular Character Outfits - Fantasy[Standard]/Textures/"*
+            otex T_Peasant_2_BaseColor.png
+            otex T_Ranger_3_BaseColor.png
           fi
+          # heads cut from the base characters, to sit on the outfits
+          for sx in Male Female; do python3 .github/scripts/head_only.py $D/Superhero_${sx}_FullBody.gltf $D/Head_${sx}.gltf; done
           ls -la $D $D/hair
           du -sh $D
           ls -la civ/assets/people
