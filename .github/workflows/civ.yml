@@ -34,7 +34,7 @@ jobs:
         run: |
           timeout 600 ./godot --headless --path civ -s res://tests/run_tests.gd > test.log 2>&1 || true
           cat test.log | tail -80
-          grep -E "STAT|PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error|ERROR|at:" test.log | head -45 | while IFS= read -r l; do echo "::notice title=test::$l"; done
+          grep -E "PEOPLE" test.log | head -150; grep -E "STAT|PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error|ERROR|at:" test.log | head -45 | while IFS= read -r l; do echo "::notice title=test::$l"; done
           grep -q "RESULT ALL PASSED" test.log
       - name: Load the game scene headless (runtime errors show here)
         run: |

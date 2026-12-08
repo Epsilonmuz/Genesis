@@ -44,7 +44,9 @@ func _inspect_people() -> void:
         var inst: Node = ps.instantiate()
         var out: Array = []
         _tree(inst, 0, out)
-        print("PEOPLE ", path, "\n", "\n".join(PackedStringArray(out)))
+        print("PEOPLE ", path)
+        for l in out:
+            print("PEOPLE |", l)
         inst.free()
 
 
