@@ -27,7 +27,10 @@ jobs:
           cp "x/Animation Library[Standard]/License.txt" civ/assets/people/LICENSE-animations.txt
           # the characters, from this repository's own "people" release
           gh release download people -R "${{ github.repository }}" -p "*.zip" -D dl --clobber
-          for z in dl/*.zip; do echo "== $z"; unzip -l "$z" | grep -vE "/$" | awk '{$2="";$3="";print}' | head -120; done
+          unzip -q -o dl/Universal*.zip -d x
+          find x -path "*Rigged to Head Bone/glTF*" -name "*.gltf" | sed 's#.*/##' | sort | tr '\n' ' '; echo
+          for f in "x/Universal Base Characters[Standard]/Base Characters/Godot - UE/"*.gltf; do echo "== $f"; jq -c '{images: [.images[]?.uri], materials: [.materials[]?.name], meshes: [.meshes[]? | {name, prims: (.primitives|length)}], skins: [.skins[]? | (.joints|length)], nodes: [.nodes[0:6][]?.name], anims: (.animations|length)}' "$f"; done
+          h=$(find x -path "*Rigged to Head Bone/glTF*" -name "Hair_*.gltf" | head -1); echo "== $h"; jq -c '{images: [.images[]?.uri], skins: [.skins[]? | (.joints|length)], nodes: [.nodes[]?.name]}' "$h"
           ls -la civ/assets/people
       - name: Commit
         run: |
