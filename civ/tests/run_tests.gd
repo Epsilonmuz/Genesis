@@ -642,5 +642,68 @@ func _initialize() -> void:
     divine_world.configure_world(sculpt_sim,"Solara",0.45)
     check(divine_world.world_name(sculpt_sim)=="Solara" and is_equal_approx(float(sculpt_sim.tribes[0].stock[0]),supply_before*0.45),"realm rules change actual supplies")
     check(divine_world.beat_score(0.0)==2 and divine_world.beat_score(0.18)==1 and divine_world.beat_score(0.4)==0,"rhythm scoring uses timing windows")
+    _strategy_tests()
     print("RESULT ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
     quit(0 if failures == 0 else 1)
+
+func _strategy_tests() -> void:
+    var rules = preload("res://scripts/strategy_rules.gd")
+    var world = Sim.new()
+    world.generate(4217)
+    world.choose(0)
+    var tribe: Dictionary=world.tribes[0]
+    tribe.stock=[100.0,100.0,100.0,100.0]
+    var pos:=Vector2(-1,-1)
+    for r in range(6,22):
+        for i in 48:
+            var angle:=float(i)*TAU/48.0
+            var candidate:=Vector2(tribe.cx,tribe.cz)+Vector2(cos(angle),sin(angle))*float(r)
+            if rules.placement(world,tribe,candidate.x,candidate.y)=="":
+                pos=candidate
+                break
+        if pos.x>=0:
+            break
+    check(pos.x>=0,"RTS finds reachable construction ground")
+    if pos.x<0:
+        return
+    check(rules.requirement(tribe,"wisdom",{})!="","landmark requires earned relic")
+    check(rules.place(world,"farm",-20,-20,{})!="","invalid foundation rejected")
+    check(rules.place(world,"farm",pos.x,pos.y,{})=="","farm foundation placed")
+    check(is_equal_approx(float(tribe.stock[1]),90.0) and is_equal_approx(float(tribe.stock[2]),97.0),"building charges wood and stone once")
+    check(rules.place(world,"house",pos.x,pos.y,{})!="","overlap rejected")
+    var site: Dictionary=rules.sites(tribe)[0]
+    check(int(site.level)==0 and rules.gather_bonus(tribe,0)==1.0,"unfinished construction provides no bonus")
+    var worker=world.alive_in(0)[0]
+    var enemy=world.alive_in(1)[0]
+    check(not rules.assign(world,enemy,"builder"),"rival workers cannot be assigned")
+    check(rules.assign(world,worker,"wood"),"persistent gather role assigned")
+    worker.hunger=0.8
+    check(rules.role_intent(worker,1)==4,"worker prioritizes hunger")
+    worker.hunger=0.2
+    worker.energy=1.0
+    worker.carry_a=1.0
+    check(rules.role_intent(worker,1)==3,"worker returns carried resources")
+    worker.carry_a=0.0
+    check(rules.role_intent(worker,6)==1,"worker prefers assigned material")
+    check(rules.assign(world,worker,"builder"),"builder assignment accepted")
+    worker.x=pos.x
+    worker.z=pos.y
+    var num_nodes: int=world.nodes.size()
+    for i in 400:
+        rules.build_work(world,worker,0.1,tribe)
+        if int(site.level)>0:
+            break
+    check(int(site.level)==1 and world.nodes.size()>num_nodes,"worker completes real farm and creates renewable resources")
+    check(is_equal_approx(rules.gather_bonus(tribe,0),1.1),"completed farm improves gathering")
+    check(rules.upgrade(world,tribe,0)=="","upgrade commissioned")
+    check(rules.upgrade(world,tribe,0)!="","no duplicate upgrade while building")
+    check(int(site.target)==2 and int(site.level)==1,"old building retains benefit during upgrade")
+    worker.energy=1.0
+    for i in 600:
+        rules.build_work(world,worker,0.1,tribe)
+        if int(site.level)==2:
+            break
+    check(int(site.level)==2 and is_equal_approx(rules.gather_bonus(tribe,0),1.2),"upgrade increases real economy bonus")
+    var archive=preload("res://scripts/archive.gd")
+    var restored=archive.restore(archive.capture(world))
+    check(restored!=null and int(rules.sites(restored.tribes[0])[0].level)==2 and restored.person_by_id(worker.id).get_meta("rts_role","")=="builder","RTS buildings and worker assignments persist through archive")
