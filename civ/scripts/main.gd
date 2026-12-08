@@ -1516,6 +1516,7 @@ const CHAR_KIT := ["Rogue_Hooded", "Barbarian", "Knight"]
 const HIDE_PARTS := ["Shield", "Sword", "Crossbow", "Knife", "Throwable", "Mug", "Axe", "Spellbook", "Wand", "Staff"]
 var char_scenes := {}
 var cheer := {}          # person id -> time until which they cheer
+var press_spots := {}    # person id -> where they were when the finger came down
 
 
 func _person_node(pp) -> Node3D:
@@ -3316,6 +3317,7 @@ func _unhandled_input(ev: InputEvent) -> void:
                 touch_start = tc.position
                 touch_t0 = now
                 drag_moved = 0.0
+                _remember_press()
             elif touches.size() == 2:
                 touch_multi = true
                 _pinch_reset()
@@ -3381,6 +3383,7 @@ func _unhandled_input(ev: InputEvent) -> void:
                 dragging = true
                 drag_moved = 0.0
                 pan_vel = Vector2.ZERO
+                _remember_press()
             else:
                 if dragging and drag_moved < 8.0:
                     if mb.double_click:
@@ -3442,20 +3445,35 @@ func _double_tap(sp: Vector2) -> void:
 
 
 func _person_at_screen(sp: Vector2):
-    # the person drawn nearest the finger, within a comfortable thumb's reach
+    # the person drawn nearest the finger: where they are on screen now, or where they were when the finger came down
     var best = null
-    var bd := 46.0
+    var bd := 62.0
     for pp in sim.people:
-        if not pp.alive or pp.away > 0.0:
+        if not pp.alive or pp.away > 0.0 or not people_nodes.has(pp.id):
             continue
-        var wp := Vector3(pp.x, sim.height_at(pp.x, pp.z) + 0.9, pp.z)
-        if cam.is_position_behind(wp):
+        var n: Node3D = people_nodes[pp.id]
+        if not n.visible:
             continue
-        var d := cam.unproject_position(wp).distance_to(sp)
-        if d < bd:
-            bd = d
-            best = pp
+        var spots: Array = [n.position + Vector3(0, 0.9 * n.scale.y, 0), n.position + Vector3(0, 0.3, 0)]
+        if press_spots.has(pp.id):
+            spots.append(press_spots[pp.id])
+        for wp in spots:
+            if cam.is_position_behind(wp):
+                continue
+            var d := cam.unproject_position(wp).distance_to(sp)
+            if d < bd:
+                bd = d
+                best = pp
     return best
+
+
+func _remember_press() -> void:
+    # where everyone stood when the finger touched the screen
+    press_spots.clear()
+    for id in people_nodes.keys():
+        var n: Node3D = people_nodes[id]
+        if n.visible:
+            press_spots[id] = n.position + Vector3(0, 0.9 * n.scale.y, 0)
 
 
 func _pick(sp: Vector2) -> Vector3:
@@ -3518,6 +3536,8 @@ func _ring_fx(p: Vector3) -> void:
 
 func _select(id: int) -> void:
     selected_id = id
+    if id >= 0:
+        sim.hold(id, 3.0)
     sim.watch_id = id
     sim.watch_x.clear()
     sim.watch_h.clear()

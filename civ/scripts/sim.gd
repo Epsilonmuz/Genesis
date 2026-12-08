@@ -1171,7 +1171,16 @@ func _wander(pp: Person, dt: float) -> bool:
     return _move(pp, dt)
 
 
+func hold(id: int, secs: float) -> void:
+    # the god looks at them: they stop for a moment
+    var pp := person_by_id(id)
+    if pp != null:
+        pp.set_meta("hold", time + secs)
+
+
 func _move(pp: Person, dt: float) -> bool:
+    if time < float(pp.get_meta("hold", 0.0)):
+        return true
     var stg := stage(pp)
     var sp := 1.6 * (0.7 + 0.5 * pp.energy) * (0.55 if stg == 0 else (0.8 if stg == 1 else (0.85 if stg == 4 else 1.0)))
     var nx := pp.x + cos(pp.hd) * sp * dt
