@@ -36,9 +36,18 @@ jobs:
             [ -z "$csrf2" ] && csrf2=$csrf
             k=$(echo "$key" | grep -oP 'download/\K[^?/]+')
             for up in $(cat dl/uploads_$game.txt); do
-              r=$(curl -sSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" "https://quaternius.itch.io/$game/file/$up?source=game_download&key=$k")
-              echo "file response: ${r:0:200}"
-              u=$(echo "$r" | jq -r '.url // empty')
+              kd=$(python3 -c "import urllib.parse,sys;print(urllib.parse.unquote(sys.argv[1]))" "$k")
+              u=""
+              for variant in 1 2 3; do
+                case $variant in
+                  1) r=$(curl -sSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" -G --data-urlencode "key=$kd" --data-urlencode "source=game_download" "https://quaternius.itch.io/$game/file/$up" -X POST);;
+                  2) r=$(curl -sSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" --data-urlencode "key=$kd" --data-urlencode "source=game_download" "https://quaternius.itch.io/$game/file/$up");;
+                  3) r=$(curl -sSL -c $jar -b $jar -X POST -H "Referer: $key" -H "X-Requested-With: XMLHttpRequest" --data-urlencode "csrf_token=$csrf2" "https://quaternius.itch.io/$game/file/$up?source=game_download&key=$k");;
+                esac
+                echo "file response $variant: ${r:0:200}"
+                u=$(echo "$r" | jq -r '.url // empty' 2>/dev/null)
+                [ -n "$u" ] && break
+              done
               [ -z "$u" ] && continue
               curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $out.zip $(stat -c %s dl/$out.zip) bytes"
             done
