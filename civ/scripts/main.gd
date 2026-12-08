@@ -2791,6 +2791,16 @@ func _process(dt: float) -> void:
                 dist = 16.0
                 pitch = 0.5
                 intro = false
+            elif what == "people":
+                _toggle_people()
+            elif what == "map":
+                _toggle_map()
+            elif what == "orders":
+                for q in sim.alive_in(maxi(0, sim.chosen)):
+                    if sim.stage(q) >= 3:
+                        _select(q.id)
+                        favs[q.id] = true
+                        break
             elif what == "lineup":
                 _lineup()
             elif what == "person":
