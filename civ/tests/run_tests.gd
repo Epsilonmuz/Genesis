@@ -633,9 +633,14 @@ func _initialize() -> void:
     check(divine_world.sculpt(sculpt_sim,[center],-0.12)>0,"divine sculpt lowers terrain")
     check(divine_world.sculpt(sculpt_sim,[Vector3(-10,0,-10)],0.12)==0,"divine sculpt rejects outside world")
     check(divine_world.irrigate(sculpt_sim,[Vector3(-10,0,-10),center])==0,"divine irrigation rejects ocean and invalid strokes")
-    var before: float=sculpt_sim.tribes[0].stock[0]
+    var end_point := center+Vector3(1,0,0)
+    var channel_ok := sculpt_sim.land(end_point.x,end_point.z)
+    if channel_ok:
+        check(divine_world.irrigate(sculpt_sim,[center,end_point])>0,"divine irrigation records valid surface channel")
+        check(sculpt_sim.get_meta("divine_channels",[]).size()==1,"divine channel persists as simulation metadata")
+    var supply_before: float=sculpt_sim.tribes[0].stock[0]
     divine_world.configure_world(sculpt_sim,"Solara",0.45)
-    check(divine_world.world_name(sculpt_sim)=="Solara" and is_equal_approx(float(sculpt_sim.tribes[0].stock[0]),before*0.45),"realm rules change actual supplies")
+    check(divine_world.world_name(sculpt_sim)=="Solara" and is_equal_approx(float(sculpt_sim.tribes[0].stock[0]),supply_before*0.45),"realm rules change actual supplies")
     check(divine_world.beat_score(0.0)==2 and divine_world.beat_score(0.18)==1 and divine_world.beat_score(0.4)==0,"rhythm scoring uses timing windows")
     print("RESULT ", "ALL PASSED" if failures == 0 else "%d FAILED" % failures)
     quit(0 if failures == 0 else 1)
