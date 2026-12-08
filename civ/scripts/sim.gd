@@ -1801,16 +1801,18 @@ func _expeditions() -> void:
         if time - float(e.t0) < float(e.dur):
             keep.append(e)
             continue
+        if e.get("war", false) or e.ids.is_empty():
+            continue
         var t: Dictionary = tribes[int(e.tribe)]
         var who = person_by_id(int(e.ids[0]))
         var dest := int(e.get("dest", -1))
         if dest < 0:
             continue
         if not t.has("seen_isles"):
-            t.seen_isles = {}
+            t["seen_isles"] = {}
         var first: bool = not t.seen_isles.has(dest)
         t.seen_isles[dest] = time
-        t.isle = true
+        t["isle"] = true
         # who lives there: the crew meets them, learns a few words, and trades if they can talk
         var met: Array = []
         for o in tribes:
@@ -1832,7 +1834,7 @@ func _expeditions() -> void:
                         t.insp = float(t.insp) + 10.0
                         break
             if not t.has("met"):
-                t.met = {}
+                t["met"] = {}
             if not t.met.has(o.id):
                 t.met[o.id] = time
                 chron("voyage", "The %s's canoe reached %s and met the %s." % [short_name(t.id), ISLANDS[dest][3], short_name(o.id)], float(e.dx), float(e.dz), t.id)
@@ -3343,11 +3345,11 @@ func start_raid(a: Dictionary, b: Dictionary, by_player: bool) -> String:
     if sea:
         var landing := coast_point(int(b.get("isle_id", 0)), Vector2(float(a.cx), float(a.cz)))
         var start := coast_point(int(a.get("isle_id", 0)), landing)
-        r.lx = landing.x
-        r.lz = landing.y
-        r.sx = start.x
-        r.sz = start.y
-        r.dur = DAY * 0.35 * clampf(start.distance_to(landing) / 80.0, 0.6, 1.6)
+        r["lx"] = landing.x
+        r["lz"] = landing.y
+        r["sx"] = start.x
+        r["sz"] = start.y
+        r["dur"] = DAY * 0.35 * clampf(start.distance_to(landing) / 80.0, 0.6, 1.6)
         expeditions.append({"tribe": a.id, "ids": [], "sx": start.x, "sz": start.y, "dx": landing.x, "dz": landing.y, "dest": -1, "t0": time, "dur": float(r.dur) * 2.0, "war": true})
     for q in party:
         q.war = int(r.id)
@@ -3357,9 +3359,9 @@ func start_raid(a: Dictionary, b: Dictionary, by_player: bool) -> String:
             q.away = float(r.dur)
         mile(q, "raid%d" % r.id, "Went to war against the %s" % short_name(b.id))
     raids.append(r)
-    a.war_t = time
+    a["war_t"] = time
     _bond(a, b, -12.0)
-    b.raided = true
+    b["raided"] = true
     war_seen["raids"] = int(war_seen.get("raids", 0)) + 1
     mind_cue("say", party[0].id, "\"%s!\" (to war)" % word(a, "danger"))
     log_event("War! %d warriors of the %s set out against the %s%s." % [n, short_name(a.id), short_name(b.id), " by canoe" if sea else ""], a.id)
@@ -3510,7 +3512,7 @@ func _plunder(r: Dictionary) -> void:
         burnt = 1
         huts_dirty = true
     r.state = "home"
-    r.won = true
+    r["won"] = true
     war_seen["plunder"] = int(war_seen.get("plunder", 0)) + 1
     log_event("The %s plundered the %s's camp: %d food, %d wood, %d stone%s." % [short_name(a.id), short_name(b.id), int(r.loot[0]), int(r.loot[1]), int(r.loot[2]), " and burned a home" if burnt > 0 else ""], b.id)
     chron("war", "The %s plundered the %s." % [short_name(a.id), short_name(b.id)], float(b.cx), float(b.cz), a.id)
@@ -3531,7 +3533,7 @@ func _arrive_home(pp: Person, r: Dictionary, t: Dictionary) -> void:
     pp.set_meta("sailed_home", 0.0)
     pp.reward += 0.5 if r.get("won", false) else -0.2
     if not r.get("paid", false):
-        r.paid = true
+        r["paid"] = true
         for k in 3:
             t.stock[k] = float(t.stock[k]) + float(r.loot[k])
 
@@ -3556,7 +3558,7 @@ func _wars(dt: float) -> void:
         # too many fallen: retreat
         if (String(r.state) == "march" or String(r.state) == "fight") and alive <= int(r.n0) / 2 and int(r.dead) > 0:
             r.state = "home"
-            r.won = false
+            r["won"] = false
             war_seen["repelled"] = int(war_seen.get("repelled", 0)) + 1
             log_event("The %s drove off the raiders of the %s!" % [short_name(b.id), short_name(a.id)], b.id)
             chron("war", "The %s drove off the %s's raiders." % [short_name(b.id), short_name(a.id)], float(b.cx), float(b.cz), b.id)
