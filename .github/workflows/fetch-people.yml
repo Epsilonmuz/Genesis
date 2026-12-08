@@ -30,7 +30,9 @@ jobs:
             echo "download page: $key"
             dlpage=$(curl -fsSL -c $jar -b $jar "$key")
             echo "$dlpage" | grep -oP 'data-upload_id="\K[0-9]+' | sort -u > dl/uploads_$game.txt
-            echo "$dlpage" | grep -oP '.{0,80}(key|upload_id|file/).{0,120}' | head -12
+            for js in $(echo "$dlpage" | grep -oE 'src="https://static\.itch\.io/[^"]+\.js[^"]*"' | cut -d'"' -f2 | sort -u); do
+              echo "-- $js"; curl -fsSL "$js" | grep -oE '.{0,160}(\/file\/|download_url|game_download).{0,200}' | head -6
+            done
             echo "$dlpage" | grep -oP '<script[^>]*>[^<]{0,600}' | grep -i "download\|key" | head -5 | cut -c1-600
             echo "$dlpage" | grep -oP 'class="upload_name"[^>]*>.*?</div>' | head -20 || true
             echo "$dlpage" | grep -oP 'title="\K[^"]+\.zip' | head -20 || true
@@ -66,7 +68,7 @@ jobs:
           ls -la dl
       - name: List contents
         run: |
-          for z in dl/*.zip; do echo "== $z"; unzip -l "$z" | awk '{print $1, $4}' | grep -iE "\.(glb|gltf|fbx|png|jpg|tscn|res|tres|bin)$" | head -150; done
+          for z in dl/*.zip; do echo "== $z"; unzip -l "$z" | head -80; done
       - name: Keep what the game uses
         run: |
           set -u
