@@ -5,6 +5,7 @@ extends Node3D
 const Sim := preload("res://scripts/sim.gd")
 const BrainView := preload("res://scripts/brain_view.gd")
 const Audio := preload("res://scripts/audio.gd")
+const DivineWorld := preload("res://scripts/divine_world.gd")
 
 var sim = null
 var audio = null
@@ -452,6 +453,7 @@ uniform sampler2D rock_n : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D vary : filter_linear, repeat_enable;
 uniform float tile = 0.32;
 uniform float snow_h = 1000.0;
+uniform vec3 realm_tint = vec3(1.0);
 varying vec3 wpos;
 varying vec3 wnrm;
 void vertex() {
@@ -478,7 +480,7 @@ void fragment() {
     alb *= mix(1.0, 0.52, wet);
     float snow = smoothstep(snow_h - 0.6, snow_h + 0.8, wpos.y + big * 1.5) * smoothstep(0.55, 0.8, wnrm.y);
     alb = mix(alb, vec3(0.92, 0.94, 0.98), snow);
-    ALBEDO = alb;
+    ALBEDO = alb * realm_tint;
     NORMAL_MAP = mix(nm, vec3(0.5, 0.5, 1.0), snow * 0.7);
     NORMAL_MAP_DEPTH = 1.2;
     ROUGHNESS = mix(mix(0.92, 0.28, wet), 0.6, snow);
@@ -500,6 +502,8 @@ void fragment() {
     nz.noise = fn
     m.set_shader_parameter("vary", nz)
     m.set_shader_parameter("snow_h", snow_h)
+    var realm_color: Color = DivineWorld.world_color(sim)
+    m.set_shader_parameter("realm_tint", Vector3(realm_color.r, realm_color.g, realm_color.b))
     terrain_mat = m
     snow_base = snow_h
     mi.material_override = m
@@ -3047,6 +3051,8 @@ func _seasons(dt: float) -> void:
     var k := 1.0 - exp(-dt * 0.8)
     var winter: bool = sim.is_winter()
     var want_snow: float = 0.7 if winter else snow_base
+    if DivineWorld.world_name(sim) == "Glacius":
+        want_snow = minf(want_snow, 2.4)
     if snow_now < 0.0:
         snow_now = minf(snow_base, 40.0)
     snow_now = lerpf(snow_now, minf(want_snow, 40.0), k)
@@ -3066,7 +3072,7 @@ func _seasons(dt: float) -> void:
         snow_fx.emitting = false
         add_child(snow_fx)
     snow_fx.position = cam_t + Vector3(0, 16, 0)
-    snow_fx.emitting = winter
+    snow_fx.emitting = winter or DivineWorld.world_name(sim) == "Glacius"
     if sea_mi != null:
         sea_mi.position.y = lerpf(sea_mi.position.y, 0.05 + float(sim.flood_level), minf(1.0, dt * 2.0))
     # the volcano
@@ -3117,7 +3123,7 @@ func _day_night() -> void:
         warm *= 0.3
     sun.light_energy = (0.22 + 0.9 * dayk) * wet + flash * 3.0
     var sc := Color(0.5, 0.58, 0.85).lerp(Color(1.0, 0.95, 0.86), dayk)
-    sun.light_color = sc.lerp(Color(1.0, 0.6, 0.34), warm * 0.85)
+    sun.light_color = sc.lerp(Color(1.0, 0.6, 0.34), warm * 0.85).lerp(DivineWorld.world_color(sim), 0.35)
     env.adjustment_saturation = lerpf(0.9, 1.15, dayk) + warm * 0.1
     sun.rotation = Vector3(deg_to_rad(-8.0 - 62.0 * clampf(e, 0.0, 1.0)), deg_to_rad(ph * 360.0), 0)
     var top := Color(0.02, 0.03, 0.1).lerp(Color(0.24, 0.48, 0.86), dayk)
