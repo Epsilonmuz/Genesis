@@ -2506,6 +2506,9 @@ func _process(dt: float) -> void:
             open_req = ""
             print("preview opens ", what)
             bt_queue.clear()
+            bt_t = 0.0
+            if bt_panel != null:
+                bt_panel.visible = false
             if what == "plan":
                 _toggle_plan()
             elif what == "history":
@@ -2727,7 +2730,7 @@ func _mind_events(dt: float) -> void:
 
 var open_req := ""
 var invent_text_t := 0.0
-var open_t := 4.0
+var open_t := 0.3
 var snow_fx: CPUParticles3D
 var volcano_fx: Node3D
 var volcano_smoke: CPUParticles3D
