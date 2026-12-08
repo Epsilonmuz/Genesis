@@ -58,6 +58,7 @@ jobs:
               curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $out.zip $(stat -c %s dl/$out.zip) bytes"
             done
           }
+          itch universal-base-characters chars || echo "chars failed"
           curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip && echo "GOT anims $(stat -c %s dl/anims.zip)"
           # where quaternius.com's own Download button points
           pg=$(curl -fsSL https://quaternius.com/packs/universalbasecharacters.html)
