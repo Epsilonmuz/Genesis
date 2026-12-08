@@ -106,7 +106,10 @@ var hq := false       # Forward+ on the iPhone's Metal GPU (or a desktop): ambie
 var phone_web := false  # a phone's browser: lighter scenery, slightly lower resolution
 
 
+var archive = preload("res://scripts/archive.gd").new()
+
 func _ready() -> void:
+    archive.host=self
     hq = RenderingServer.get_current_rendering_method() != "gl_compatibility"
     phone_web = OS.has_feature("web_ios") or OS.has_feature("web_android")
     if phone_web:
@@ -139,7 +142,17 @@ func _ready() -> void:
         print("preview param open=", qo)
         if qo is String:
             open_req = String(qo)
-    print("island seed %d" % sd)
+    var arriving=get_tree().has_meta("arrival")
+    if arriving:
+        sim=get_tree().get_meta("arrival")
+        archive.timeline=get_tree().get_meta("timeline",[])
+        get_tree().remove_meta("arrival")
+        get_tree().remove_meta("timeline")
+        if get_tree().has_meta("returning"):
+            get_tree().remove_meta("returning")
+        intro=false
+        open_req=""
+    print("island seed %d" % sim.seed_value)
     audio = Audio.new()
     add_child(audio)
     _build_env()
@@ -168,6 +181,9 @@ func _ready() -> void:
     dist = 24.0
     pitch = 0.6
     _build_ui()
+    if arriving:
+        _set_speed(0.0)
+        _show_banner("Paused historical visit. Plan → Archive to return." if get_tree().has_meta("present") else "Island restored. Press play to continue.")
     _fit_ui()
     _update_camera(1.0)
 
@@ -1530,9 +1546,9 @@ func _person_node(pp) -> Node3D:
     n.add_child(model)
     var tc: Color = sim.tribes[pp.tribe].color
     var tones := [Color(1.0, 0.92, 0.84), Color(0.86, 0.72, 0.6), Color(0.7, 0.55, 0.44), Color(0.55, 0.42, 0.34), Color(0.95, 0.85, 0.75), Color(0.8, 0.66, 0.52)]
-    var person_tint: Color = (tones[hrng.randi() % tones.size()] as Color).lerp(tc, 0.18)
-    n.set_meta("h", hrng.randf_range(0.88, 1.1))
-    n.set_meta("w", hrng.randf_range(0.9, 1.12))
+    var person_tint: Color=tones[3].lerp(tones[0],pp.appearance.x).lerp(tc,0.12)
+    n.set_meta("h", 0.88+0.22*pp.appearance.y)
+    n.set_meta("w", 0.9+0.22*pp.appearance.z)
     _tribe_disc(n, tc)
     var axe: Node3D = null
     for m in model.find_children("*", "MeshInstance3D", true, false):
@@ -1563,8 +1579,8 @@ func _person_node(pp) -> Node3D:
 const PEOPLE := "res://assets/people/"
 const HUMAN_ANIM := {"Idle": "Idle", "Cheer": "Dance", "Running_A": "Jog_Fwd", "Walking_A": "Walk", "1H_Melee_Attack_Chop": "Sword_Attack",
     "Interact": "Interact", "PickUp": "PickUp_Table", "Use_Item": "Idle_Talking", "Lie_Idle": "Sitting_Idle", "Sit_Floor_Idle": "Sitting_Idle"}
-const SKIN_TONES := [Color(1.0, 0.86, 0.74), Color(0.93, 0.76, 0.62), Color(0.84, 0.64, 0.5), Color(0.72, 0.52, 0.38),
-    Color(0.6, 0.42, 0.3), Color(0.47, 0.32, 0.23), Color(0.36, 0.24, 0.17), Color(0.98, 0.8, 0.68)]
+const SKIN_TONES := [Color(0.36, 0.24, 0.17), Color(0.47, 0.32, 0.23), Color(0.6, 0.42, 0.3), Color(0.72, 0.52, 0.38),
+    Color(0.84, 0.64, 0.5), Color(0.93, 0.76, 0.62), Color(0.98, 0.8, 0.68), Color(1.0, 0.86, 0.74)]   # dark to light
 const HAIR_TINTS := [Color(1, 1, 1), Color(0.55, 0.45, 0.38), Color(0.28, 0.22, 0.19), Color(0.16, 0.13, 0.12), Color(1.25, 1.0, 0.62), Color(1.15, 0.62, 0.38)]
 var human_ok := -1
 var anim_lib: AnimationLibrary
@@ -1694,7 +1710,8 @@ func _person_human(pp, n: Node3D, hrng: RandomNumberGenerator) -> Node3D:
     if sks.is_empty():
         return _person_common(n, pp)
     var sk: Skeleton3D = sks[0]
-    var tone := hrng.randi() % SKIN_TONES.size()
+    # their inherited looks: skin from dark to light, height, build
+    var tone := clampi(int(float(pp.appearance.x) * float(SKIN_TONES.size())), 0, SKIN_TONES.size() - 1)
     var variant := hrng.randi() % 2
     var tribe: int = pp.tribe
     # clothes and the skin showing between them
@@ -1758,8 +1775,8 @@ func _person_human(pp, n: Node3D, hrng: RandomNumberGenerator) -> Node3D:
     n.set_meta("ap", ap)
     n.set_meta("human", true)
     n.set_meta("anim", "")
-    n.set_meta("h", hrng.randf_range(0.9, 1.06) * (1.0 if male else 0.95))
-    n.set_meta("w", hrng.randf_range(0.94, 1.08))
+    n.set_meta("h", (0.9 + 0.16 * float(pp.appearance.y)) * (1.0 if male else 0.95))
+    n.set_meta("w", 0.94 + 0.14 * float(pp.appearance.z))
     _tribe_disc(n, sim.tribes[tribe].color)
     return _person_common(n, pp)
 
@@ -2723,6 +2740,8 @@ func _story_stone() -> Node3D:
 
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
+    if sim.chosen>=0:
+        archive.sample()
     _celebrate(dt)
     _fade_toasts()
     _sync_sea()
@@ -3978,6 +3997,9 @@ func _build_ui() -> void:
     ins_lessons = _label("", 12, C_MUTED)
     ins_lessons.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     mind_box.add_child(ins_lessons)
+    var lab = preload("res://scripts/lesson_panel.gd").new()
+    mind_box.add_child(lab)
+    lab.build(self)
     _tab(false)
 
     # ---- a followed life ends: their epitaph, and a way to follow one of their children
@@ -4067,6 +4089,7 @@ func _toggle_plan() -> void:
         var ttl := _label("Plan", 24, C_GOLD)
         ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         head.add_child(ttl)
+        head.add_child(_button("Archive",archive.open))
         head.add_child(_button("History", func(): _history_from_plan()))
         head.add_child(_button("Close", func(): plan_panel.visible = false))
         plan_info = _label("", 13, Color(0.9, 0.92, 1.0))
@@ -4529,7 +4552,11 @@ func _layout() -> void:
         if want_parent == top_row:
             top_row.move_child(goal_btn, 2)
     quest_row.visible = narrow
-    btn_sound.visible = not (narrow and vsz.x < 360.0)
+    # Leave the date, faith, Plan and pause reachable on portrait phones.
+    for control in [btn_sound,btn_speed]:
+        if control.get_parent()!=want_parent:
+            control.reparent(want_parent,false)
+    btn_sound.visible = true
     var below := top_panel.get_rect().end.y
     if below < 20.0:
         below = 52.0
@@ -4906,7 +4933,7 @@ func _update_ui() -> void:
     var br = pp.brain
     var know := ", ".join(pp.discoveries) if pp.discoveries.size() > 0 else "nothing yet"
     var depth_words := ["acts on instinct and habit", "thinks one step ahead", "plans two steps ahead"]
-    know += "\nBrain: %d neurons (born with %d, grew %d) · understands its world %d%% · %s" % [br.nh, br.nh_born, br.grown, int(br.accuracy() * 100.0), depth_words[br.depth()]]
+    know += "\nBrain: %d neurons (born with %d, grew %d) · prediction score %d%% · %s" % [br.nh, br.nh_born, br.grown, int(br.accuracy() * 100.0), depth_words[br.depth()]]
     if br.plan.size() > 0:
         var steps2: Array = []
         for a in br.plan:
@@ -5027,6 +5054,7 @@ func _build_choice() -> void:
     t2.custom_minimum_size = Vector2(300, 0)
     t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     v.add_child(t2)
+    v.add_child(_button("Load saved island",archive.confirm_load))
     var about := ["Fish and sand. Quick to fishing spears and boats.", "Deep forest. Wood for homes, baskets and tools.", "Hills of stone. Tools, granaries and metal."]
     for k in sim.tribes.size():
         var kk: int = k
