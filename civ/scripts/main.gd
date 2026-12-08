@@ -1509,6 +1509,8 @@ func _person_node(pp) -> Node3D:
     # everyone looks different: body, height, build and colouring vary person to person
     var hrng := RandomNumberGenerator.new()
     hrng.seed = int(pp.id) * 7919 + 13
+    if _human_ready():
+        return _person_human(pp, n, hrng)
     var kinds := ["Rogue_Hooded", "Barbarian", "Knight", "Mage"]
     var kind: String = kinds[hrng.randi() % kinds.size()]
     if not char_scenes.has(kind):
@@ -1531,22 +1533,7 @@ func _person_node(pp) -> Node3D:
     var person_tint: Color = (tones[hrng.randi() % tones.size()] as Color).lerp(tc, 0.18)
     n.set_meta("h", hrng.randf_range(0.88, 1.1))
     n.set_meta("w", hrng.randf_range(0.9, 1.12))
-    # a disc of tribe colour at their feet, so you can tell the tribes apart
-    var disc := MeshInstance3D.new()
-    var dm := CylinderMesh.new()
-    dm.top_radius = 0.42
-    dm.bottom_radius = 0.42
-    dm.height = 0.02
-    dm.radial_segments = 16
-    disc.mesh = dm
-    var dmat := StandardMaterial3D.new()
-    dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-    dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    dmat.albedo_color = Color(tc.r, tc.g, tc.b, 0.45)
-    disc.material_override = dmat
-    disc.position = Vector3(0, 0.04, 0)
-    disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    n.add_child(disc)
+    _tribe_disc(n, tc)
     var axe: Node3D = null
     for m in model.find_children("*", "MeshInstance3D", true, false):
         var mi: MeshInstance3D = m
@@ -1569,6 +1556,235 @@ func _person_node(pp) -> Node3D:
     if axe != null:
         n.set_meta("axe", axe)
     n.set_meta("anim", "")
+    return _person_common(n, pp)
+
+
+# ---------------------------------------------------------------- realistic people (Quaternius, CC0)
+const PEOPLE := "res://assets/people/"
+const HUMAN_ANIM := {"Idle": "Idle", "Cheer": "Dance", "Running_A": "Jog_Fwd", "Walking_A": "Walk", "1H_Melee_Attack_Chop": "Sword_Attack",
+    "Interact": "Interact", "PickUp": "PickUp_Table", "Use_Item": "Idle_Talking", "Lie_Idle": "Sitting_Idle", "Sit_Floor_Idle": "Sitting_Idle"}
+const SKIN_TONES := [Color(1.0, 0.86, 0.74), Color(0.93, 0.76, 0.62), Color(0.84, 0.64, 0.5), Color(0.72, 0.52, 0.38),
+    Color(0.6, 0.42, 0.3), Color(0.47, 0.32, 0.23), Color(0.36, 0.24, 0.17), Color(0.98, 0.8, 0.68)]
+const HAIR_TINTS := [Color(1, 1, 1), Color(0.55, 0.45, 0.38), Color(0.28, 0.22, 0.19), Color(0.16, 0.13, 0.12), Color(1.25, 1.0, 0.62), Color(1.15, 0.62, 0.38)]
+var human_ok := -1
+var anim_lib: AnimationLibrary
+var human_scenes := {}
+var skin_mats := {}
+var cloth_mats := {}
+var hair_mats := {}
+var skin_shader: Shader
+
+
+func _human_ready() -> bool:
+    # the realistic people are used when their files are in the build
+    if human_ok < 0:
+        human_ok = 0
+        if ResourceLoader.exists(PEOPLE + "outfits/Male_Peasant.gltf") and ResourceLoader.exists(PEOPLE + "animations.glb") and ResourceLoader.exists(PEOPLE + "Head_Male.gltf"):
+            var a: Node = (load(PEOPLE + "animations.glb") as PackedScene).instantiate()
+            var aps := a.find_children("*", "AnimationPlayer", true, false)
+            if aps.size() > 0:
+                var src: AnimationPlayer = aps[0]
+                anim_lib = AnimationLibrary.new()
+                for nm in src.get_animation_list():
+                    var an: Animation = src.get_animation(nm)
+                    if not String(nm).begins_with("Death"):
+                        an.loop_mode = Animation.LOOP_LINEAR
+                    anim_lib.add_animation(nm, an)
+                human_ok = 1
+            a.free()
+        print("people: realistic" if human_ok == 1 else "people: kit")
+    return human_ok == 1
+
+
+func _hscene(path: String) -> PackedScene:
+    if not human_scenes.has(path):
+        human_scenes[path] = load(path)
+    return human_scenes[path]
+
+
+func _graft(path: String, sk: Skeleton3D) -> Array:
+    # take the skinned meshes of another file (a head, a hairstyle) and drive them with this skeleton
+    var out: Array = []
+    if not ResourceLoader.exists(path):
+        return out
+    var src: Node = _hscene(path).instantiate()
+    for m in src.find_children("*", "MeshInstance3D", true, false):
+        var mi: MeshInstance3D = m
+        mi.get_parent().remove_child(mi)
+        mi.owner = null
+        sk.add_child(mi)
+        mi.skeleton = NodePath("..")
+        out.append(mi)
+    src.free()
+    return out
+
+
+func _skin_mat(base: Material, tone: int) -> Material:
+    # one skin colour for face, arms and legs: the texture's detail, tinted to the person's tone
+    if not (base is StandardMaterial3D) or (base as StandardMaterial3D).albedo_texture == null:
+        return base
+    var sm := base as StandardMaterial3D
+    var key := "%d:%d" % [sm.get_instance_id(), tone]
+    if skin_mats.has(key):
+        return skin_mats[key]
+    if skin_shader == null:
+        skin_shader = Shader.new()
+        skin_shader.code = """
+shader_type spatial;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
+uniform vec3 tone : source_color = vec3(0.8, 0.6, 0.5);
+uniform float has_normal = 0.0;
+void fragment() {
+    vec3 c = texture(albedo_tex, UV).rgb;
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    float sat = length(c - vec3(l));
+    // skin keeps its shading detail but takes the person's tone; dark cloth and lips stay dark
+    ALBEDO = mix(c, tone * clamp(l / 0.32, 0.0, 1.6), smoothstep(0.03, 0.09, sat) * smoothstep(0.08, 0.2, l));
+    if (has_normal > 0.5) {
+        NORMAL_MAP = texture(normal_tex, UV).rgb;
+    }
+    ROUGHNESS = 0.62;
+    SPECULAR = 0.35;
+    BACKLIGHT = tone * 0.25;
+}
+"""
+    var m := ShaderMaterial.new()
+    m.shader = skin_shader
+    m.set_shader_parameter("albedo_tex", sm.albedo_texture)
+    if sm.normal_texture != null:
+        m.set_shader_parameter("normal_tex", sm.normal_texture)
+        m.set_shader_parameter("has_normal", 1.0)
+    m.set_shader_parameter("tone", SKIN_TONES[tone])
+    skin_mats[key] = m
+    return m
+
+
+func _cloth_mat(base: Material, tribe: int, variant: int) -> Material:
+    # their clothes: one of the outfit's colourways, dyed a little toward the tribe's colour
+    if not (base is StandardMaterial3D):
+        return base
+    var key := "%d:%d:%d" % [base.get_instance_id(), tribe, variant]
+    if cloth_mats.has(key):
+        return cloth_mats[key]
+    var m := (base as StandardMaterial3D).duplicate() as StandardMaterial3D
+    if variant == 1:
+        var path := ""
+        if m.albedo_texture != null and m.albedo_texture.resource_path.contains("Peasant"):
+            path = PEOPLE + "outfits/T_Peasant_2_BaseColor.jpg"
+        elif m.albedo_texture != null and m.albedo_texture.resource_path.contains("Ranger"):
+            path = PEOPLE + "outfits/T_Ranger_3_BaseColor.jpg"
+        if path != "" and ResourceLoader.exists(path):
+            m.albedo_texture = load(path)
+    var tc: Color = sim.tribes[tribe].color
+    m.albedo_color = Color(1, 1, 1).lerp(tc.lightened(0.25), 0.28)
+    cloth_mats[key] = m
+    return m
+
+
+func _person_human(pp, n: Node3D, hrng: RandomNumberGenerator) -> Node3D:
+    # a real-looking person: a body in peasant's or ranger's clothes, a face, hair, a skin tone of their own
+    var male := hrng.randf() < 0.5
+    var sx := "Male" if male else "Female"
+    var outfit: String = ["Peasant", "Peasant", "Peasant", "Ranger"][hrng.randi() % 4]
+    var model: Node3D = _hscene(PEOPLE + "outfits/%s_%s.gltf" % [sx, outfit]).instantiate()
+    model.name = "Model"
+    n.add_child(model)
+    var sks := model.find_children("*", "Skeleton3D", true, false)
+    if sks.is_empty():
+        return _person_common(n, pp)
+    var sk: Skeleton3D = sks[0]
+    var tone := hrng.randi() % SKIN_TONES.size()
+    var variant := hrng.randi() % 2
+    var tribe: int = pp.tribe
+    # clothes and the skin showing between them
+    for m in model.find_children("*", "MeshInstance3D", true, false):
+        var mi: MeshInstance3D = m
+        for si in mi.get_surface_override_material_count():
+            var base := mi.get_active_material(si)
+            var bn := String(base.resource_name) if base != null else ""
+            if bn.contains("Regular") or bn.contains("Superhero"):
+                mi.set_surface_override_material(si, _skin_mat(base, tone))
+            else:
+                mi.set_surface_override_material(si, _cloth_mat(base, tribe, variant))
+    # a face, eyes and eyebrows
+    for mi2 in _graft(PEOPLE + "Head_%s.gltf" % sx, sk):
+        var hm: MeshInstance3D = mi2
+        for si in hm.get_surface_override_material_count():
+            var base2 := hm.get_active_material(si)
+            var bn2 := String(base2.resource_name) if base2 != null else ""
+            if bn2.contains("Superhero") or bn2.contains("Regular"):
+                hm.set_surface_override_material(si, _skin_mat(base2, tone))
+        if String(hm.name).contains("Eye"):
+            hm.visibility_range_end = 45.0
+    # hair, and a beard on some men
+    var styles: Array = ["Hair_SimpleParted", "Hair_Buzzed", "Hair_Long", "Hair_SimpleParted"] if male else ["Hair_Long", "Hair_Buns", "Hair_BuzzedFemale", "Hair_Long"]
+    var hair_tint: Color = HAIR_TINTS[hrng.randi() % HAIR_TINTS.size()]
+    var pieces: Array = _graft(PEOPLE + "hair/%s.gltf" % styles[hrng.randi() % styles.size()], sk)
+    if male and hrng.randf() < 0.45:
+        pieces.append_array(_graft(PEOPLE + "hair/Hair_Beard.gltf", sk))
+    for p in pieces:
+        var hp: MeshInstance3D = p
+        for si in hp.get_surface_override_material_count():
+            var hb := hp.get_active_material(si)
+            if hb is StandardMaterial3D:
+                var key := "%d:%s" % [hb.get_instance_id(), hair_tint.to_html()]
+                if not hair_mats.has(key):
+                    var hmm := (hb as StandardMaterial3D).duplicate() as StandardMaterial3D
+                    hmm.albedo_color = hair_tint
+                    hair_mats[key] = hmm
+                hp.set_surface_override_material(si, hair_mats[key])
+    # a tool in the hand for chopping and mining
+    var att := BoneAttachment3D.new()
+    att.bone_name = "RightHand"
+    sk.add_child(att)
+    var axe := Node3D.new()
+    axe.name = "Axe"
+    var wood := _rmat("rough_wood", 0.6)
+    _mpart(axe, _cyl(0.018, 0.022, 0.62, 6), wood, Vector3(0, 0.22, 0))
+    _mpart(axe, _box(Vector3(0.05, 0.12, 0.16)), _mat("axe_head", Color(0.45, 0.46, 0.48)), Vector3(0, 0.48, 0.06))
+    axe.rotation = Vector3(0.0, 0.0, -PI / 2.0)
+    axe.position = Vector3(0.04, 0.08, 0.02)
+    axe.visible = false
+    att.add_child(axe)
+    n.set_meta("axe", axe)
+    # their own way of moving: the shared library of motions
+    var ap := AnimationPlayer.new()
+    ap.name = "AP"
+    model.add_child(ap)
+    ap.root_node = NodePath("..")
+    ap.add_animation_library("", anim_lib)
+    ap.playback_default_blend_time = 0.25
+    n.set_meta("ap", ap)
+    n.set_meta("human", true)
+    n.set_meta("anim", "")
+    n.set_meta("h", hrng.randf_range(0.9, 1.06) * (1.0 if male else 0.95))
+    n.set_meta("w", hrng.randf_range(0.94, 1.08))
+    _tribe_disc(n, sim.tribes[tribe].color)
+    return _person_common(n, pp)
+
+
+func _tribe_disc(n: Node3D, tc: Color) -> void:
+    # a disc of tribe colour at their feet, so you can tell the tribes apart
+    var disc := MeshInstance3D.new()
+    var dm := CylinderMesh.new()
+    dm.top_radius = 0.42
+    dm.bottom_radius = 0.42
+    dm.height = 0.02
+    dm.radial_segments = 16
+    disc.mesh = dm
+    var dmat := StandardMaterial3D.new()
+    dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    dmat.albedo_color = Color(tc.r, tc.g, tc.b, 0.45)
+    disc.material_override = dmat
+    disc.position = Vector3(0, 0.04, 0)
+    disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    n.add_child(disc)
+
+
+func _person_common(n: Node3D, pp) -> Node3D:
+    # what every person carries above them: a load, an idea, a plan, a halo, a crown
     var carry := _part(n, _pm("carry", Vector3(0.3, 0.24, 0.24)), _mat("carry0", Color(0.8, 0.2, 0.35)), Vector3(0, 2.0, 0), "Carry")
     carry.visible = false
     var idea := Label3D.new()
@@ -1644,6 +1860,8 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
         want = "Use_Item"
     elif pp.intent == 5:
         want = "Lie_Idle" if sim.night() > 0.5 else "Sit_Floor_Idle"
+    if n.has_meta("human"):
+        want = String(HUMAN_ANIM.get(want, "Idle"))
     if ap != null:
         var player: AnimationPlayer = ap
         if String(n.get_meta("anim")) != want and player.has_animation(want):
@@ -1652,7 +1870,7 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
         player.speed_scale = clampf(speed, 0.0, 2.5)
     var axe = n.get_meta("axe") if n.has_meta("axe") else null
     if axe != null:
-        (axe as Node3D).visible = pp.intent == 1 and pp.working
+        (axe as Node3D).visible = (pp.intent == 1 or (pp.intent == 2 and n.has_meta("human"))) and pp.working
     n.visible = pp.away <= 0.0
     var idea: Label3D = n.get_node("Idea")
     var forming: String = next_inventor.get(pp.tribe, {}).get(pp.id, "")
