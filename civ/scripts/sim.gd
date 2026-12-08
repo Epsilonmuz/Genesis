@@ -175,6 +175,9 @@ class Person:
     var sick := 0.0            # days of fever left (in seconds)
     var sick_fatal := false
     var inspired := 0.0        # the god gave them an idea: they lead the next breakthrough
+    var belief := 0.2          # what they think of the god: -1 nobody is there .. 1 devout
+    var house := ""            # the great family they belong to
+    var heir := false          # the god's chosen heir
 
 var rng := RandomNumberGenerator.new()
 var seed_value := 0
@@ -412,6 +415,7 @@ func _make_tribes() -> void:
         var tribe := {"id": k, "name": names[k], "color": cols[k], "cx": best.x, "cz": best.y,
             "stock": [[9.0, 3.0, 1.0, 0.0], [5.0, 9.0, 0.0, 0.0], [5.0, 3.0, 6.0, 0.0]][k], "tech": {}, "insp": 0.0, "drought_until": 0.0, "tb": [0.0, 0.0, 0.0, 0.0], "warned": "", "goal": "", "focus": -1, "rate": 0.0, "minds": {}, "culture": 0.0, "clevel": 0, "own": "", "secrets": {}, "sc": {}, "cave": false, "isle": false, "exped_t": 0.0, "fest_t": 0.0, "huts": 1, "born": 0, "died": 0, "gathered": [0.0, 0.0, 0.0, 0.0, 0.0], "biome": BIOME_NAMES[biomes[cell(best.x, best.y)]]}
         tribes.append(tribe)
+        _society_init(tribe)
         for i in 6:
             var pp := _new_person(k, null, null)
             pp.age = rng.randf_range(5.5, 8.5)
@@ -454,6 +458,8 @@ func _new_person(tk: int, a, b) -> Person:
         pp.patient = clampf((a.patient + b.patient) * 0.5 + rng.randfn(0.0, 0.15), 0.0, 1.0)
         mile(pp, "born", "Born to %s and %s" % [a.name, b.name])
         pp.stage_seen = 0
+    _inherit_house(pp, a, b)
+    _record(pp)
     return pp
 
 
@@ -697,6 +703,7 @@ func step(dt: float) -> void:
         if nd.rg > 0.0 and nd.amt < nd.max:
             var g: float = nd.rg * boost
             if nd.t == FOOD:
+                g *= regrow_mult()
                 for t in tribes:
                     var near_home: bool = absf(nd.x - t.cx) < 14.0 and absf(nd.z - t.cz) < 14.0
                     if near_home and time < t.drought_until:
@@ -711,7 +718,8 @@ func step(dt: float) -> void:
     if _birth_t > 5.0:
         _birth_t = 0.0
         _births()
-    faith = minf(FAITH_MAX, faith + 0.006 * float(population()) * dt)
+    faith = minf(FAITH_MAX, faith + 0.006 * faith_income() * dt)
+    _society(dt)
     _prayer_t += dt
     if _prayer_t > 18.0:
         _prayer_t = 0.0
@@ -720,6 +728,7 @@ func step(dt: float) -> void:
         var pr: Dictionary = prayers[i]
         if time > pr.until:
             prayers.remove_at(i)
+            _believe(tribes[pr.tribe], -1.0)
             log_event("The %s's prayer for %s went unanswered." % [short_name(pr.tribe), pr.kind_name], pr.tribe)
             cue("forgotten")
     _goal_t += dt
@@ -836,7 +845,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     pp.inspired = maxf(0.0, pp.inspired - dt)
     pp.age += dt / DAY
     var stg := stage(pp)
-    pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt)
+    pp.hunger = minf(1.0, pp.hunger + [0.005, 0.007, 0.0085, 0.0085, 0.0075][stg] * dt * (1.15 if season == 3 else 1.0))
     pp.fear = maxf(0.0, pp.fear - 0.1 * dt)
     if pp.hunger >= 1.0:
         pp.starving += dt
@@ -1094,6 +1103,15 @@ func _die(pp: Person, why: String) -> void:
     deaths += 1
     tribes[pp.tribe].died += 1
     pp.epitaph = _epitaph(pp, why)
+    if lineage.has(pp.id):
+        lineage[pp.id].died = time
+        lineage[pp.id].alive = false
+        lineage[pp.id].nh = pp.brain.nh
+    if pp.heir:
+        pp.heir = false
+        tribes[pp.tribe].heir = -1
+        log_event("%s, heir of the %s, has died. Choose a new heir." % [pp.name, short_name(pp.tribe)], pp.tribe)
+        chron("family", "%s, the heir, died." % pp.name, pp.x, pp.z, pp.tribe)
     mile(pp, "", "Died %s at %d" % [{"starved": "of hunger", "fever": "of a fever"}.get(why, "of old age"), int(pp.age)])
     if why == "starved":
         log_event("%s of the %s starved." % [pp.name, short_name(pp.tribe)], pp.tribe)
@@ -1114,7 +1132,7 @@ func short_name(tk: int) -> String:
 func _births() -> void:
     for t in tribes:
         var pop := alive_in(t.id)
-        var cap: int = 6 + int(t.huts) * 3
+        var cap: int = 6 + mini(int(t.huts), 8) * 3
         if pop.size() >= cap or t.stock[FOOD] < 6.0:
             continue
         # couples have children; unpaired adults fall in love with whoever they spend the most time with
@@ -1173,6 +1191,7 @@ func _births() -> void:
         t.stock[FOOD] -= 4.0
         t.born += 1
         births += 1
+        _drift(t)
         cue("born", t.cx, t.cz)
     # a tribe that has died out is not the end: two young adults from the largest tribe set out to rebuild its camp
     for t in tribes:
@@ -1385,6 +1404,9 @@ func _discover() -> void:
 
 func _announce(t: Dictionary, kind: String, name: String, desc: String, who: Person) -> void:
     # a breakthrough that is not an idea: a new way of thinking, a step of culture, a discovery, a bond between tribes, a secret
+    if not ["belief", "town", "family", "disaster", "migration"].has(kind):
+        chron(kind, "%s: %s" % [name, desc], who.x if who != null else float(t.cx), who.z if who != null else float(t.cz), t.id)
+    _deed(who, kind, name.to_lower())
     var mine: bool = chosen < 0 or t.id == chosen
     if not mine:
         return   # the rivals' inner lives are news in the feed, not a card
@@ -1705,6 +1727,7 @@ func _rivalry() -> void:
             o.raided = true
             _bond(t, o, -10.0)
             log_event("Raid! The %s crept into the %s's camp at night and took %d food." % [short_name(t.id), short_name(o.id), int(took)], o.id)
+            chron("war", "The %s raided the %s and took %d food." % [short_name(t.id), short_name(o.id), int(took)], o.cx, o.cz, o.id)
             cue("raid", o.cx, o.cz)
             if chosen == o.id:
                 prayers.append({"tribe": o.id, "kind": "bless", "kind_name": "protection from the %s" % short_name(t.id), "until": time + DAY * 0.5})
@@ -1803,6 +1826,8 @@ func _breakthrough(t: Dictionary, id: String, pop: Array) -> void:
     faith = minf(FAITH_MAX, faith + bonus)
     log_event("Breakthrough! %s of the %s discovered %s.%s +%d faith" % [best.name, short_name(t.id), tech.name, " First on the island!" if first else "", int(bonus)], t.id)
     mile(best, "disc_" + id, "Discovered %s" % String(tech.name).to_lower())
+    chron("idea", "%s of the %s discovered %s.%s" % [best.name, short_name(t.id), tech.name, " First on the island." if first else ""], best.x, best.z, t.id)
+    _deed(best, "idea", "discovered %s" % String(tech.name).to_lower())
     for q in pop:
         q.reward += 0.4
         q.mood = minf(1.0, q.mood + 0.3)
@@ -1844,6 +1869,21 @@ func _meetings() -> void:
             var ta: Dictionary = tribes[a.tribe]
             var tb: Dictionary = tribes[b.tribe]
             var heard: Array = []
+            var u := understanding(ta.id, tb.id)
+            var words := _learn_words(a, b)
+            var u2 := understanding(ta.id, tb.id)
+            if u < 0.25:
+                mind_cue("say", a.id, "\"%s?\"" % word(ta, "friend"))
+                mind_cue("say", b.id, "\"%s...?\"" % word(tb, "friend"))
+            else:
+                mind_cue("say", a.id, "\"%s!\" (friend)" % word(tb, "friend"))
+            if words != "":
+                heard.append(words)
+            if u < 0.5 and u2 >= 0.5:
+                log_event("The %s and the %s can understand each other now." % [short_name(ta.id), short_name(tb.id)], -1)
+                chron("language", "The %s and the %s learned enough of each other's words to talk." % [short_name(ta.id), short_name(tb.id)], a.x, a.z, ta.id)
+                _announce(ta if (chosen < 0 or ta.id == chosen) else tb, "bond", "They understand each other", "Meeting by meeting, word by word, the %s and the %s learned each other's speech. Now they can make treaties." % [short_name(ta.id), short_name(tb.id)], a)
+            u = u2
             var before := relation_of(ta.id, tb.id)
             var rel := _bond(ta, tb, 3.0)
             # trade: a tribe with plenty swaps with one in need
@@ -1851,7 +1891,9 @@ func _meetings() -> void:
                 for pair in [[ta, tb], [tb, ta]]:
                     var giver: Dictionary = pair[0]
                     var taker: Dictionary = pair[1]
-                    if float(giver.stock[r]) > 30.0 and float(taker.stock[r]) < 8.0:
+                    if u >= 0.25 and float(giver.stock[r]) > 30.0 and float(taker.stock[r]) < 8.0:
+                        giver.trades = int(giver.get("trades", 0)) + 1
+                        taker.trades = int(taker.get("trades", 0)) + 1
                         giver.stock[r] = float(giver.stock[r]) - 8.0
                         taker.stock[r] = float(taker.stock[r]) + 8.0
                         rel = _bond(ta, tb, 5.0)
@@ -1862,6 +1904,9 @@ func _meetings() -> void:
                             _met[tk2] = time
                             log_event("First trade! The %s give %s to the %s." % [short_name(giver.id), RES_NAMES[r], short_name(taker.id)], giver.id)
                             _announce(giver if (chosen < 0 or giver.id == chosen) else taker, "bond", "The first trade", "The %s and the %s swap what they have too much of for what they lack." % [short_name(ta.id), short_name(tb.id)], a)
+            if rel >= 20.0 and u < 0.5:
+                # no treaty without words to swear it in
+                rel = _bond(ta, tb, 19.5 - rel)
             if before < 20.0 and rel >= 20.0:
                 log_event("Peace! The %s and the %s make a treaty: no raids, and ideas flow freely between them." % [short_name(ta.id), short_name(tb.id)], -1)
                 _announce(ta if (chosen < 0 or ta.id == chosen) else tb, "bond", "A peace treaty", "The %s and the %s swear friendship: no raids between them, and ideas spread twice as fast." % [short_name(ta.id), short_name(tb.id)], a)
@@ -1870,7 +1915,7 @@ func _meetings() -> void:
                 var dst: Dictionary = pair[1]
                 for tech in TECHS:
                     if src.tech.has(tech.id) and not dst.tech.has(tech.id):
-                        dst.insp = float(dst.insp) + (24.0 if relation_of(ta.id, tb.id) >= 20.0 else 12.0)
+                        dst.insp = float(dst.insp) + (24.0 if relation_of(ta.id, tb.id) >= 20.0 else 12.0) * (0.3 + u)
                         heard.append("the %s heard about %s" % [short_name(dst.id), tech.name])
                         break
             if heard.is_empty():
@@ -1996,6 +2041,7 @@ func _build() -> void:
         if t.stock[WOOD] >= need and t.huts < 8:
             t.stock[WOOD] -= need
             t.huts += 1
+            t.hut_pos.append(_hut_spot(t))
             huts_dirty = true
             log_event("The %s built hut number %d." % [short_name(t.id), t.huts], t.id)
             cue("hut", t.cx, t.cz)
@@ -2015,11 +2061,14 @@ func power(kind: String, x: float, z: float) -> String:
         cue("deny")
         return "Not enough faith: %s needs %d. Answer prayers and reach goals to earn more." % [kind.capitalize(), int(cost)]
     if kind == "inspire":
+        witness(kind, x, z)
         return _inspire(x, z)
     if kind == "feast":
+        witness(kind, x, z)
         return _feast(x, z)
     faith -= cost
     var msg := _power(kind, x, z)
+    witness(kind, x, z)
     cue(kind, x, z)
     _answer(kind, x, z, -1)
     return msg
@@ -2140,6 +2189,8 @@ func _new_prayer() -> void:
         var pop := alive_in(t.id)
         if pop.is_empty():
             continue
+        if t.idol:
+            continue
         var busy := false
         for pr in prayers:
             if pr.tribe == t.id:
@@ -2192,6 +2243,7 @@ func _answer(kind: String, x: float, z: float, tk: int) -> void:
         if ok:
             prayers.remove_at(i)
             answered += 1
+            _believe(t, 1.0)
             faith = minf(FAITH_MAX, faith + 15.0)
             log_event("The %s give thanks: you answered their prayer for %s. +15 faith" % [short_name(pr.tribe), pr.kind_name], pr.tribe)
             cue("answered", t.cx, t.cz)
@@ -2276,3 +2328,789 @@ func population() -> int:
         if q.alive:
             c += 1
     return c
+
+
+# ================================================================ the life of a people: beliefs, language, towns, families, seasons, history
+const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+const SEASON_DAYS := 2.0
+const CONCEPTS := ["food", "danger", "home", "wood", "stone", "fish", "friend", "follow me"]
+const TOWN_RANKS := [[0, "camp"], [6, "village"], [12, "town"], [18, "city"]]
+const POWER_GODS := {"rain": "the Rain-Giver", "lightning": "the Thunderer", "food": "the Berry-Mother", "forest": "the Tree-Father",
+    "stone": "the Stone-Maker", "bless": "the Healer", "inspire": "the Whisperer", "feast": "the Feast-Giver", "praise": "the Watcher"}
+const GREAT_DEEDS := ["idea", "mind", "invention", "secret", "explore"]
+
+var chronicle: Array = []      # the island's history: {t, day, kind, text, x, z, tribe}
+var snapshots: Array = []      # every half day: {t, pop, huts, belief, nh}
+var lineage := {}              # everyone who ever lived: id -> {name, tribe, gen, mom, dad, nh, house, born, died, deeds, alive}
+var houses := {}               # great families: name -> {founder, tribe, deeds, members}
+var understand := {}           # "a:b" -> words of b that a knows: {concept: word}
+var season := 0
+var flood_until := 0.0
+var flood_t0 := 0.0
+var flood_tribe := -1
+var flood_level := 0.0         # how far the sea has risen right now (world units)
+var erupt_until := 0.0
+var erupt_t0 := 0.0
+var volcano := Vector2(-1.0, -1.0)
+var quake_t := -1e9
+var ruins: Array = []          # abandoned camps: {x, z, tribe}
+var _season_seen := -1
+var _disaster_t := 0.0
+var _next_disaster := DAY * 8.0
+var _snap_t := 0.0
+var _walk_t := 0.0
+var _soc_t := 0.0
+
+
+func chron(kind: String, text: String, x: float, z: float, tk: int) -> void:
+    chronicle.append({"t": time, "day": day(), "kind": kind, "text": text, "x": x, "z": z, "tribe": tk})
+    if chronicle.size() > 600:
+        chronicle.pop_front()
+
+
+func _society_init(t: Dictionary) -> void:
+    t.belief = 0.15
+    t.seen = {}
+    t.faith_name = ""
+    t.shrines = 0
+    t.statues = []
+    t.idol = false
+    t.doubt_said = false
+    t.last_sign = 0.0
+    t.lex = {}
+    for c in CONCEPTS:
+        t.lex[c] = _word(t.id)
+    t.heat = {}
+    t.hut_pos = []
+    t.plots = []
+    t.rank = 0
+    t.moved = 0
+    t.trades = 0
+    t.acc0 = -1.0
+    t.heir = -1
+    t.hut_pos.append(_hut_spot(t))
+
+
+func _word(tk: int) -> String:
+    var syl: Array = SYL[tk % SYL.size()]
+    var w: String = syl[rng.randi() % syl.size()] + syl[rng.randi() % syl.size()]
+    if rng.randf() < 0.3:
+        w += syl[rng.randi() % syl.size()]
+    return w.capitalize()
+
+
+func season_name() -> String:
+    return SEASONS[season]
+
+
+func is_winter() -> bool:
+    return season == 3
+
+
+func regrow_mult() -> float:
+    return [1.3, 1.0, 1.5, 0.15][season]
+
+
+func _society(dt: float) -> void:
+    # seasons
+    season = int(time / (DAY * SEASON_DAYS)) % 4
+    if season != _season_seen:
+        _season_seen = season
+        _new_season()
+    if is_winter():
+        for t in tribes:
+            var pop := alive_in(t.id)
+            if pop.is_empty():
+                continue
+            # fires burn all winter: wood keeps them warm, without it they freeze
+            var burn := 0.008 * float(pop.size()) * dt
+            if float(t.stock[WOOD]) > burn:
+                t.stock[WOOD] = float(t.stock[WOOD]) - burn
+            else:
+                t.stock[WOOD] = 0.0
+                for q in pop:
+                    q.energy = maxf(0.05, q.energy - 0.006 * dt)
+                    q.hunger = minf(1.0, q.hunger + 0.002 * dt)
+                if not t.get("froze", false):
+                    t.froze = true
+                    log_event("The %s are freezing: no wood left for their fires." % short_name(t.id), t.id)
+    # disasters
+    _disaster_t += dt
+    if _disaster_t > _next_disaster and time > DAY * 6.0:
+        _disaster_t = 0.0
+        _next_disaster = DAY * rng.randf_range(7.0, 11.0)
+        _disaster()
+    _disasters_step(dt)
+    # where people walk becomes the streets of their town
+    _walk_t += dt
+    if _walk_t > 2.0:
+        _walk_t = 0.0
+        for q in people:
+            if not q.alive or q.away > 0.0:
+                continue
+            var t: Dictionary = tribes[q.tribe]
+            if absf(q.x - float(t.cx)) > 16.0 or absf(q.z - float(t.cz)) > 16.0:
+                continue
+            var key := "%d:%d" % [int(floor(q.x)), int(floor(q.z))]
+            t.heat[key] = int(t.heat.get(key, 0)) + 1
+    _soc_t += dt
+    if _soc_t > 5.0:
+        _soc_t = 0.0
+        for t in tribes:
+            if alive_in(t.id).is_empty():
+                continue
+            _beliefs(t)
+            _town(t)
+            _calls(t)
+            _adapting(t)
+    _snap_t += dt
+    if _snap_t > DAY * 0.5:
+        _snap_t = 0.0
+        var snap := {"t": time, "pop": [], "huts": [], "belief": [], "nh": []}
+        for t in tribes:
+            var pop := alive_in(t.id)
+            var nh := 0.0
+            for q in pop:
+                nh += q.brain.nh
+            snap.pop.append(pop.size())
+            snap.huts.append(int(t.huts))
+            snap.belief.append(float(t.belief))
+            snap.nh.append(nh / maxf(1.0, float(pop.size())))
+        snapshots.append(snap)
+        if snapshots.size() > 500:
+            snapshots.pop_front()
+
+
+func _new_season() -> void:
+    var nm := season_name()
+    var txt: String = ["Spring: the berries grow back fast.", "Summer.", "Autumn: the berries are heavy and the leaves turn gold.", "Winter: little grows, and every fire needs wood."][season]
+    log_event(txt, -1)
+    if season == 3:
+        chron("season", "Winter %d comes." % (int(time / (DAY * SEASON_DAYS * 4.0)) + 1), -1.0, -1.0, -1)
+        omen = {"kind": "winter", "text": "Winter comes. Little grows, and the fires need wood.", "tribe": -1, "until": time + 8.0}
+        for t in tribes:
+            t.froze = false
+            # remember how well they understood the world before it changed
+            t.acc0 = _tribe_accuracy(t)
+            t.acc_dip = false
+    cue("season")
+    mind_seen["season_" + nm] = 1
+
+
+func _tribe_accuracy(t: Dictionary) -> float:
+    var s := 0.0
+    var n := 0
+    for q in alive_in(t.id):
+        if stage(q) >= 2:
+            s += q.brain.accuracy()
+            n += 1
+    return s / float(maxi(1, n))
+
+
+func _adapting(t: Dictionary) -> void:
+    # winter breaks what their minds expected; watch them notice, and then learn the new world
+    if not is_winter() or float(t.get("acc0", -1.0)) < 0.0:
+        return
+    var acc := _tribe_accuracy(t)
+    if not t.get("acc_dip", false) and acc < float(t.acc0) - 0.04:
+        t.acc_dip = true
+        log_event("Winter confuses the %s: their minds' picture of the world is only %d%% right now." % [short_name(t.id), int(acc * 100.0)], t.id)
+    elif t.get("acc_dip", false) and acc >= float(t.acc0) - 0.01:
+        t.acc0 = -1.0
+        log_event("The %s's minds have learned how winter works (%d%%)." % [short_name(t.id), int(acc * 100.0)], t.id)
+        _announce(t, "mind", "They learned winter", "The cold changed what every action leads to. Their world models went wrong, and then they relearned it: %d%% right again." % int(acc * 100.0), null)
+
+
+# ---- beliefs: they learn what you are from what you do
+func witness(kind: String, x: float, z: float) -> void:
+    for t in tribes:
+        if absf(x - float(t.cx)) < 18.0 and absf(z - float(t.cz)) < 18.0:
+            t.seen[kind] = int(t.seen.get(kind, 0)) + 1
+            t.last_sign = time
+            if kind == "lightning":
+                for q in alive_in(t.id):
+                    q.fear = minf(1.0, q.fear + 0.4)
+                    q.belief = clampf(q.belief + 0.05, -1.0, 1.0)
+
+
+func _believe(t: Dictionary, sign: float) -> void:
+    t.belief = clampf(float(t.belief) + (0.14 if sign > 0.0 else -0.1), -1.0, 1.0)
+    t.last_sign = time
+    for q in alive_in(t.id):
+        # some trust easily, some never do
+        var k: float = 0.6 + 0.8 * q.social if sign > 0.0 else 1.4 - 0.8 * q.social
+        q.belief = clampf(q.belief + sign * 0.12 * k, -1.0, 1.0)
+
+
+func god_name(t: Dictionary) -> String:
+    var best := "praise"
+    var bn := 0
+    for k in t.seen.keys():
+        if int(t.seen[k]) > bn and POWER_GODS.has(k):
+            bn = int(t.seen[k])
+            best = k
+    return POWER_GODS[best]
+
+
+func _beliefs(t: Dictionary) -> void:
+    var pop := alive_in(t.id)
+    var signs := 0
+    for k in t.seen.keys():
+        signs += int(t.seen[k])
+    # silence breeds doubt
+    if time - float(t.last_sign) > DAY * 2.0:
+        t.belief = clampf(float(t.belief) - 0.01, -1.0, 1.0)
+    var avg := 0.0
+    for q in pop:
+        q.belief = lerpf(q.belief, float(t.belief), 0.05)
+        avg += q.belief
+    avg /= float(pop.size())
+    # a religion is born from what you have done for them
+    if t.faith_name == "" and signs >= 3 and float(t.belief) > 0.3:
+        t.faith_name = "The Way of %s" % god_name(t)
+        log_event("A faith is born: the %s now follow %s." % [short_name(t.id), t.faith_name], t.id)
+        chron("belief", "The %s founded %s." % [short_name(t.id), t.faith_name], t.cx, t.cz, t.id)
+        _announce(t, "belief", t.faith_name, "Your miracles became a faith. They call you %s, from what you did for them most." % god_name(t), null)
+    # shrines and statues for a god who answers
+    var want_shrines := 1 + int(float(t.belief) * 3.0)
+    if float(t.belief) > 0.35 and int(t.shrines) < want_shrines and float(t.stock[WOOD]) >= 12.0 and float(t.stock[STONE]) >= 6.0:
+        t.stock[WOOD] = float(t.stock[WOOD]) - 12.0
+        t.stock[STONE] = float(t.stock[STONE]) - 6.0
+        t.shrines = int(t.shrines) + 1
+        _plot(t, "shrine", "")
+        log_event("The %s built a shrine to %s." % [short_name(t.id), god_name(t)], t.id)
+        if int(t.shrines) == 1:
+            chron("belief", "The %s built their first shrine." % short_name(t.id), t.cx, t.cz, t.id)
+            _announce(t, "belief", "A shrine to you", "They believe enough to build: the first shrine to %s." % god_name(t), null)
+    if float(t.belief) > 0.65 and t.statues.size() < 3 and float(t.stock[STONE]) >= 18.0:
+        var top := ""
+        var tn := 0
+        for k in t.seen.keys():
+            if int(t.seen[k]) > tn and not t.statues.has(k) and POWER_GODS.has(k):
+                tn = int(t.seen[k])
+                top = k
+        if top != "":
+            t.stock[STONE] = float(t.stock[STONE]) - 18.0
+            t.statues.append(top)
+            _plot(t, "statue", top)
+            log_event("The %s carved a great statue of %s." % [short_name(t.id), POWER_GODS[top]], t.id)
+            chron("belief", "The %s carved a statue of %s." % [short_name(t.id), POWER_GODS[top]], t.cx, t.cz, t.id)
+            _announce(t, "belief", "A statue of %s" % POWER_GODS[top], "They carved you in stone, the way they remember you best.", null)
+    # doubt, and a false god
+    if float(t.belief) < -0.25 and not t.doubt_said:
+        t.doubt_said = true
+        log_event("Doubters rise among the %s: 'the sky does not listen'." % short_name(t.id), t.id)
+        chron("belief", "Doubt spread among the %s." % short_name(t.id), t.cx, t.cz, t.id)
+        _announce(t, "belief", "Doubters rise", "Too many prayers went unanswered. Some of the %s say nobody is up there." % short_name(t.id), null)
+    elif float(t.belief) > 0.0:
+        t.doubt_said = false
+    if float(t.belief) < -0.55 and not t.idol and float(t.stock[STONE]) >= 6.0:
+        t.idol = true
+        t.stock[STONE] = float(t.stock[STONE]) - 6.0
+        _plot(t, "idol", "")
+        log_event("The %s carved a false god, a stone idol, and stopped praying to you." % short_name(t.id), t.id)
+        chron("belief", "The %s turned to a stone idol." % short_name(t.id), t.cx, t.cz, t.id)
+        _announce(t, "belief", "A false god", "The %s gave up on you and carved an idol. Win them back with miracles they can see." % short_name(t.id), null)
+    elif t.idol and float(t.belief) > 0.1:
+        t.idol = false
+        for i in range(t.plots.size() - 1, -1, -1):
+            if t.plots[i].k == "idol":
+                t.plots.remove_at(i)
+        huts_dirty = true
+        log_event("The %s tore down their idol and came back to you." % short_name(t.id), t.id)
+        chron("belief", "The %s tore down the idol and returned to you." % short_name(t.id), t.cx, t.cz, t.id)
+        _announce(t, "belief", "They came back", "Your signs won them back: the idol is broken.", null)
+    # what they say about you
+    if not pop.is_empty() and rng.randf() < 0.35:
+        var q: Person = pop[rng.randi() % pop.size()]
+        if stage(q) >= 2:
+            if q.belief > 0.45:
+                mind_cue("say", q.id, "Praise %s!" % god_name(t))
+            elif q.belief < -0.2:
+                mind_cue("doubt", q.id, "Nobody listens up there.")
+
+
+func faith_income() -> float:
+    var s := 0.0
+    for t in tribes:
+        if chosen >= 0 and t.id != chosen:
+            continue
+        var n := float(alive_in(t.id).size())
+        s += n * clampf(0.6 + 0.8 * float(t.belief), 0.2, 1.4) * (0.4 if t.idol else 1.0) + 0.5 * float(t.shrines)
+    return s
+
+
+# ---- language: words that do things
+func word(t: Dictionary, c: String) -> String:
+    return String(t.lex.get(c, "?"))
+
+
+func _calls(t: Dictionary) -> void:
+    var pop := alive_in(t.id)
+    for q in pop:
+        if stage(q) < 2:
+            continue
+        var said := float(q.get_meta("said", -1e9))
+        if time - said < 15.0:
+            continue
+        # danger: the frightened warn the others, who run home
+        if q.fear > 0.5:
+            q.set_meta("said", time)
+            mind_cue("say", q.id, "\"%s!\" (danger)" % word(t, "danger"))
+            for o in pop:
+                if o != q and absf(o.x - q.x) < 9.0 and absf(o.z - q.z) < 9.0:
+                    o.fear = minf(1.0, o.fear + 0.3)
+                    o.intent = 3
+                    o.target = -1
+                    o.think_t = TASK_T[3]
+                    mind_seen["heeded"] = int(mind_seen.get("heeded", 0)) + 1
+            return
+        # food: someone at a full bush calls the hungry over
+        if q.intent == 0 and q.target >= 0 and float(nodes[q.target].amt) > 4.0:
+            var came := 0
+            for o in pop:
+                if o != q and o.hunger > 0.55 and stage(o) >= 1 and absf(o.x - q.x) < 11.0 and absf(o.z - q.z) < 11.0 and o.intent != 0:
+                    o.intent = 0
+                    o.target = q.target
+                    o.think_t = TASK_T[0]
+                    came += 1
+            if came > 0:
+                q.set_meta("said", time)
+                mind_cue("say", q.id, "\"%s!\" (food)" % word(t, "food"))
+                mind_seen["heeded"] = int(mind_seen.get("heeded", 0)) + came
+                return
+        # home: at dusk the elders call the young home
+        if stage(q) == 4 and is_twilight():
+            var called := 0
+            for o in pop:
+                if stage(o) <= 2 and absf(o.x - q.x) < 12.0 and absf(o.z - q.z) < 12.0 and o.intent != 3:
+                    o.intent = 3
+                    o.target = -1
+                    o.think_t = TASK_T[3]
+                    called += 1
+            if called > 0:
+                q.set_meta("said", time)
+                mind_cue("say", q.id, "\"%s!\" (home)" % word(t, "home"))
+                return
+
+
+func _drift(t: Dictionary) -> void:
+    # each generation says things a little differently: dialects grow apart
+    if rng.randf() > 0.06:
+        return
+    var c: String = CONCEPTS[rng.randi() % CONCEPTS.size()]
+    var old: String = t.lex[c]
+    var syl: Array = SYL[t.id % SYL.size()]
+    var w := old.to_lower()
+    if w.length() > 3 and rng.randf() < 0.5:
+        w = w.substr(0, w.length() - 2) + String(syl[rng.randi() % syl.size()])
+    else:
+        w = String(syl[rng.randi() % syl.size()]) + w.substr(2)
+    t.lex[c] = w.capitalize()
+    log_event("Words change: the young %s now say '%s' for %s (it was '%s')." % [short_name(t.id), t.lex[c], c, old], t.id)
+
+
+func understanding(a: int, b: int) -> float:
+    # how much of each other's speech two tribes follow
+    var ka: Dictionary = understand.get("%d:%d" % [a, b], {})
+    var kb: Dictionary = understand.get("%d:%d" % [b, a], {})
+    var ta: Dictionary = tribes[a]
+    var tb: Dictionary = tribes[b]
+    var n := 0
+    for c in CONCEPTS:
+        if String(ka.get(c, "")) == String(tb.lex[c]):
+            n += 1
+        if String(kb.get(c, "")) == String(ta.lex[c]):
+            n += 1
+    return float(n) / float(2 * CONCEPTS.size())
+
+
+func _learn_words(a: Person, b: Person) -> String:
+    # meeting people teaches you their words, one at a time
+    var ta: Dictionary = tribes[a.tribe]
+    var tb: Dictionary = tribes[b.tribe]
+    var out := ""
+    for pair in [[ta, tb], [tb, ta]]:
+        var me: Dictionary = pair[0]
+        var them: Dictionary = pair[1]
+        var key := "%d:%d" % [me.id, them.id]
+        if not understand.has(key):
+            understand[key] = {}
+        var known: Dictionary = understand[key]
+        var miss: Array = []
+        for c in CONCEPTS:
+            if String(known.get(c, "")) != String(them.lex[c]):
+                miss.append(c)
+        if miss.is_empty():
+            continue
+        var c2: String = miss[rng.randi() % miss.size()]
+        known[c2] = them.lex[c2]
+        if out == "":
+            out = "the %s learned the %s's word for %s: '%s'" % [short_name(me.id), short_name(them.id), c2, them.lex[c2]]
+    return out
+
+
+# ---- towns: where they walk becomes streets; homes, shrines and markets fill in around them
+func _hut_spot(t: Dictionary) -> Vector2:
+    var best := Vector2(float(t.cx) + 3.0, float(t.cz))
+    var bs := -1e9
+    var n: int = t.get("hut_pos", []).size() + t.get("plots", []).size()
+    var rmax := 4.5 + 0.55 * float(n)
+    for tries in 40:
+        var a := rng.randf() * TAU
+        var r := rng.randf_range(3.2, rmax)
+        var x: float = float(t.cx) + cos(a) * r
+        var z: float = float(t.cz) + sin(a) * r
+        if not land(x, z) or height_at(x, z) < 0.3 + flood_level:
+            continue
+        var ok := true
+        for p in t.get("hut_pos", []):
+            if Vector2(x, z).distance_to(p) < 2.6:
+                ok = false
+        for p in t.get("plots", []):
+            if Vector2(x, z).distance_to(Vector2(float(p.x), float(p.z))) < 2.8:
+                ok = false
+        if not ok:
+            continue
+        # beside the busy ways, never on them; close to home; on gentle ground
+        var on := float(t.get("heat", {}).get("%d:%d" % [int(floor(x)), int(floor(z))], 0))
+        var near := 0.0
+        for dz in [-2, 0, 2]:
+            for dx in [-2, 0, 2]:
+                near += float(t.get("heat", {}).get("%d:%d" % [int(floor(x)) + dx, int(floor(z)) + dz], 0))
+        var slope := absf(height_at(x + 1.0, z) - height_at(x - 1.0, z)) + absf(height_at(x, z + 1.0) - height_at(x, z - 1.0))
+        var sc := minf(near, 60.0) * 0.08 - on * 0.5 - r * 0.25 - slope * 2.0 + rng.randf() * 0.5
+        if sc > bs:
+            bs = sc
+            best = Vector2(x, z)
+    return best
+
+
+func _plot(t: Dictionary, k: String, what: String) -> void:
+    var p := _hut_spot(t)
+    t.plots.append({"k": k, "x": p.x, "z": p.y, "what": what})
+    huts_dirty = true
+
+
+func town_rank(t: Dictionary) -> int:
+    var n: int = int(t.huts) + t.plots.size()
+    var r := 0
+    for i in TOWN_RANKS.size():
+        if n >= int(TOWN_RANKS[i][0]):
+            r = i
+    return r
+
+
+func town_name(t: Dictionary) -> String:
+    return String(TOWN_RANKS[town_rank(t)][1])
+
+
+func streets(t: Dictionary) -> Array:
+    # the most walked ground around a camp
+    var out: Array = []
+    for key in t.heat.keys():
+        if int(t.heat[key]) >= 14:
+            var parts: PackedStringArray = String(key).split(":")
+            out.append(Vector2(float(parts[0]) + 0.5, float(parts[1]) + 0.5))
+    return out
+
+
+func _town(t: Dictionary) -> void:
+    # more homes once there are more people to fill them
+    var pop := alive_in(t.id)
+    while t.hut_pos.size() < int(t.huts):
+        t.hut_pos.append(_hut_spot(t))
+    var need: float = 10.0 + float(t.huts) * 4.0
+    if int(t.huts) >= 8 and int(t.huts) < 20 and pop.size() >= int(t.huts) + 2 and float(t.stock[WOOD]) >= need and float(t.stock[STONE]) >= 6.0:
+        t.stock[WOOD] = float(t.stock[WOOD]) - need
+        t.stock[STONE] = float(t.stock[STONE]) - 6.0
+        t.huts = int(t.huts) + 1
+        t.hut_pos.append(_hut_spot(t))
+        huts_dirty = true
+    var kinds := {}
+    for p in t.plots:
+        kinds[p.k] = int(kinds.get(p.k, 0)) + 1
+    if t.tech.has("farming") and int(kinds.get("farm", 0)) < int(t.huts) / 4 and float(t.stock[WOOD]) >= 8.0:
+        t.stock[WOOD] = float(t.stock[WOOD]) - 8.0
+        _plot(t, "farm", "")
+    if int(t.trades) >= 3 and not kinds.has("market") and float(t.stock[WOOD]) >= 15.0:
+        t.stock[WOOD] = float(t.stock[WOOD]) - 15.0
+        _plot(t, "market", "")
+        log_event("The %s built a market for trading with the other tribes." % short_name(t.id), t.id)
+    if int(t.huts) >= 10 and not kinds.has("tower") and float(t.stock[STONE]) >= 20.0:
+        t.stock[STONE] = float(t.stock[STONE]) - 20.0
+        _plot(t, "tower", "")
+        log_event("The %s raised a lookout tower." % short_name(t.id), t.id)
+    var r := town_rank(t)
+    if r > int(t.rank):
+        t.rank = r
+        var nm := town_name(t)
+        log_event("The %s's camp has grown into a %s." % [short_name(t.id), nm], t.id)
+        chron("town", "The %s's home became a %s." % [short_name(t.id), nm], t.cx, t.cz, t.id)
+        _announce(t, "town", "A %s" % nm, "%d homes and %d other buildings now, laid out along the paths they walk every day." % [int(t.huts), t.plots.size()], null)
+
+
+# ---- families: great minds found houses, and their children carry the name
+func _record(pp: Person) -> void:
+    lineage[pp.id] = {"name": pp.name, "tribe": pp.tribe, "gen": pp.gen, "mom": pp.mom, "dad": pp.dad, "nh": pp.brain.nh_born,
+        "house": pp.house, "born": time, "died": -1.0, "deeds": [], "alive": true}
+
+
+func _inherit_house(pp: Person, a, b) -> void:
+    var best := ""
+    var bd := -1
+    for par in [a, b]:
+        if par != null and par.house != "" and houses.has(par.house) and int(houses[par.house].deeds) > bd:
+            bd = int(houses[par.house].deeds)
+            best = par.house
+    pp.house = best
+    if best != "":
+        houses[best].members = int(houses[best].members) + 1
+
+
+func _deed(who: Person, kind: String, what: String) -> void:
+    if who == null:
+        return
+    if lineage.has(who.id):
+        lineage[who.id].deeds.append(what)
+        lineage[who.id].nh = who.brain.nh
+    if not GREAT_DEEDS.has(kind):
+        return
+    var t: Dictionary = tribes[who.tribe]
+    if who.house == "":
+        var hn := "House of %s" % who.name
+        if houses.has(hn):
+            hn = "House of %s the %s" % [who.name, ["Younger", "Second", "Bold", "Wise"][rng.randi() % 4]]
+        who.house = hn
+        houses[hn] = {"founder": who.id, "founder_name": who.name, "tribe": who.tribe, "deeds": 1, "members": 1}
+        if lineage.has(who.id):
+            lineage[who.id].house = hn
+        log_event("%s founds the %s." % [who.name, hn], who.tribe)
+        chron("family", "%s founded the %s." % [who.name, hn], who.x, who.z, who.tribe)
+        return
+    var h: Dictionary = houses[who.house]
+    h.deeds = int(h.deeds) + 1
+    if int(h.founder) != who.id:
+        var rel := relation_word(who, int(h.founder))
+        log_event("The %s strikes again: %s, %s of %s, %s." % [who.house, who.name, rel, h.founder_name, what], who.tribe)
+        chron("family", "%s (%s of %s) carried on the %s: %s." % [who.name, rel, h.founder_name, who.house, what], who.x, who.z, who.tribe)
+        mind_seen["house_again"] = int(mind_seen.get("house_again", 0)) + 1
+        if int(h.deeds) % 2 == 0:
+            _announce(t, "family", "The %s again" % who.house, "%s, %s of %s, did it too: %s. Great minds run in this family." % [who.name, rel, h.founder_name, what], who)
+
+
+func relation_word(pp: Person, anc: int) -> String:
+    # how pp descends from anc
+    var front: Array = [pp.id]
+    for g in 6:
+        var nxt: Array = []
+        for id in front:
+            if not lineage.has(id):
+                continue
+            for par in [int(lineage[id].mom), int(lineage[id].dad)]:
+                if par == anc:
+                    return ["child", "grandchild", "great-grandchild", "great-great-grandchild", "descendant", "descendant"][g]
+                if par >= 0:
+                    nxt.append(par)
+        front = nxt
+    return "kin"
+
+
+func family(pp: Person) -> Dictionary:
+    # parents, grandparents, children and grandchildren, for the family view
+    var out := {"parents": [], "grand": [], "kids": [], "grandkids": [], "siblings": []}
+    for par in [pp.mom, pp.dad]:
+        if par >= 0 and lineage.has(par):
+            out.parents.append(par)
+            for gp in [int(lineage[par].mom), int(lineage[par].dad)]:
+                if gp >= 0 and lineage.has(gp):
+                    out.grand.append(gp)
+    for id in lineage.keys():
+        var e: Dictionary = lineage[id]
+        if int(id) == pp.id:
+            continue
+        if int(e.mom) == pp.id or int(e.dad) == pp.id:
+            out.kids.append(id)
+        elif pp.mom >= 0 and (int(e.mom) == pp.mom or int(e.dad) == pp.dad):
+            out.siblings.append(id)
+    for k in out.kids:
+        for id in lineage.keys():
+            var e2: Dictionary = lineage[id]
+            if int(e2.mom) == int(k) or int(e2.dad) == int(k):
+                out.grandkids.append(id)
+    return out
+
+
+func bless_heir(pp: Person) -> String:
+    var t: Dictionary = tribes[pp.tribe]
+    if stage(pp) < 2:
+        return "Only a grown person can be an heir."
+    if faith < 10.0:
+        cue("deny")
+        return "Not enough faith: naming an heir needs 10."
+    faith -= 10.0
+    if int(t.heir) >= 0:
+        var old := person_by_id(int(t.heir))
+        if old != null:
+            old.heir = false
+    t.heir = pp.id
+    pp.heir = true
+    pp.life += 4.0
+    pp.mood = 1.0
+    pp.brain.grow(rng)
+    pp.brain.grow(rng)
+    if lineage.has(pp.id):
+        lineage[pp.id].deeds.append("named heir by the god")
+    mind_cue("heir", pp.id, "Chosen heir")
+    log_event("You named %s heir of the %s. Their mind grows, and they will live longer." % [pp.name, short_name(t.id)], t.id)
+    chron("family", "%s was named heir of the %s." % [pp.name, short_name(t.id)], pp.x, pp.z, t.id)
+    _believe(t, 1.0)
+    cue("bless", pp.x, pp.z)
+    return "%s is your heir: +2 neurons, a longer life, and the tribe's trust in you grows." % pp.name
+
+
+# ---- disasters: floods, a volcano, earthquakes, and the tribes that must move
+func _disaster() -> void:
+    var opts: Array = ["quake"]
+    var low := -1
+    var lh := 1e9
+    for t in tribes:
+        if alive_in(t.id).is_empty():
+            continue
+        var h := height_at(float(t.cx), float(t.cz))
+        if h < lh:
+            lh = h
+            low = t.id
+    if low >= 0 and lh < 3.0:
+        opts.append("flood")
+        opts.append("flood")
+    if volcano.x < 0.0:
+        var best := 0.0
+        for i in heights.size():
+            if heights[i] > best:
+                best = heights[i]
+                volcano = Vector2(float(i % W) + 0.5, float(i / W) + 0.5)
+    if heights.size() > 0 and height_at(volcano.x, volcano.y) > 6.0:
+        opts.append("volcano")
+        opts.append("volcano")
+    var k: String = opts[rng.randi() % opts.size()]
+    if k == "flood":
+        flood_until = time + DAY * 0.8
+        flood_t0 = time
+        flood_tribe = low
+        var t: Dictionary = tribes[low]
+        log_event("Flood! The sea rises over the %s's shore." % short_name(low), low)
+        chron("disaster", "A great flood rose over the %s's shore." % short_name(low), t.cx, t.cz, low)
+        omen = {"kind": "flood", "text": "The sea is rising over the %s's shore!" % short_name(low), "tribe": low, "until": time + 10.0}
+        _announce(t, "disaster", "The sea rises", "A flood is coming over the shore. If the camp is too low, they will have to move.", null)
+        cue("flood", t.cx, t.cz)
+    elif k == "volcano":
+        erupt_until = time + DAY * 0.6
+        erupt_t0 = time
+        log_event("The mountain wakes! Fire and ash pour from the peak.", -1)
+        chron("disaster", "The volcano erupted.", volcano.x, volcano.y, -1)
+        omen = {"kind": "volcano", "text": "The mountain is erupting!", "tribe": -1, "until": time + 10.0}
+        cue("volcano", volcano.x, volcano.y)
+        # forests near the peak burn; whoever is close runs
+        for nd in nodes:
+            if (nd.t == WOOD or nd.t == FOOD) and Vector2(float(nd.x) - volcano.x, float(nd.z) - volcano.y).length() < 13.0:
+                nd.amt = 0.0
+        nodes_dirty = true
+        for t in tribes:
+            if alive_in(t.id).is_empty():
+                continue
+            if Vector2(float(t.cx) - volcano.x, float(t.cz) - volcano.y).length() < 16.0:
+                _migrate(t, "the volcano")
+            else:
+                _announce(t, "disaster", "The mountain erupts", "Fire and ash pour from the peak. The forests near it are burning.", null)
+        for q in people:
+            if q.alive and Vector2(q.x - volcano.x, q.z - volcano.y).length() < 20.0:
+                q.fear = 1.0
+    else:
+        quake_t = time
+        log_event("Earthquake! The ground shakes and homes fall.", -1)
+        chron("disaster", "An earthquake shook the island.", -1.0, -1.0, -1)
+        omen = {"kind": "quake", "text": "Earthquake! Homes are falling.", "tribe": -1, "until": time + 8.0}
+        cue("quake")
+        for t in tribes:
+            if alive_in(t.id).is_empty():
+                continue
+            var lost := 0
+            if int(t.huts) > 2 and not t.tech.has("walls"):
+                lost = mini(2, int(t.huts) - 2)
+                t.huts = int(t.huts) - lost
+                for i in lost:
+                    t.hut_pos.pop_back()
+            for q in alive_in(t.id):
+                q.fear = minf(1.0, q.fear + 0.6)
+            if lost > 0:
+                log_event("The %s lost %d homes in the earthquake." % [short_name(t.id), lost], t.id)
+                _announce(t, "disaster", "Earthquake", "The ground shook and %d homes fell. They will rebuild." % lost, null)
+        huts_dirty = true
+
+
+func _disasters_step(dt: float) -> void:
+    if time < flood_until:
+        var f := (time - flood_t0) / (flood_until - flood_t0)
+        flood_level = 1.4 * sin(PI * clampf(f, 0.0, 1.0))
+        for nd in nodes:
+            if nd.t != FISH and height_at(float(nd.x), float(nd.z)) < flood_level and float(nd.amt) > 0.0:
+                nd.amt = 0.0
+                nodes_dirty = true
+        for q in people:
+            if q.alive and height_at(q.x, q.z) < flood_level + 0.3:
+                q.fear = minf(1.0, q.fear + 0.5 * dt)
+        if flood_tribe >= 0:
+            var t: Dictionary = tribes[flood_tribe]
+            if height_at(float(t.cx), float(t.cz)) < flood_level + 0.2 and not alive_in(t.id).is_empty():
+                _migrate(t, "the flood")
+                flood_tribe = -1
+    elif flood_level > 0.0:
+        flood_level = 0.0
+
+
+func _migrate(t: Dictionary, why: String) -> void:
+    # the home is lost: they choose higher, safer ground and start again
+    var best := Vector2(float(t.cx), float(t.cz))
+    var bs := -1e9
+    for tries in 500:
+        var x := rng.randf_range(6.0, W - 7.0)
+        var z := rng.randf_range(6.0, W - 7.0)
+        if not land(x, z):
+            continue
+        var h := height_at(x, z)
+        if h < 2.2 or biome_at(x, z) == B_SNOW or biome_at(x, z) == B_MOUNTAIN:
+            continue
+        var sc := -Vector2(x - float(t.cx), z - float(t.cz)).length() * 0.3
+        if volcano.x >= 0.0 and Vector2(x - volcano.x, z - volcano.y).length() < 20.0:
+            sc -= 50.0
+        for o in tribes:
+            if o.id != t.id and Vector2(x - float(o.cx), z - float(o.cz)).length() < 20.0:
+                sc -= 40.0
+        sc += rng.randf()
+        if sc > bs:
+            bs = sc
+            best = Vector2(x, z)
+    ruins.append({"x": t.cx, "z": t.cz, "tribe": t.id})
+    var from_x: float = t.cx
+    var from_z: float = t.cz
+    t.cx = best.x
+    t.cz = best.y
+    t.moved = int(t.moved) + 1
+    t.huts = maxi(1, int(t.huts) / 2)
+    t.hut_pos = []
+    t.plots = []
+    t.shrines = 0
+    t.statues = []
+    t.idol = false
+    t.heat = {}
+    for i in int(t.huts):
+        t.hut_pos.append(_hut_spot(t))
+    for q in alive_in(t.id):
+        q.target = -1
+        q.intent = 3
+        q.think_t = TASK_T[3]
+    huts_dirty = true
+    log_event("Migration! %s drove the %s from their home. They carry what they can to higher ground." % [why.capitalize(), short_name(t.id)], t.id)
+    chron("migration", "%s drove the %s to a new home." % [why.capitalize(), short_name(t.id)], from_x, from_z, t.id)
+    _announce(t, "migration", "A new home", "%s took their camp. They saved half their homes and are rebuilding on higher ground." % why.capitalize(), null)

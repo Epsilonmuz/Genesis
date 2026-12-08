@@ -219,7 +219,66 @@ func _initialize() -> void:
     print("STAT mind events shown: %s" % str(sim.mind_seen))
     check(int(sim.mind_seen.get("neuron", 0)) > 0 and int(sim.mind_seen.get("plan1", 0)) > 0 and int(sim.mind_seen.get("invent", 0)) > 0, "growth, planning and inventions each show up in the world")
     check(int(sim.mind_seen.get("learn", 0)) > 0, "people nearby watch an inventor and pick it up")
+    # the life of a people: seasons, disasters, language, towns, families, history
+    var kinds := {}
+    for e in sim.chronicle:
+        kinds[e.kind] = int(kinds.get(e.kind, 0)) + 1
+    print("STAT chronicle %d entries: %s" % [sim.chronicle.size(), str(kinds)])
+    check(sim.mind_seen.has("season_Winter"), "the seasons turn and winter comes")
+    check(kinds.has("disaster"), "disasters strike the island")
+    check(kinds.has("idea") and sim.snapshots.size() >= 50, "the island keeps a history to replay")
+    var words_known := 0
+    for k in sim.understand.keys():
+        words_known += sim.understand[k].size()
+    print("STAT language: %d words learned across tribes, %d people heeded a call, Shore says food='%s' danger='%s'" % [words_known, int(sim.mind_seen.get("heeded", 0)), sim.tribes[0].lex["food"], sim.tribes[0].lex["danger"]])
+    check(int(sim.mind_seen.get("heeded", 0)) > 0, "calls in their own words change what others do")
+    check(words_known > 0, "tribes that meet learn each other's words")
+    var streets_n := 0
+    var huts_ok := true
+    var beliefs: Array = []
+    for t in sim.tribes:
+        streets_n += sim.streets(t).size()
+        if t.hut_pos.size() != int(t.huts):
+            huts_ok = false
+        beliefs.append("%s %.2f%s" % [sim.short_name(t.id), t.belief, " (idol)" if t.idol else ""])
+    print("STAT towns: %d street tiles; ranks %s; beliefs %s" % [streets_n, str(sim.tribes.map(func(t): return sim.town_name(t))), ", ".join(PackedStringArray(beliefs))])
+    check(streets_n > 0 and huts_ok, "paths they walk become streets and every home has a place")
+    var doubted := false
+    for t in sim.tribes:
+        if float(t.belief) < 0.15:
+            doubted = true
+    check(doubted, "unanswered prayers breed doubt")
+    print("STAT families: %d lives recorded, houses %s" % [sim.lineage.size(), str(sim.houses.keys())])
+    check(sim.lineage.size() >= sim.births + 18 and sim.houses.size() >= 1, "every life is recorded and great minds found houses")
     check(culture_max >= 2, "tribes climb the culture ladder")
+    # a god who answers: a faith, a shrine and a statue
+    var sb = Sim.new()
+    sb.generate(77)
+    sb.choose(0)
+    var tb0: Dictionary = sb.tribes[0]
+    for i in 6000:
+        sb.step(0.1)
+        tb0.stock[1] = maxf(float(tb0.stock[1]), 40.0)
+        tb0.stock[2] = maxf(float(tb0.stock[2]), 40.0)
+        for pr in sb.prayers.duplicate():
+            if int(pr.tribe) == 0:
+                sb.witness(String(pr.kind), float(tb0.cx), float(tb0.cz))
+                sb._answer(String(pr.kind), float(tb0.cx), float(tb0.cz), 0)
+    print("STAT answered god: belief %.2f, faith '%s', shrines %d, statues %s" % [tb0.belief, tb0.faith_name, tb0.shrines, str(tb0.statues)])
+    check(tb0.faith_name != "" and int(tb0.shrines) >= 1, "a god who answers becomes a faith with shrines")
+    # an heir, and a tribe that must move
+    var adult = null
+    for q in sb.alive_in(0):
+        if sb.stage(q) >= 3:
+            adult = q
+    if adult != null:
+        sb.faith = 50.0
+        var nh0: int = adult.brain.nh
+        sb.bless_heir(adult)
+        check(adult.heir and adult.brain.nh >= mini(nh0 + 2, 16) and int(tb0.heir) == adult.id, "the god can name an heir whose mind grows")
+    var cx0: float = tb0.cx
+    sb._migrate(tb0, "the test")
+    check(sb.ruins.size() >= 1 and absf(float(tb0.cx) - cx0) > 0.1 and int(tb0.moved) >= 1, "a tribe can lose its home and move")
     # secrets: only the player can cause them
     var sg = Sim.new()
     sg.generate(31)

@@ -478,6 +478,8 @@ void fragment() {
     nz.noise = fn
     m.set_shader_parameter("vary", nz)
     m.set_shader_parameter("snow_h", snow_h)
+    terrain_mat = m
+    snow_base = snow_h
     mi.material_override = m
     add_child(mi)
 
@@ -577,9 +579,16 @@ void fragment() {
     mi.position = Vector3(Sim.W / 2.0, 0.05, Sim.W / 2.0)
     mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(mi)
+    sea_mi = mi
 
 
 var sway_mats: Array = []
+var terrain_mat: ShaderMaterial
+var snow_base := 1000.0
+var snow_now := -1.0
+var sea_mi: MeshInstance3D
+var leaf_mats: Array = []
+var leaf_tint := Color(1, 1, 1)
 
 
 func _sway_mat(amount: float) -> ShaderMaterial:
@@ -850,6 +859,7 @@ func _build_resources() -> void:
     var bark := _bark_mat()
     var la := _leaf_mat(_rtex("leaf_cluster_a.png"), Color(1, 1, 1))
     var lb := _leaf_mat(_rtex("leaf_cluster_b.png"), Color(0.95, 1.0, 0.9))
+    leaf_mats = [[la, Color(1, 1, 1)], [lb, Color(0.95, 1.0, 0.9)]]
     tree_meshes = [_make_tree(11, bark, la), _make_tree(23, bark, lb), _make_tree(37, bark, la)]
     var bush := SphereMesh.new()
     bush.radius = 0.5
@@ -1077,11 +1087,21 @@ void fragment() {
 
 func _build_camps() -> void:
     for t in sim.tribes:
+        _build_camp(t)
+    _sync_huts()
+
+
+func _build_camp(t: Dictionary) -> void:
+    # one tribe's home: banner, stockpiles, fire; built again elsewhere when they have to move
+    for _once in 1:
         var root := Node3D.new()
         var h0: float = sim.height_at(t.cx, t.cz)
         root.position = Vector3(t.cx, h0, t.cz)
         add_child(root)
-        camp_nodes.append(root)
+        if camp_nodes.size() > int(t.id):
+            camp_nodes[int(t.id)] = root
+        else:
+            camp_nodes.append(root)
         var col: Color = t.color
         # the tribe's banner
         var flag := _banner(col)
@@ -1109,14 +1129,37 @@ func _build_camps() -> void:
         light.light_energy = 1.0
         light.position = Vector3(0, 1.0, 0)
         root.add_child(light)
-        fire_lights.append(light)
-    _sync_huts()
+        if fire_lights.size() > int(t.id):
+            fire_lights[int(t.id)] = light
+        else:
+            fire_lights.append(light)
 
 
 var hut_style := {}
 
 
+var camp_moved := {}
+var plot_sig := {}
+var ruin_n := 0
+
+
 func _sync_huts() -> void:
+    for k in sim.tribes.size():
+        var t0: Dictionary = sim.tribes[k]
+        if int(camp_moved.get(k, 0)) != int(t0.get("moved", 0)):
+            # they moved: the old camp stays behind as ruins, a new one rises on higher ground
+            camp_moved[k] = int(t0.get("moved", 0))
+            (camp_nodes[k] as Node3D).queue_free()
+            _build_camp(t0)
+            hut_style.erase(k)
+            plot_sig.erase(k)
+            for key in built.keys():
+                if String(key).begins_with("%d:" % k):
+                    built.erase(key)
+    while ruin_n < sim.ruins.size():
+        var ru: Dictionary = sim.ruins[ruin_n]
+        ruin_n += 1
+        add_child(_ruin(float(ru.x), float(ru.z)))
     for k in sim.tribes.size():
         var t: Dictionary = sim.tribes[k]
         var root: Node3D = camp_nodes[k]
@@ -1132,9 +1175,20 @@ func _sync_huts() -> void:
         for c in root.get_children():
             if String(c.name).begins_with("Hut"):
                 have += 1
+        if have > int(t.huts):
+            # homes lost to an earthquake
+            for c in root.get_children():
+                if String(c.name).begins_with("Hut") and int(String(c.name).substr(3)) >= int(t.huts):
+                    c.free()
+            have = int(t.huts)
+        var hp: Array = t.get("hut_pos", [])
         for n in range(have, int(t.huts)):
             var a := n * 2.4 + 0.6
             var r := 3.8 + 0.7 * (n % 3)
+            if n < hp.size():
+                var v: Vector2 = hp[n]
+                a = atan2(v.y - float(t.cz), v.x - float(t.cx))
+                r = Vector2(v.x - float(t.cx), v.y - float(t.cz)).length()
             var hx: float = t.cx + cos(a) * r
             var hz: float = t.cz + sin(a) * r
             # homes stand on dry land: turn around the camp until there is ground
@@ -1151,7 +1205,208 @@ func _sync_huts() -> void:
             hut.rotation.y = -a + PI / 2.0
             root.add_child(hut)
         _tech_buildings(k)
+        _plots(k)
     sim.huts_dirty = false
+    _sync_streets()
+
+
+func _plots(k: int) -> void:
+    # shrines, statues, an idol, fields, a market and a tower, where the town plan put them
+    var t: Dictionary = sim.tribes[k]
+    var root: Node3D = camp_nodes[k]
+    var sig := ""
+    for p in t.get("plots", []):
+        sig += "%s%.0f%.0f|" % [p.k, float(p.x), float(p.z)]
+    if String(plot_sig.get(k, "")) == sig:
+        return
+    plot_sig[k] = sig
+    for c in root.get_children():
+        if String(c.name).begins_with("Plot"):
+            c.free()
+    var i := 0
+    for p in t.get("plots", []):
+        var node: Node3D
+        match String(p.k):
+            "shrine":
+                node = _shrine()
+            "statue":
+                node = _statue(String(p.what))
+            "idol":
+                node = _idol()
+            "farm":
+                node = _field()
+            "market":
+                node = _market(t.color)
+            "tower":
+                node = _tower()
+            _:
+                continue
+        node.name = "Plot%d" % i
+        i += 1
+        var px: float = float(p.x)
+        var pz: float = float(p.z)
+        node.position = Vector3(px - root.position.x, sim.height_at(px, pz) - root.position.y - 0.05, pz - root.position.z)
+        node.rotation.y = atan2(root.position.x - px, root.position.z - pz)
+        root.add_child(node)
+
+
+var street_mm := {}
+var street_t := 0.0
+
+
+func _sync_streets() -> void:
+    # the ground they walk most is worn into paths of bare earth
+    for k in sim.tribes.size():
+        var t: Dictionary = sim.tribes[k]
+        var cells: Array = sim.streets(t)
+        if not street_mm.has(k):
+            var mmi := MultiMeshInstance3D.new()
+            var mm := MultiMesh.new()
+            mm.transform_format = MultiMesh.TRANSFORM_3D
+            var pm := PlaneMesh.new()
+            pm.size = Vector2(1.25, 1.25)
+            mm.mesh = pm
+            mmi.multimesh = mm
+            var m := _rmat("brown_mud_02", 0.5, Color(0.92, 0.85, 0.75))
+            mmi.material_override = m
+            mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            add_child(mmi)
+            street_mm[k] = mmi
+        var mm2: MultiMesh = (street_mm[k] as MultiMeshInstance3D).multimesh
+        mm2.instance_count = cells.size()
+        for j in cells.size():
+            var c: Vector2 = cells[j]
+            var h: float = sim.height_at(c.x, c.y)
+            var nrm := Vector3(sim.height_at(c.x - 0.5, c.y) - sim.height_at(c.x + 0.5, c.y), 1.0, sim.height_at(c.x, c.y - 0.5) - sim.height_at(c.x, c.y + 0.5)).normalized()
+            var bz := Vector3.FORWARD.slide(nrm).normalized()
+            var bx := nrm.cross(bz).normalized()
+            var b := Basis(bx, nrm, -bz).rotated(nrm, float(j % 7) * 0.4)
+            mm2.set_instance_transform(j, Transform3D(b, Vector3(c.x, h + 0.06, c.y)))
+
+
+func _shrine() -> Node3D:
+    var n := Node3D.new()
+    var stone := _rmat("rock_wall_08", 0.6)
+    var wood := _rmat("rough_wood", 0.6)
+    _mpart(n, _box(Vector3(1.6, 0.35, 1.6)), stone, Vector3(0, 0.17, 0))
+    for c in [Vector2(-0.6, -0.6), Vector2(0.6, -0.6), Vector2(-0.6, 0.6), Vector2(0.6, 0.6)]:
+        _mpart(n, _cyl(0.07, 0.08, 1.5, 6), wood, Vector3(c.x, 1.05, c.y))
+    var roof := PrismMesh.new()
+    roof.size = Vector3(1.9, 0.7, 1.9)
+    _mpart(n, roof, _rmat("thatch_roof_angled", 0.9), Vector3(0, 2.1, 0))
+    _mpart(n, _box(Vector3(0.45, 0.5, 0.45)), stone, Vector3(0, 0.6, 0))
+    var flame := _mpart(n, _pm("sph_flame", Vector3(0.1, 0.22, 0)), _mat("candle", Color(1.0, 0.7, 0.3), 4.0), Vector3(0, 0.98, 0))
+    flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var l := OmniLight3D.new()
+    l.light_color = Color(1.0, 0.7, 0.4)
+    l.light_energy = 0.8
+    l.omni_range = 4.0
+    l.position = Vector3(0, 1.2, 0)
+    n.add_child(l)
+    return n
+
+
+const STATUE_SIGN := {"rain": [Color(0.4, 0.7, 1.0), "drop"], "lightning": [Color(1.0, 0.9, 0.4), "bolt"], "food": [Color(0.85, 0.15, 0.25), "berries"],
+    "forest": [Color(0.3, 0.8, 0.35), "tree"], "stone": [Color(0.7, 0.68, 0.64), "rock"], "bless": [Color(1.0, 0.95, 0.75), "sun"],
+    "inspire": [Color(1.0, 0.85, 0.4), "sun"], "feast": [Color(1.0, 0.6, 0.3), "berries"], "praise": [Color(1.0, 0.9, 0.6), "sun"]}
+
+
+func _statue(kind: String) -> Node3D:
+    # the god in stone, arms raised, holding what they remember you for
+    var n := Node3D.new()
+    var stone := _rmat("aerial_rocks_02", 0.5, Color(1.05, 1.02, 0.98))
+    _mpart(n, _box(Vector3(1.3, 0.9, 1.3)), _rmat("rock_wall_08", 0.5), Vector3(0, 0.45, 0))
+    _mpart(n, _cyl(0.32, 0.45, 1.5, 10), stone, Vector3(0, 1.65, 0))
+    _mpart(n, _pm("sph_head", Vector3(0.3, 0.6, 0)), stone, Vector3(0, 2.62, 0))
+    _mpart(n, _cyl(0.1, 0.12, 0.95, 6), stone, Vector3(-0.42, 2.55, 0), Vector3(0, 0, 0.45))
+    _mpart(n, _cyl(0.1, 0.12, 0.95, 6), stone, Vector3(0.42, 2.55, 0), Vector3(0, 0, -0.45))
+    var sg: Array = STATUE_SIGN.get(kind, [Color(1, 0.9, 0.6), "sun"])
+    var col: Color = sg[0]
+    var glow := _mat("sign_" + kind, col, 2.5)
+    match String(sg[1]):
+        "drop":
+            _mpart(n, _pm("sph_drop", Vector3(0.22, 0.5, 0)), glow, Vector3(0, 3.35, 0))
+        "bolt":
+            _mpart(n, _box(Vector3(0.1, 0.45, 0.08)), glow, Vector3(-0.08, 3.5, 0), Vector3(0, 0, 0.5))
+            _mpart(n, _box(Vector3(0.1, 0.45, 0.08)), glow, Vector3(0.08, 3.15, 0), Vector3(0, 0, 0.5))
+        "berries":
+            for b in 4:
+                _mpart(n, _pm("sph_berry", Vector3(0.12, 0.24, 0)), glow, Vector3(0.14 * cos(b * 1.6), 3.3 + 0.1 * (b % 2), 0.14 * sin(b * 1.6)))
+        "tree":
+            var cone := _cyl(0.0, 0.32, 0.7, 8)
+            _mpart(n, cone, glow, Vector3(0, 3.45, 0))
+        "rock":
+            _mpart(n, _box(Vector3(0.4, 0.35, 0.35)), glow, Vector3(0, 3.3, 0), Vector3(0.3, 0.5, 0.2))
+        _:
+            _mpart(n, _pm("sph_sun", Vector3(0.25, 0.5, 0)), glow, Vector3(0, 3.4, 0))
+    n.scale = Vector3.ONE * 1.25
+    return n
+
+
+func _idol() -> Node3D:
+    # a crude stone face with glowing eyes, in a ring of stones
+    var n := Node3D.new()
+    var dark := _rmat("aerial_rocks_02", 0.6, Color(0.45, 0.42, 0.4))
+    _mpart(n, _box(Vector3(0.9, 2.2, 0.7)), dark, Vector3(0, 1.1, 0), Vector3(0, 0, 0.04))
+    _mpart(n, _box(Vector3(1.1, 0.3, 0.85)), dark, Vector3(0, 2.3, 0))
+    for e in [-0.2, 0.2]:
+        _mpart(n, _pm("sph_eye", Vector3(0.08, 0.16, 0)), _mat("idol_eye", Color(1.0, 0.2, 0.1), 4.0), Vector3(e, 1.75, 0.36))
+    _mpart(n, _box(Vector3(0.5, 0.1, 0.05)), _mat("doorway", Color(0.06, 0.05, 0.04)), Vector3(0, 1.3, 0.36))
+    for i in 7:
+        var a := float(i) / 7.0 * TAU
+        _mpart(n, _box(Vector3(0.35, 0.4, 0.3)), dark, Vector3(cos(a) * 1.3, 0.2, sin(a) * 1.3), Vector3(0, a, 0.1))
+    return n
+
+
+func _market(col: Color) -> Node3D:
+    var n := Node3D.new()
+    var wood := _rmat("rough_wood", 0.6)
+    var cloth := StandardMaterial3D.new()
+    cloth.albedo_color = col.lerp(Color(0.95, 0.9, 0.8), 0.35)
+    cloth.roughness = 0.95
+    for st in 2:
+        var ox := -1.0 + 2.0 * float(st)
+        for c in [Vector2(-0.6, -0.5), Vector2(0.6, -0.5), Vector2(-0.6, 0.5), Vector2(0.6, 0.5)]:
+            _mpart(n, _cyl(0.05, 0.06, 1.4, 6), wood, Vector3(ox + c.x, 0.7, c.y))
+        _mpart(n, _box(Vector3(1.5, 0.06, 1.3)), cloth, Vector3(ox, 1.45, 0), Vector3(0.15, 0, 0))
+        _mpart(n, _box(Vector3(1.3, 0.12, 0.6)), wood, Vector3(ox, 0.75, 0.2))
+        var bk := _food_baskets()
+        bk.scale = Vector3.ONE * 0.5
+        bk.position = Vector3(ox, 0.82, 0.2)
+        n.add_child(bk)
+    return n
+
+
+func _tower() -> Node3D:
+    var n := Node3D.new()
+    var wood := _rmat("rough_wood", 0.6)
+    for c in [Vector2(-0.7, -0.7), Vector2(0.7, -0.7), Vector2(-0.7, 0.7), Vector2(0.7, 0.7)]:
+        _mpart(n, _cyl(0.09, 0.12, 5.0, 6), wood, Vector3(c.x, 2.5, c.y))
+    _mpart(n, _box(Vector3(2.0, 0.15, 2.0)), wood, Vector3(0, 4.3, 0))
+    _mpart(n, _box(Vector3(2.0, 0.6, 0.08)), wood, Vector3(0, 4.65, 1.0))
+    _mpart(n, _box(Vector3(2.0, 0.6, 0.08)), wood, Vector3(0, 4.65, -1.0))
+    var roof := PrismMesh.new()
+    roof.size = Vector3(2.4, 0.9, 2.4)
+    _mpart(n, roof, _rmat("thatch_roof_angled", 0.9), Vector3(0, 5.6, 0))
+    for r in 8:
+        _mpart(n, _box(Vector3(0.6, 0.05, 0.08)), wood, Vector3(0, 0.4 + 0.5 * float(r), 0.78))
+    return n
+
+
+func _ruin(x: float, z: float) -> Node3D:
+    # what is left of a camp: tumbled stones and burnt timbers
+    var n := Node3D.new()
+    n.position = Vector3(x, sim.height_at(x, z), z)
+    var stone := _rmat("rock_wall_08", 0.5, Color(0.7, 0.68, 0.66))
+    var burnt := _rmat("rough_wood", 0.6, Color(0.25, 0.22, 0.2))
+    for i in 9:
+        var a := float(i) * 2.1
+        var r := 1.5 + float(i % 4) * 0.9
+        _mpart(n, _box(Vector3(0.6, 0.3 + 0.25 * float(i % 3), 0.4)), stone, Vector3(cos(a) * r, 0.15, sin(a) * r), Vector3(0.2 * float(i % 2), a, 0.25))
+    for i in 4:
+        var a2 := float(i) * 1.7 + 0.4
+        _mpart(n, _cyl(0.08, 0.1, 1.8, 6), burnt, Vector3(cos(a2) * 2.2, 0.12, sin(a2) * 2.2), Vector3(PI / 2.0, a2, 0))
+    return n
 
 
 func _sync_piles() -> void:
@@ -1342,6 +1597,18 @@ func _person_node(pp) -> Node3D:
     halo.position = Vector3(0, 2.08, 0)
     halo.visible = false
     n.add_child(halo)
+    var crown := Node3D.new()
+    crown.name = "Crown"
+    var gold := _mat("crown", Color(1.0, 0.78, 0.25), 0.8)
+    gold.metallic = 0.9
+    gold.roughness = 0.3
+    _mpart(crown, _cyl(0.15, 0.14, 0.09, 12), gold, Vector3.ZERO)
+    for i in 5:
+        var a := float(i) / 5.0 * TAU
+        _mpart(crown, _cyl(0.0, 0.035, 0.12, 4), gold, Vector3(cos(a) * 0.13, 0.1, sin(a) * 0.13))
+    crown.position = Vector3(0, 1.93, 0)
+    crown.visible = false
+    n.add_child(crown)
     n.position = Vector3(pp.x, sim.height_at(pp.x, pp.z), pp.z)
     add_child(n)
     return n
@@ -1400,8 +1667,10 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
             if not steps.has(w):
                 steps.append(w)
         plan_l.text = "thinks: " + ", then ".join(steps)
+    var crown: Node3D = n.get_node("Crown")
+    crown.visible = pp.heir
     var halo: MeshInstance3D = n.get_node("Halo")
-    halo.visible = near and br.grown >= 2
+    halo.visible = near and br.grown >= 2 and not pp.heir
     if halo.visible:
         var hs := 0.8 + 0.06 * float(br.grown)
         halo.scale = Vector3(hs, 1.0, hs)
@@ -2214,7 +2483,13 @@ func _process(dt: float) -> void:
         _sync_piles()
     if sim.huts_dirty:
         _sync_huts()
+    street_t += dt
+    if street_t > 8.0:
+        street_t = 0.0
+        _sync_streets()
     _day_night()
+    _seasons(dt)
+    _replay_step(dt)
     if follow and selected_id >= 0:
         var pp = sim.person_by_id(selected_id)
         if pp != null and pp.alive:
@@ -2407,12 +2682,91 @@ func _mind_events(dt: float) -> void:
                     target = n.position
                     dist = minf(dist, 20.0)
                     follow = false
+            "say", "doubt":
+                if close and fx_budget >= 0.5:
+                    fx_budget -= 0.5
+                    _float_text(head + Vector3(0, 0.35, 0), String(e.txt), Color(1, 1, 1, 0.95) if e.k == "say" else Color(0.72, 0.74, 0.82, 0.95), 30, 2.6)
+            "heir":
+                _burst(head, Color(1.0, 0.85, 0.35), 50, 3.0, 180.0)
+                _ring_pulse(n.position, Color(1.0, 0.85, 0.4, 0.95))
+                _float_text(head + Vector3(0, 0.5, 0), "Chosen heir", Color(1.0, 0.88, 0.45), 44, 4.0)
             "learn":
                 if people_nodes.has(int(e.from)):
                     var src: Node3D = people_nodes[int(e.from)]
                     _beam(src.position + Vector3(0, 1.8 * src.scale.y, 0), head, Color(1.0, 0.85, 0.4, 0.8))
                     _burst(head, Color(1.0, 0.85, 0.4), 8, 1.0, 120.0)
     sim.mind_fx.clear()
+
+
+var snow_fx: CPUParticles3D
+var volcano_fx: Node3D
+var volcano_smoke: CPUParticles3D
+var volcano_fire: CPUParticles3D
+var volcano_light: OmniLight3D
+
+
+func _seasons(dt: float) -> void:
+    # winter whitens the island and the snow falls; autumn turns the leaves gold; floods raise the sea; the mountain burns
+    var k := 1.0 - exp(-dt * 0.8)
+    var winter: bool = sim.is_winter()
+    var want_snow: float = 0.7 if winter else snow_base
+    if snow_now < 0.0:
+        snow_now = snow_base
+    snow_now = lerpf(snow_now, minf(want_snow, 40.0), k)
+    if terrain_mat != null:
+        terrain_mat.set_shader_parameter("snow_h", snow_base if snow_now > 39.0 else snow_now)
+    var tints := [Color(0.92, 1.08, 0.88), Color(1, 1, 1), Color(1.3, 0.82, 0.42), Color(0.86, 0.9, 0.96)]
+    leaf_tint = leaf_tint.lerp(tints[sim.season], k)
+    for lm in leaf_mats:
+        var base: Color = lm[1]
+        (lm[0] as ShaderMaterial).set_shader_parameter("tint", Color(base.r * leaf_tint.r, base.g * leaf_tint.g, base.b * leaf_tint.b))
+    if snow_fx == null:
+        snow_fx = _particles(0.035, Color(1, 1, 1), 1.0, 500 if not phone_web else 250, 5.0, 1.2, 1.0)
+        snow_fx.direction = Vector3(0, -1, 0)
+        snow_fx.spread = 10.0
+        snow_fx.gravity = Vector3(0.4, -1.2, 0.2)
+        snow_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+        snow_fx.emission_box_extents = Vector3(28, 1, 28)
+        snow_fx.emitting = false
+        add_child(snow_fx)
+    snow_fx.position = cam_t + Vector3(0, 16, 0)
+    snow_fx.emitting = winter
+    if sea_mi != null:
+        sea_mi.position.y = lerpf(sea_mi.position.y, 0.05 + float(sim.flood_level), minf(1.0, dt * 2.0))
+    # the volcano
+    var erupting: bool = sim.time < float(sim.erupt_until)
+    if volcano_fx == null and sim.volcano.x >= 0.0 and float(sim.erupt_t0) > 0.0:
+        volcano_fx = Node3D.new()
+        var top := Vector3(sim.volcano.x, sim.height_at(sim.volcano.x, sim.volcano.y), sim.volcano.y)
+        volcano_fx.position = top
+        add_child(volcano_fx)
+        var crater := _mpart(volcano_fx, _cyl(1.6, 2.2, 0.5, 14), _mat("lava", Color(1.0, 0.35, 0.05), 6.0), Vector3(0, 0.1, 0))
+        crater.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        for i in 5:
+            var a := float(i) / 5.0 * TAU + 0.3
+            var flow := _mpart(volcano_fx, _box(Vector3(0.5, 0.15, 5.0)), _mat("lava", Color(1.0, 0.35, 0.05), 6.0), Vector3(cos(a) * 3.0, -1.2, sin(a) * 3.0), Vector3(0.45, -a + PI / 2.0, 0))
+            flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        volcano_smoke = _particles(1.2, Color(0.25, 0.24, 0.24), 0.0, 60, 9.0, 4.0, 6.0)
+        volcano_smoke.position = Vector3(0, 1.0, 0)
+        volcano_fx.add_child(volcano_smoke)
+        volcano_fire = _particles(0.18, Color(1.0, 0.5, 0.1), 3.0, 120, 2.2, 9.0, 0.3)
+        volcano_fire.spread = 35.0
+        volcano_fire.gravity = Vector3(0, -6.0, 0)
+        volcano_fire.position = Vector3(0, 0.5, 0)
+        volcano_fx.add_child(volcano_fire)
+        volcano_light = OmniLight3D.new()
+        volcano_light.light_color = Color(1.0, 0.45, 0.15)
+        volcano_light.omni_range = 26.0
+        volcano_light.position = Vector3(0, 3.0, 0)
+        volcano_fx.add_child(volcano_light)
+    if volcano_fx != null:
+        var after: float = sim.time - float(sim.erupt_until)
+        volcano_fire.emitting = erupting
+        volcano_smoke.emitting = erupting or after < Sim.DAY * 2.0
+        volcano_light.light_energy = lerpf(volcano_light.light_energy, 5.0 if erupting else (0.6 if after < Sim.DAY * 2.0 else 0.0), k)
+        for c in volcano_fx.get_children():
+            if c is MeshInstance3D:
+                (c as MeshInstance3D).visible = erupting or after < Sim.DAY * 2.0
 
 
 func _day_night() -> void:
@@ -2460,6 +2814,17 @@ func _sounds(dt: float) -> void:
         if pos.x >= 0.0:
             pos.y = sim.height_at(pos.x, pos.z) + 1.0
         match k:
+            "flood":
+                audio.play("rumble", -2.0, 0.5)
+            "volcano":
+                audio.play("thunder", 2.0, 0.55)
+                audio.play("rumble", 2.0, 0.4)
+                _haptic(300)
+            "quake":
+                audio.play("rumble", 4.0, 0.35)
+                _haptic(400)
+            "season":
+                audio.play("whisper", -6.0, 0.6)
             "food":
                 audio.play_at("bloom", pos, 2.0)
             "forest":
@@ -2638,6 +3003,8 @@ func _update_camera(dt: float) -> void:
     cam_lift = lerpf(cam_lift, _canopy_lift(cam.position), 1.0 - exp(-dt * 6.0))
     cam.position.y += cam_lift
     cam.look_at(cam_t, Vector3.UP)
+    var qk: float = sim.time - float(sim.quake_t)
+    cam.h_offset = randf_range(-0.35, 0.35) * (1.0 - qk / 4.0) if qk >= 0.0 and qk < 4.0 else 0.0
     # with the person sheet open on a phone, lift the view so what you look at sits in the upper half
     var sheet := inspector != null and inspector.visible and ui_root != null and ui_root.size.x < 640.0
     cam.v_offset = lerpf(cam.v_offset, -0.2 * cam_d if sheet else 0.0, 0.15)
@@ -2647,6 +3014,8 @@ func _update_camera(dt: float) -> void:
 func _unhandled_input(ev: InputEvent) -> void:
     if ev is InputEventMouseButton or ev is InputEventScreenTouch:
         intro = false
+        if replaying and ev.is_pressed():
+            _stop_replay()
     # ---- touch: one finger drags the ground, two fingers pinch to zoom, twist to turn and slide up or down to tilt;
     # tap to select or use a power, double-tap to zoom in there
     var tc := ev as InputEventScreenTouch
@@ -2907,6 +3276,8 @@ var banner_panel: PanelContainer
 var tools_panel: PanelContainer
 var tool_row: HBoxContainer
 var tab_life: Button
+var ins_family: Label
+var btn_heir: Button
 var tab_mind: Button
 var life_box: VBoxContainer
 var mind_box: VBoxContainer
@@ -3281,6 +3652,13 @@ func _build_ui() -> void:
     var bc := _button("Camera", func(): _toggle_follow())
     bc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row2.add_child(bc)
+    life_box.add_child(_label("Family", 15, C_GOLD))
+    ins_family = _label("", 13, Color(0.9, 0.88, 1.0))
+    ins_family.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    life_box.add_child(ins_family)
+    btn_heir = _button("Name heir · 10 faith", func(): _name_heir())
+    btn_heir.add_theme_color_override("font_color", C_GOLD)
+    life_box.add_child(btn_heir)
     life_box.add_child(_label("Life story", 15, C_GOLD))
     ins_story = _label("", 13, Color(0.82, 0.86, 0.9))
     ins_story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3390,7 +3768,12 @@ func _toggle_plan() -> void:
         var ttl := _label("Plan", 24, C_GOLD)
         ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         head.add_child(ttl)
+        head.add_child(_button("History", func(): _history_from_plan()))
         head.add_child(_button("Close", func(): plan_panel.visible = false))
+        plan_info = _label("", 13, Color(0.9, 0.92, 1.0))
+        plan_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        plan_info.custom_minimum_size = Vector2(320, 0)
+        v.add_child(plan_info)
         v.add_child(_label("What should your people work at?", 13, C_MUTED))
         var fr := HBoxContainer.new()
         fr.add_theme_constant_override("separation", 4)
@@ -3421,8 +3804,235 @@ func _toggle_plan() -> void:
 var plan_sig := ""
 
 
+var plan_info: Label
+var hist_panel: PanelContainer
+var hist_graph
+var hist_slider: HSlider
+var hist_list: VBoxContainer
+var hist_stats: Label
+var replaying := false
+var replay_i := 0
+var replay_t := 0.0
+var replay_speed := 1.0
+const KIND_COL := {"idea": Color(1.0, 0.85, 0.4), "invention": Color(1.0, 0.92, 0.55), "mind": Color(0.65, 0.85, 1.0), "belief": Color(1.0, 0.75, 0.95),
+    "town": Color(0.85, 0.75, 0.6), "family": Color(1.0, 0.8, 0.5), "disaster": Color(1.0, 0.45, 0.35), "migration": Color(1.0, 0.6, 0.4),
+    "war": Color(1.0, 0.35, 0.35), "language": Color(0.6, 1.0, 0.8), "bond": Color(0.6, 1.0, 0.8), "season": Color(0.85, 0.92, 1.0)}
+
+
+class HistGraph extends Control:
+    # people in each tribe over the island's history, with what happened marked underneath
+    var sim = null
+    var cursor := 1.0
+    var kcol := {}
+    func _draw() -> void:
+        var w := size.x
+        var h := size.y
+        draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.09, 0.85))
+        if sim == null or sim.snapshots.size() < 2:
+            draw_string(ThemeDB.fallback_font, Vector2(10, h * 0.5), "History builds up as the days pass.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 0.72, 0.8))
+            return
+        var tmax: float = maxf(1.0, sim.time)
+        var pmax := 4.0
+        for sn in sim.snapshots:
+            for v in sn.pop:
+                pmax = maxf(pmax, float(v))
+        var top := 18.0
+        var bot := h - 26.0
+        for g in 3:
+            var y := lerpf(bot, top, float(g + 1) / 3.0)
+            draw_line(Vector2(30, y), Vector2(w - 6, y), Color(1, 1, 1, 0.08), 1.0)
+            draw_string(ThemeDB.fallback_font, Vector2(2, y + 4), str(int(pmax * float(g + 1) / 3.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 0.62, 0.7))
+        draw_string(ThemeDB.fallback_font, Vector2(32, 13), "people", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.6, 0.62, 0.7))
+        for k in sim.tribes.size():
+            var pts := PackedVector2Array()
+            for sn in sim.snapshots:
+                if k < sn.pop.size():
+                    pts.append(Vector2(30.0 + (w - 36.0) * float(sn.t) / tmax, lerpf(bot, top, float(sn.pop[k]) / pmax)))
+            if pts.size() >= 2:
+                draw_polyline(pts, sim.tribes[k].color, 2.0, true)
+        for e in sim.chronicle:
+            var x := 30.0 + (w - 36.0) * float(e.t) / tmax
+            draw_circle(Vector2(x, h - 16.0), 2.5, kcol.get(String(e.kind), Color(0.8, 0.8, 0.8)))
+        var days := int(tmax / 60.0)
+        var step := maxi(1, days / 6)
+        for d in range(0, days + 1, step):
+            var xd := 30.0 + (w - 36.0) * float(d) * 60.0 / tmax
+            draw_string(ThemeDB.fallback_font, Vector2(xd - 4, h - 2), str(d + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.6, 0.62, 0.7))
+        var cx := 30.0 + (w - 36.0) * cursor
+        draw_line(Vector2(cx, 4), Vector2(cx, h - 22.0), Color(1.0, 0.85, 0.45, 0.9), 2.0)
+
+
+func _history_from_plan() -> void:
+    plan_panel.visible = false
+    _toggle_history()
+
+
+func _toggle_history() -> void:
+    if hist_panel == null:
+        hist_panel = PanelContainer.new()
+        hist_panel.add_theme_stylebox_override("panel", _panel_style(0.95, 22, Color(1.0, 0.84, 0.45, 0.6)))
+        hist_panel.anchor_left = 0.03
+        hist_panel.anchor_right = 0.97
+        hist_panel.anchor_top = 0.12
+        hist_panel.anchor_bottom = 0.9
+        ui_root.add_child(hist_panel)
+        var v := VBoxContainer.new()
+        v.add_theme_constant_override("separation", 6)
+        hist_panel.add_child(v)
+        var head := HBoxContainer.new()
+        v.add_child(head)
+        var ttl := _label("History", 24, C_GOLD)
+        ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        head.add_child(ttl)
+        head.add_child(_button("Replay", func(): _start_replay()))
+        head.add_child(_button("Copy", func(): _copy_chronicle()))
+        head.add_child(_button("Close", func(): hist_panel.visible = false))
+        hist_graph = HistGraph.new()
+        hist_graph.sim = sim
+        hist_graph.kcol = KIND_COL
+        hist_graph.custom_minimum_size = Vector2(300, 150)
+        v.add_child(hist_graph)
+        hist_slider = HSlider.new()
+        hist_slider.min_value = 0.0
+        hist_slider.max_value = 1.0
+        hist_slider.step = 0.001
+        hist_slider.value = 1.0
+        hist_slider.custom_minimum_size = Vector2(0, 36)
+        hist_slider.value_changed.connect(func(_v): _fill_history())
+        v.add_child(hist_slider)
+        hist_stats = _label("", 13, Color(0.9, 0.92, 1.0))
+        hist_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        v.add_child(hist_stats)
+        var sc := ScrollContainer.new()
+        sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+        sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+        v.add_child(sc)
+        hist_list = VBoxContainer.new()
+        hist_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        hist_list.add_theme_constant_override("separation", 4)
+        sc.add_child(hist_list)
+    hist_panel.visible = not hist_panel.visible
+    if hist_panel.visible:
+        hist_slider.value = 1.0
+        _fill_history()
+
+
+func _fill_history() -> void:
+    var tcur: float = float(hist_slider.value) * sim.time
+    hist_graph.cursor = float(hist_slider.value)
+    hist_graph.queue_redraw()
+    var near: Dictionary = {}
+    for sn in sim.snapshots:
+        if float(sn.t) <= tcur:
+            near = sn
+    var parts: Array = ["Day %d" % (int(tcur / Sim.DAY) + 1)]
+    if not near.is_empty():
+        for k in sim.tribes.size():
+            if k < near.pop.size():
+                parts.append("%s %d people, %d homes, brains %.0f" % [sim.short_name(k), int(near.pop[k]), int(near.huts[k]), float(near.nh[k])])
+    hist_stats.text = " · ".join(parts)
+    for c in hist_list.get_children():
+        c.queue_free()
+    var shown := 0
+    for i in range(sim.chronicle.size() - 1, -1, -1):
+        var e: Dictionary = sim.chronicle[i]
+        if float(e.t) > tcur:
+            continue
+        var b := _button("Day %d  %s" % [int(e.day), String(e.text)], func(): _goto_event(e))
+        b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+        b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        b.add_theme_font_size_override("font_size", 13)
+        b.add_theme_color_override("font_color", KIND_COL.get(String(e.kind), C_TEXT))
+        hist_list.add_child(b)
+        shown += 1
+        if shown >= 30:
+            break
+    if shown == 0:
+        hist_list.add_child(_label("Nothing has happened yet at this point.", 13, C_MUTED))
+
+
+func _goto_event(e: Dictionary) -> void:
+    hist_panel.visible = false
+    _show_banner("Day %d: %s" % [int(e.day), String(e.text)])
+    if float(e.x) >= 0.0:
+        intro = false
+        follow = false
+        target = Vector3(float(e.x), 0.0, float(e.z))
+        dist = minf(dist, 30.0)
+
+
+func _start_replay() -> void:
+    # fly through everything that happened, one moment at a time
+    if sim.chronicle.is_empty():
+        _show_banner("Nothing has happened yet.")
+        return
+    hist_panel.visible = false
+    replaying = true
+    replay_i = 0
+    replay_t = 0.0
+    replay_speed = speed
+    _set_speed(0.0)
+    _show_banner("Replaying the history of the island. Touch the screen to stop.")
+
+
+func _replay_step(dt: float) -> void:
+    if not replaying:
+        return
+    replay_t -= dt
+    if replay_t > 0.0:
+        return
+    if replay_i >= sim.chronicle.size():
+        _stop_replay()
+        _show_banner("That is the island's story so far.")
+        return
+    var e: Dictionary = sim.chronicle[replay_i]
+    replay_i += 1
+    _goto_event(e)
+    replay_t = 2.8
+
+
+func _stop_replay() -> void:
+    if replaying:
+        replaying = false
+        _set_speed(replay_speed if replay_speed > 0.0 else 1.0)
+
+
+func _copy_chronicle() -> void:
+    var lines: Array = ["The history of the island, as of day %d" % sim.day()]
+    for e in sim.chronicle:
+        lines.append("Day %d: %s" % [int(e.day), String(e.text)])
+    DisplayServer.clipboard_set("\n".join(lines))
+    _show_banner("Copied the island's history: paste it anywhere to share.")
+
+
+func _people_text(t: Dictionary) -> String:
+    var b := float(t.belief)
+    var trust := "devoted to you" if b > 0.6 else ("trust you" if b > 0.25 else ("unsure of you" if b > -0.25 else ("doubt you" if b > -0.55 else "have turned away from you")))
+    var faith: String = String(t.faith_name) if String(t.faith_name) != "" else "no faith yet"
+    if t.idol:
+        faith = "worship a stone idol"
+    var lines: Array = []
+    lines.append("They %s · %s · %d shrines%s" % [trust, faith, int(t.shrines), (" · statues of " + ", ".join(t.statues.map(func(k): return Sim.POWER_GODS.get(k, k)))) if not t.statues.is_empty() else ""])
+    lines.append("Their home is a %s: %d homes, %d other buildings · %s" % [sim.town_name(t), int(t.huts), t.plots.size(), sim.season_name()])
+    lines.append("Their words: food '%s', danger '%s', home '%s', friend '%s'" % [t.lex["food"], t.lex["danger"], t.lex["home"], t.lex["friend"]])
+    var und: Array = []
+    for o in sim.tribes:
+        if o.id != t.id:
+            und.append("%s %d%%" % [sim.short_name(o.id), int(sim.understanding(t.id, o.id) * 100.0)])
+    lines.append("They understand: " + ", ".join(und))
+    var hs: Array = []
+    for hn in sim.houses.keys():
+        if int(sim.houses[hn].tribe) == t.id:
+            hs.append("%s (%d)" % [hn, int(sim.houses[hn].deeds)])
+    if not hs.is_empty():
+        lines.append("Great families: " + ", ".join(hs.slice(0, 4)))
+    return "\n".join(lines)
+
+
 func _fill_plan() -> void:
     var t: Dictionary = sim.tribes[sim.chosen]
+    if plan_info != null:
+        plan_info.text = _people_text(t)
     var sig := "%s|%d|%d|%d|" % [t.goal, int(t.focus), t.tech.size(), t.get("inv", {}).size()]
     for tech in Sim.TECHS:
         sig += sim.idea_status(t, tech.id).substr(0, 5)
@@ -3537,6 +4147,52 @@ func _bar(parent: Control, label: String, col: Color) -> ProgressBar:
     pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     hb.add_child(pb)
     return pb
+
+
+func _who(id) -> String:
+    var e: Dictionary = sim.lineage.get(int(id), {})
+    if e.is_empty():
+        return "?"
+    var tags: Array = ["%d neurons" % int(e.nh)]
+    if not bool(e.alive):
+        tags.append("died")
+    if e.deeds.size() > 0:
+        tags.append(String(e.deeds[e.deeds.size() - 1]))
+    return "%s (%s)" % [e.name, ", ".join(tags)]
+
+
+func _family_text(pp) -> String:
+    var f: Dictionary = sim.family(pp)
+    var lines: Array = []
+    if pp.house != "":
+        var h: Dictionary = sim.houses.get(pp.house, {})
+        var who := "founder" if int(h.get("founder", -1)) == pp.id else "%s of %s" % [sim.relation_word(pp, int(h.get("founder", -1))), h.get("founder_name", "?")]
+        lines.append("%s · %s · %d great deeds" % [pp.house, who, int(h.get("deeds", 0))])
+    if pp.heir:
+        lines.append("Chosen heir of the %s" % sim.short_name(pp.tribe))
+    if not f.grand.is_empty():
+        lines.append("Grandparents: " + ", ".join(f.grand.map(func(i): return _who(i))))
+    if not f.parents.is_empty():
+        lines.append("Parents: " + ", ".join(f.parents.map(func(i): return _who(i))))
+    if not f.siblings.is_empty():
+        lines.append("Brothers and sisters: %d" % f.siblings.size())
+    if not f.kids.is_empty():
+        lines.append("Children: " + ", ".join(f.kids.slice(0, 6).map(func(i): return _who(i))))
+    if not f.grandkids.is_empty():
+        lines.append("Grandchildren: " + ", ".join(f.grandkids.slice(0, 6).map(func(i): return String(sim.lineage[int(i)].name))))
+    var d: Array = sim.lineage.get(pp.id, {}).get("deeds", [])
+    if not d.is_empty():
+        lines.append("Their deeds: " + ", ".join(d.slice(maxi(0, d.size() - 4))))
+    if lines.is_empty():
+        return "Founder of their line: no parents on the island."
+    return "\n".join(lines)
+
+
+func _name_heir() -> void:
+    var pp = sim.person_by_id(selected_id)
+    if pp == null:
+        return
+    _show_banner(sim.bless_heir(pp))
 
 
 func _tab(mind: bool) -> void:
@@ -3777,7 +4433,7 @@ func _update_ui() -> void:
         if best != null:
             next_inventor[t.id] = {best.id: sim.tech_name(nx)}
     _check_choice_and_end()
-    lbl_day.text = "Day %d · %s" % [sim.day(), _clock()]
+    lbl_day.text = "Day %d · %s · %s" % [sim.day(), sim.season_name(), _clock()]
     _layout()
     while not sim.life_feed.is_empty():
         var msg: String = sim.life_feed.pop_front()
@@ -3929,6 +4585,10 @@ func _update_ui() -> void:
         role_txt = "\nLearns by copying %s" % role.name
     ins_life.text = "Doing: %s · feels %s\n%s\n%s%s" % [Sim.INTENTS[pp.intent], mood_word, _cap1(sim.traits_text(pp)), fam_txt, role_txt]
     btn_follow_life.text = "Following" if sim.followed == pp.id else "Follow life"
+    ins_family.text = _family_text(pp)
+    btn_heir.visible = (sim.chosen < 0 or pp.tribe == sim.chosen) and sim.stage(pp) >= 2
+    btn_heir.disabled = pp.heir
+    btn_heir.text = "Heir of the %s" % sim.short_name(pp.tribe) if pp.heir else "Name heir · 10 faith"
     var lines: Array = []
     var st0 := maxi(0, pp.story.size() - 12)
     for i in range(pp.story.size() - 1, st0 - 1, -1):
@@ -4139,7 +4799,7 @@ func _celebrate(dt: float) -> void:
         var col: Color = sim.tribes[tk].color
         var rival: bool = sim.chosen >= 0 and tk != sim.chosen
         var kind: String = b.get("kind", "idea")
-        var kick := {"invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
+        var kick := {"belief": "WHAT THEY BELIEVE", "town": "THEIR HOME GROWS", "family": "A GREAT FAMILY", "disaster": "DISASTER", "migration": "MIGRATION", "invention": "THEIR OWN INVENTION", "mind": "MIND BREAKTHROUGH", "culture": "CULTURE", "explore": "DISCOVERY", "bond": "BETWEEN TRIBES", "secret": "SECRET DISCOVERED"}
         bt_kicker.text = ("RIVAL BREAKTHROUGH" if rival else (kick[kind] if kick.has(kind) else ("FIRST ON THE ISLAND" if b.first else "BREAKTHROUGH")))
         bt_kicker.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45) if rival else C_GOLD)
         bt_title.text = String(b.name)
