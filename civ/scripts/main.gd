@@ -3647,7 +3647,7 @@ func _tap(sp: Vector2) -> void:
             if best != null:
                 _select(best.id)
                 _haptic(10)
-            else:
+            elif not _point_order(sp):
                 _select(-1)
             return
         if best != null:
@@ -3688,6 +3688,10 @@ func _select(id: int) -> void:
     selected_id = id
     if id >= 0:
         sim.hold(id, 3.0)
+        var sp0 = sim.person_by_id(id)
+        if sp0 != null and (sim.chosen < 0 or sp0.tribe == sim.chosen) and not point_hint_shown:
+            point_hint_shown = true
+            _show_banner("Now tap the ground to send %s there, or a tree, bush or rock to work it. Tap the sea to let go." % sp0.name)
     sim.watch_id = id
     sim.watch_x.clear()
     sim.watch_h.clear()
@@ -3735,6 +3739,7 @@ var tool_row: HBoxContainer
 var tab_life: Button
 var ins_family: Label
 var btn_star: Button
+var point_hint_shown := false
 var favs := {}               # person id -> true: the people you keep an eye on
 var names_on := false
 var people_panel: PanelContainer
@@ -4698,6 +4703,33 @@ func _name_heir() -> void:
     if pp == null:
         return
     _show_banner(sim.bless_heir(pp))
+
+
+func _point_order(sp: Vector2) -> bool:
+    # with one of your people chosen, tap where they should go or what they should work on
+    var pp = sim.person_by_id(selected_id)
+    if pp == null or not pp.alive or (sim.chosen >= 0 and pp.tribe != sim.chosen):
+        return false
+    var p := _pick(sp)
+    if p.x < 0.0 or not sim.land(p.x, p.z):
+        return false   # the sea: let go of them
+    var t: Dictionary = sim.tribes[pp.tribe]
+    var msg := ""
+    var ni: int = sim.nearest([Sim.FOOD, Sim.WOOD, Sim.STONE], p.x, p.z, 1.8)
+    if ni >= 0:
+        var kind: String = {Sim.FOOD: "food", Sim.WOOD: "wood", Sim.STONE: "stone"}.get(int(sim.nodes[ni].t), "goto")
+        msg = sim.order(pp, kind)
+        if msg.contains(" will "):
+            pp.order["node"] = ni
+            pp.target = ni
+    elif Vector2(p.x - float(t.cx), p.z - float(t.cz)).length() < 3.5:
+        msg = sim.order(pp, "home")
+    else:
+        msg = sim.order(pp, "goto", p.x, p.z)
+    _ring_fx(Vector3(p.x, sim.height_at(p.x, p.z), p.z))
+    _haptic(8)
+    _show_banner(msg)
+    return true
 
 
 func _order(kind: String) -> void:

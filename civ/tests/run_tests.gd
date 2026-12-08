@@ -429,6 +429,13 @@ func _initialize() -> void:
     for i in 40:
         so.step(0.1)
     check(ad.intent == 1, "a person you ask to gather wood does it")
+    var tree_i: int = so.nearest([Sim.WOOD], float(so.tribes[0].cx), float(so.tribes[0].cz), 30.0)
+    if tree_i >= 0:
+        so.order(ad, "wood")
+        ad.order["node"] = tree_i
+        for i in 60:
+            so.step(0.1)
+        check(ad.target == tree_i, "a person sent to one particular tree goes to that tree")
     var gx: float = float(so.tribes[0].cx) + 5.0
     var gz: float = float(so.tribes[0].cz)
     if so.land(gx, gz):

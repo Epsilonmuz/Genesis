@@ -1031,6 +1031,8 @@ func _live(pp: Person, dt: float, nt: float) -> void:
             mind_cue("say",pp.id,INTENTS[pp.intent])
         pp.brain.commit(pp.intent, inp)
         pp.target = -1
+        if not pp.order.is_empty() and pp.order.has("node") and float(nodes[int(pp.order.node)].amt) > 0.5:
+            pp.target = int(pp.order.node)   # the very tree, bush or rock you pointed at
         pp.think_t = TASK_T[pp.intent] * (0.7 + 0.6 * pp.patient)
         if pp.hunger > 0.7:
             pp.reward -= 0.3 * pp.hunger
