@@ -3088,6 +3088,8 @@ func _migrate(t: Dictionary, why: String) -> void:
         var h := height_at(x, z)
         if h < 2.2 or biome_at(x, z) == B_SNOW or biome_at(x, z) == B_MOUNTAIN:
             continue
+        if Vector2(x - float(t.cx), z - float(t.cz)).length() < 12.0:
+            continue   # somewhere else: the old home is lost
         var sc := -Vector2(x - float(t.cx), z - float(t.cz)).length() * 0.3
         if volcano.x >= 0.0 and Vector2(x - volcano.x, z - volcano.y).length() < 20.0:
             sc -= 50.0
