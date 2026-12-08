@@ -5,7 +5,7 @@ name: Fetch realistic people (Quaternius, CC0)
 on:
   workflow_dispatch:
   push:
-    branches: ['dev-people*']
+    branches: ['dev-people-fetch*']
     paths: ['.github/workflows/fetch-people.yml', '.github/scripts/head_only.py']
 
 permissions:
@@ -33,8 +33,6 @@ jobs:
           rm -rf x/__MACOSX
           U="x/Universal Base Characters[Standard]"
           D=civ/assets/people
-          mkdir -p $D/hair .github/previews
-          cp "$U/Preview.png" .github/previews/characters.png
           cp "$U/License_Standard.txt" $D/LICENSE-characters.txt
           # textures: one phone-sized JPG per name; normal maps from the Godot (OpenGL) set
           tex() {   # $1 = name the glTF asks for
@@ -96,7 +94,6 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add civ/assets/people .github/previews
           git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
           git commit -m "Quaternius Universal Animation Library (CC0) from the Godot Asset Store"
           git push
