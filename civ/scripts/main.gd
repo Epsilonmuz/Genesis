@@ -3460,7 +3460,7 @@ func _unhandled_input(ev: InputEvent) -> void:
             if touches.is_empty():
                 var quick := now - touch_t0 < 0.45
                 if not touch_multi and quick and tc.position.distance_to(touch_start) < 16.0:
-                    if now - last_tap_t < 0.32 and tc.position.distance_to(last_tap_p) < 40.0:
+                    if strategy.mode == "" and now - last_tap_t < 0.32 and tc.position.distance_to(last_tap_p) < 40.0:
                         _double_tap(tc.position)
                         last_tap_t = -10.0
                     else:
@@ -3520,7 +3520,7 @@ func _unhandled_input(ev: InputEvent) -> void:
                 _remember_press()
             else:
                 if dragging and drag_moved < 8.0:
-                    if mb.double_click:
+                    if mb.double_click and strategy.mode == "":
                         _double_tap(mb.position)
                     else:
                         _tap(mb.position)
