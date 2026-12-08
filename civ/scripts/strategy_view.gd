@@ -149,7 +149,7 @@ func rebuild() -> void:
             label("Select individuals or tap people in the world. Roles persist until reassigned. People still eat, rest and learn.")
             var row:=HFlowContainer.new()
             body.add_child(row)
-            for item in [["All",func(): select_all()],["Clear",func(): group.clear(); rebuild()],["Pick on map",func(): arm("group","")]]:
+            for item in [["All",func(): select_all()],["Clear",clear_group],["Pick on map",func(): arm("group","")]]:
                 row.add_child(host._button(item[0],item[1]))
             var actions:=HFlowContainer.new()
             body.add_child(actions)
@@ -180,6 +180,7 @@ func rebuild() -> void:
                     bar.max_value=float(s.need)
                     bar.value=float(s.work)
                     bar.show_percentage=true
+                    bar.set_meta("rts_site",int(s.id))
                     body.add_child(bar)
                     label("Assign Builder workers to finish.",GREEN)
                 elif int(s.level)<3:
@@ -195,6 +196,10 @@ func rebuild() -> void:
                         button("Activate · 5 faith",activate_site.bind(int(s.id)),not historical() and host.sim.faith>=5.0 and host.sim.time>=float(s.cooldown))
                 body.add_child(HSeparator.new())
     update_status()
+
+func clear_group() -> void:
+    group.clear()
+    rebuild()
 
 func select_all() -> void:
     group.clear()
@@ -541,3 +546,17 @@ func tick(dt: float) -> void:
     due=0.25
     update_status()
     sync_models()
+    refresh_progress()
+
+func refresh_progress() -> void:
+    if not panel.visible or page!="sites" or host.sim.chosen<0:
+        return
+    var sites: Array=Rules.sites(host.sim.tribes[host.sim.chosen])
+    for child in body.get_children():
+        if child is ProgressBar and child.has_meta("rts_site"):
+            var id: int=child.get_meta("rts_site")
+            if id>=0 and id<sites.size():
+                child.value=float(sites[id].work)
+                if int(sites[id].level)==int(sites[id].target):
+                    rebuild()
+                    return
