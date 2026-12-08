@@ -134,6 +134,10 @@ func _ready() -> void:
             if sim.breakthroughs.size() > 1:
                 sim.breakthroughs = [sim.breakthroughs.back()]
             sim.faith = maxf(sim.faith, 60.0)
+        # ?open=plan|history|person opens a screen a few seconds in (for previews)
+        var qo = JavaScriptBridge.eval("new URLSearchParams(location.search).get('open') || ''", true)
+        if qo is String:
+            open_req = String(qo)
     print("island seed %d" % sd)
     audio = Audio.new()
     add_child(audio)
@@ -2490,6 +2494,21 @@ func _process(dt: float) -> void:
     _day_night()
     _seasons(dt)
     _replay_step(dt)
+    if open_req != "":
+        open_t -= dt
+        if open_t <= 0.0:
+            var what := open_req
+            open_req = ""
+            bt_queue.clear()
+            if what == "plan":
+                _toggle_plan()
+            elif what == "history":
+                _toggle_history()
+            elif what == "person":
+                for q in sim.alive_in(maxi(0, sim.chosen)):
+                    if sim.stage(q) >= 3:
+                        _select(q.id)
+                        break
     if follow and selected_id >= 0:
         var pp = sim.person_by_id(selected_id)
         if pp != null and pp.alive:
@@ -2698,6 +2717,8 @@ func _mind_events(dt: float) -> void:
     sim.mind_fx.clear()
 
 
+var open_req := ""
+var open_t := 4.0
 var snow_fx: CPUParticles3D
 var volcano_fx: Node3D
 var volcano_smoke: CPUParticles3D
@@ -2711,11 +2732,11 @@ func _seasons(dt: float) -> void:
     var winter: bool = sim.is_winter()
     var want_snow: float = 0.7 if winter else snow_base
     if snow_now < 0.0:
-        snow_now = snow_base
+        snow_now = minf(snow_base, 40.0)
     snow_now = lerpf(snow_now, minf(want_snow, 40.0), k)
     if terrain_mat != null:
         terrain_mat.set_shader_parameter("snow_h", snow_base if snow_now > 39.0 else snow_now)
-    var tints := [Color(0.92, 1.08, 0.88), Color(1, 1, 1), Color(1.3, 0.82, 0.42), Color(0.86, 0.9, 0.96)]
+    var tints := [Color(0.9, 1.12, 0.85), Color(1, 1, 1), Color(1.55, 0.85, 0.32), Color(1.3, 1.38, 1.5)]
     leaf_tint = leaf_tint.lerp(tints[sim.season], k)
     for lm in leaf_mats:
         var base: Color = lm[1]
