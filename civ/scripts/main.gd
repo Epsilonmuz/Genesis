@@ -106,7 +106,10 @@ var hq := false       # Forward+ on the iPhone's Metal GPU (or a desktop): ambie
 var phone_web := false  # a phone's browser: lighter scenery, slightly lower resolution
 
 
+var archive = preload("res://scripts/archive.gd").new()
+
 func _ready() -> void:
+    archive.host=self
     hq = RenderingServer.get_current_rendering_method() != "gl_compatibility"
     phone_web = OS.has_feature("web_ios") or OS.has_feature("web_android")
     if phone_web:
@@ -139,7 +142,17 @@ func _ready() -> void:
         print("preview param open=", qo)
         if qo is String:
             open_req = String(qo)
-    print("island seed %d" % sd)
+    var arriving=get_tree().has_meta("arrival")
+    if arriving:
+        sim=get_tree().get_meta("arrival")
+        archive.timeline=get_tree().get_meta("timeline",[])
+        get_tree().remove_meta("arrival")
+        get_tree().remove_meta("timeline")
+        if get_tree().has_meta("returning"):
+            get_tree().remove_meta("returning")
+        intro=false
+        open_req=""
+    print("island seed %d" % sim.seed_value)
     audio = Audio.new()
     add_child(audio)
     _build_env()
@@ -168,6 +181,9 @@ func _ready() -> void:
     dist = 24.0
     pitch = 0.6
     _build_ui()
+    if arriving:
+        _set_speed(0.0)
+        _show_banner("Paused historical visit. Plan → Archive to return." if get_tree().has_meta("present") else "Island restored. Press play to continue.")
     _fit_ui()
     _update_camera(1.0)
 
@@ -1528,9 +1544,9 @@ func _person_node(pp) -> Node3D:
     n.add_child(model)
     var tc: Color = sim.tribes[pp.tribe].color
     var tones := [Color(1.0, 0.92, 0.84), Color(0.86, 0.72, 0.6), Color(0.7, 0.55, 0.44), Color(0.55, 0.42, 0.34), Color(0.95, 0.85, 0.75), Color(0.8, 0.66, 0.52)]
-    var person_tint: Color = (tones[hrng.randi() % tones.size()] as Color).lerp(tc, 0.18)
-    n.set_meta("h", hrng.randf_range(0.88, 1.1))
-    n.set_meta("w", hrng.randf_range(0.9, 1.12))
+    var person_tint: Color=tones[3].lerp(tones[0],pp.appearance.x).lerp(tc,0.12)
+    n.set_meta("h", 0.88+0.22*pp.appearance.y)
+    n.set_meta("w", 0.9+0.22*pp.appearance.z)
     # a disc of tribe colour at their feet, so you can tell the tribes apart
     var disc := MeshInstance3D.new()
     var dm := CylinderMesh.new()
@@ -2463,6 +2479,8 @@ func _story_stone() -> Node3D:
 
 # ---------------------------------------------------------------- per frame
 func _process(dt: float) -> void:
+    if sim.chosen>=0:
+        archive.sample()
     _celebrate(dt)
     _fade_toasts()
     _sync_sea()
@@ -3805,6 +3823,7 @@ func _toggle_plan() -> void:
         var ttl := _label("Plan", 24, C_GOLD)
         ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         head.add_child(ttl)
+        head.add_child(_button("Archive",archive.open))
         head.add_child(_button("History", func(): _history_from_plan()))
         head.add_child(_button("Close", func(): plan_panel.visible = false))
         plan_info = _label("", 13, Color(0.9, 0.92, 1.0))
@@ -4765,6 +4784,7 @@ func _build_choice() -> void:
     t2.custom_minimum_size = Vector2(300, 0)
     t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     v.add_child(t2)
+    v.add_child(_button("Load saved island",archive.confirm_load))
     var about := ["Fish and sand. Quick to fishing spears and boats.", "Deep forest. Wood for homes, baskets and tools.", "Hills of stone. Tools, granaries and metal."]
     for k in sim.tribes.size():
         var kk: int = k
