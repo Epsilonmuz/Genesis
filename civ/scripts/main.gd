@@ -1764,6 +1764,48 @@ func _person_human(pp, n: Node3D, hrng: RandomNumberGenerator) -> Node3D:
     return _person_common(n, pp)
 
 
+func _lineup() -> void:
+    # a preview: eight of the island's people side by side on open ground
+    var spot := Vector3(48, 0, 48)
+    var best := -1e9
+    for i in 400:
+        var x := randf_range(8.0, Sim.W - 8.0)
+        var z := randf_range(8.0, Sim.W - 8.0)
+        if not sim.land(x, z) or sim.height_at(x, z) < 0.6:
+            continue
+        var clear := 0.0
+        for nd in sim.nodes:
+            if absf(float(nd.x) - x) < 9.0 and absf(float(nd.z) - z) < 9.0:
+                clear -= 1.0
+        var flat := -absf(sim.height_at(x + 3.0, z) - sim.height_at(x - 3.0, z)) * 3.0
+        if clear + flat > best:
+            best = clear + flat
+            spot = Vector3(x, 0, z)
+    var row: Array = []
+    for q in sim.people:
+        if q.alive and sim.stage(q) >= 3 and row.size() < 8:
+            row.append(q)
+    var anims := ["Idle", "Walk", "Idle_Talking", "Dance", "Idle", "Interact", "Sword_Attack", "Idle"]
+    for i in row.size():
+        var nd2: Node3D = _person_node(row[i])
+        add_child(nd2)
+        var x2 := spot.x + (float(i) - 3.5) * 1.1
+        nd2.position = Vector3(x2, sim.height_at(x2, spot.z), spot.z)
+        nd2.rotation.y = 0.0
+        var ap = nd2.get_meta("ap") if nd2.has_meta("ap") else null
+        if ap != null and (ap as AnimationPlayer).has_animation(anims[i]):
+            (ap as AnimationPlayer).play(anims[i])
+    for q in people_nodes.keys():
+        (people_nodes[q] as Node3D).visible = false
+    intro = false
+    follow = false
+    target = spot
+    yaw = 0.0
+    pitch = 0.1
+    dist = 7.5
+    cam_ready = false
+
+
 func _tribe_disc(n: Node3D, tc: Color) -> void:
     # a disc of tribe colour at their feet, so you can tell the tribes apart
     var disc := MeshInstance3D.new()
@@ -2731,6 +2773,8 @@ func _process(dt: float) -> void:
                 _toggle_plan()
             elif what == "history":
                 _toggle_history()
+            elif what == "lineup":
+                _lineup()
             elif what == "person":
                 for q in sim.alive_in(maxi(0, sim.chosen)):
                     if sim.stage(q) >= 3:
