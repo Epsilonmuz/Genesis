@@ -2688,7 +2688,8 @@ func _mind_events(dt: float) -> void:
                     _burst(head, Color(1.0, 0.85, 0.35), 18, 1.6, 180.0)
                     _float_text(head + Vector3(0, 0.3, 0), String(e.txt), Color(1.0, 0.88, 0.45), 34, 2.2)
             "plan1", "plan2":
-                if close:
+                if close and fx_budget >= 1.5:
+                    fx_budget -= 1.5
                     _ring_pulse(n.position, Color(0.55, 0.85, 1.0, 0.9) if e.k == "plan1" else Color(0.75, 0.6, 1.0, 0.9))
                     _float_text(head + Vector3(0, 0.4, 0), String(e.txt), Color(0.65, 0.88, 1.0), 40, 2.8)
             "invent":
@@ -3791,6 +3792,7 @@ func _toggle_plan() -> void:
         plan_panel.anchor_bottom = 0.5
         plan_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
         plan_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+        plan_panel.visible = false
         ui_root.add_child(plan_panel)
         var v := VBoxContainer.new()
         v.add_theme_constant_override("separation", 6)
@@ -3907,6 +3909,7 @@ func _toggle_history() -> void:
         hist_panel.anchor_right = 0.97
         hist_panel.anchor_top = 0.12
         hist_panel.anchor_bottom = 0.9
+        hist_panel.visible = false
         ui_root.add_child(hist_panel)
         var v := VBoxContainer.new()
         v.add_theme_constant_override("separation", 6)
