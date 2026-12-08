@@ -71,6 +71,11 @@ jobs:
             find xo -iname "*.gltf" -o -iname "*.glb" | grep -iv unity | sed 's#^xo/##' | head -120
             find xo -iname "*.png" | sed 's#.*/##' | sort -u | head -60
             cp "$(find xo -iname 'preview*.png' | head -1)" .github/previews/outfits.png 2>/dev/null || true
+            G="xo/Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)"
+            for f in "$G/Outfits/Male_Peasant.gltf" "$G/Modular Parts/Male_Peasant_Body.gltf"; do
+              echo "== $f"; jq -c '{images: [.images[]?.uri], materials: [.materials[]?.name], meshes: [.meshes[]? | .name], skins: [.skins[]? | (.joints|length)], buffers: [.buffers[]? | "\(.uri) \(.byteLength)"]}' "$f"
+            done
+            ls -la "xo/Modular Character Outfits - Fantasy[Standard]/Textures/"*
           fi
           ls -la $D $D/hair
           du -sh $D
