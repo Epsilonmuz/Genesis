@@ -1,12 +1,12 @@
 name: Fetch realistic people (Quaternius, CC0)
 
-# Downloads the CC0 Universal Base Characters and Universal Animation Library, lists what is inside,
-# and commits the files the game uses into civ/assets/people.
+# Downloads the free Universal Animation Library from the official Godot Asset Store
+# and commits the Godot file into civ/assets/people.
 on:
   workflow_dispatch:
   push:
     branches: ['dev-people*']
-    paths: ['.github/workflows/fetch-people.yml', '.github/people-files.txt']
+    paths: ['.github/workflows/fetch-people.yml']
 
 permissions:
   contents: write
@@ -16,80 +16,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download from itch.io (free, name-your-own-price)
+      - name: Download from the Godot Asset Store
         run: |
-          set -u
-          mkdir -p dl
-          itch() {
-            local game=$1 out=$2 jar=dl/jar.txt page csrf key dlpage
-            page=$(curl -fsSL -c $jar -b $jar "https://quaternius.itch.io/$game")
-            csrf=$(echo "$page" | grep -oP 'name="csrf_token" value="\K[^"]+' | head -1)
-            [ -z "$csrf" ] && csrf=$(echo "$page" | grep -oP '"csrf_token":"\K[^"]+' | head -1)
-            echo "csrf for $game: ${csrf:0:6}..."
-            key=$(curl -fsSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf" "https://quaternius.itch.io/$game/download_url" | jq -r .url)
-            echo "download page: $key"
-            dlpage=$(curl -fsSL -c $jar -b $jar "$key")
-            echo "$dlpage" | grep -oP 'data-upload_id="\K[0-9]+' | sort -u > dl/uploads_$game.txt
-            echo "$dlpage" | grep -oE '<script[^>]+src="[^"]+"' | head
-            for js in $(echo "$dlpage" | grep -oE '<script[^>]+src="[^"]+"' | grep -oE 'src="[^"]+"' | cut -d'"' -f2 | sort -u); do
-              case "$js" in //*) js="https:$js";; esac
-              echo "-- $js"; curl -fsSL "$js" | tr ';' '\n' | grep -E 'file/|game_download|upload_id' | cut -c1-300 | head -8
-            done
-            echo "$dlpage" | grep -oP '<script[^>]*>[^<]{0,600}' | grep -i "download\|key" | head -5 | cut -c1-600
-            echo "$dlpage" | grep -oP 'class="upload_name"[^>]*>.*?</div>' | head -20 || true
-            echo "$dlpage" | grep -oP 'title="\K[^"]+\.zip' | head -20 || true
-            csrf2=$(echo "$dlpage" | grep -oP 'name="csrf_token" value="\K[^"]+' | head -1)
-            [ -z "$csrf2" ] && csrf2=$csrf
-            k=$(echo "$key" | grep -oP 'download/\K[^?/]+')
-            for up in $(cat dl/uploads_$game.txt); do
-              kd=$(python3 -c "import urllib.parse,sys;print(urllib.parse.unquote(sys.argv[1]))" "$k")
-              u=""
-              for variant in 1 2 3; do
-                case $variant in
-                  1) r=$(curl -sSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" -G --data-urlencode "key=$kd" --data-urlencode "source=game_download" "https://quaternius.itch.io/$game/file/$up" -X POST);;
-                  2) r=$(curl -sSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" --data-urlencode "key=$kd" --data-urlencode "source=game_download" "https://quaternius.itch.io/$game/file/$up");;
-                  3) r=$(curl -sSL -c $jar -b $jar -X POST -H "Referer: $key" -H "X-Requested-With: XMLHttpRequest" --data-urlencode "csrf_token=$csrf2" "https://quaternius.itch.io/$game/file/$up?source=game_download&key=$k");;
-                esac
-                echo "file response $variant: ${r:0:200}"
-                u=$(echo "$r" | jq -r '.url // empty' 2>/dev/null)
-                [ -n "$u" ] && break
-              done
-              [ -z "$u" ] && continue
-              curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $out.zip $(stat -c %s dl/$out.zip) bytes"
-            done
-          }
-          itch universal-base-characters chars || echo "chars failed"
-          curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip && echo "GOT anims $(stat -c %s dl/anims.zip)"
-          # where quaternius.com's own Download button points
-          pg=$(curl -fsSL https://quaternius.com/packs/universalbasecharacters.html)
-          echo "$pg" | grep -oiE '(href|src|data-[a-z]+)="[^"]+"' | grep -viE "\.(css|png|jpg|webp|svg|ico)\b|fonts|twitter|patreon\.com/quaternius\"|discord" | sort -u | head -60
-          echo "$pg" | grep -oiE 'https?://[^"'"'"' )<>]+' | grep -iE "drive|dropbox|mega|zip|download|itch|github" | sort -u | head -30
-          for js in $(echo "$pg" | grep -oE 'src="[^"]+\.js"' | cut -d'"' -f2); do
-            case "$js" in http*) u=$js;; /*) u=https://quaternius.com$js;; *) u=https://quaternius.com/packs/$js;; esac
-            echo "-- js $u"; curl -fsSL "$u" | grep -oiE 'https?://[^"'"'"' )]+' | grep -iE "drive|zip|download" | sort -u | head -10
-          done
-          ls -la dl
-      - name: List contents
-        run: |
-          for z in dl/*.zip; do echo "== $z"; unzip -l "$z" | head -80; done
-      - name: Keep what the game uses
-        run: |
-          set -u
-          mkdir -p x civ/assets/people
-          for z in dl/*.zip; do unzip -q -o "$z" -d x; done
-          if [ -f .github/people-files.txt ]; then
-            while read -r src dst; do
-              [ -z "$src" ] && continue
-              f=$(find x -path "*$src" | head -1)
-              if [ -n "$f" ]; then mkdir -p "civ/assets/people/$(dirname "$dst")"; cp "$f" "civ/assets/people/$dst"; echo "KEPT $src -> $dst ($(stat -c %s "$f") bytes)"; else echo "MISSING $src"; fi
-            done < .github/people-files.txt
-          fi
-          du -sh civ/assets/people || true
+          mkdir -p dl x civ/assets/people
+          curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip
+          unzip -q dl/anims.zip -d x
+          cp "x/Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb" civ/assets/people/animations.glb
+          cp "x/Animation Library[Standard]/License.txt" civ/assets/people/LICENSE-animations.txt
+          ls -la civ/assets/people
       - name: Commit
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add civ/assets/people
           git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
-          git commit -m "Realistic people: Quaternius Universal Base Characters and Animation Library (CC0)"
+          git commit -m "Quaternius Universal Animation Library (CC0) from the Godot Asset Store"
           git push
