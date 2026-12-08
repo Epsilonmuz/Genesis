@@ -50,8 +50,41 @@ func _inspect_people() -> void:
         inst.free()
 
 
+func _inspect_anims() -> void:
+    var inst: Node = load("res://assets/people/animations.glb").instantiate()
+    var ap: AnimationPlayer = inst.get_node("AnimationPlayer")
+    print("PEOPLE all: ", ", ".join(ap.get_animation_list()))
+    for nm in ["Walk_Loop", "Walk", "Idle_Loop", "Idle"]:
+        if ap.has_animation(nm):
+            var an := ap.get_animation(nm)
+            var kinds := {}
+            for i in an.get_track_count():
+                kinds[an.track_get_type(i)] = int(kinds.get(an.track_get_type(i), 0)) + 1
+            print("PEOPLE %s: %d tracks %s loop=%d, e.g. %s | %s | %s" % [nm, an.get_track_count(), str(kinds), an.loop_mode, an.track_get_path(0), an.track_get_path(1), an.track_get_path(2)])
+    var sk: Skeleton3D = inst.get_node("Rig/Skeleton3D")
+    var names: Array = []
+    for b in sk.get_bone_count():
+        names.append(sk.get_bone_name(b))
+    print("PEOPLE rig bones: ", ", ".join(PackedStringArray(names)))
+    var ch: Node = load("res://assets/people/Superhero_Male_FullBody.gltf").instantiate()
+    var sk2: Skeleton3D = ch.get_node("Armature/Skeleton3D")
+    var miss: Array = []
+    for n in names:
+        if sk2.find_bone(n) < 0:
+            miss.append(n)
+    print("PEOPLE rig bones missing on the body: ", str(miss))
+    print("PEOPLE pelvis rest: anim %s body %s; thigh_l anim %s body %s" % [sk.get_bone_rest(sk.find_bone("pelvis")).origin, sk2.get_bone_rest(sk2.find_bone("pelvis")).origin, sk.get_bone_rest(sk.find_bone("thigh_l")).origin, sk2.get_bone_rest(sk2.find_bone("thigh_l")).origin])
+    var aabb := AABB()
+    for c in sk2.get_children():
+        if c is MeshInstance3D:
+            aabb = aabb.merge((c as MeshInstance3D).get_aabb())
+    print("PEOPLE body size: ", aabb.size, " root xf ", (ch.get_node("Armature") as Node3D).transform)
+    ch.free()
+    inst.free()
+
+
 func _initialize() -> void:
-    _inspect_people()
+    _inspect_anims()
     var t0 := Time.get_ticks_msec()
     var sim = Sim.new()
     sim.generate(12345)
