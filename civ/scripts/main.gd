@@ -619,6 +619,25 @@ shader_type spatial;
 uniform float amount = 0.07;
 uniform float wind = 1.0;
 uniform vec3 season = vec3(1.0);
+uniform vec3 focus = vec3(-1000.0);
+uniform float cut_r = 3.2;
+void see_through(vec3 vtx, mat4 inv_view, vec2 fc) {
+    // leaves between the camera and the person you look at open up, so they never vanish under the canopy
+    vec3 wp = (inv_view * vec4(vtx, 1.0)).xyz;
+    vec3 cp = inv_view[3].xyz;
+    vec3 seg = focus - cp;
+    float l2 = max(dot(seg, seg), 0.001);
+    float tt = clamp(dot(wp - cp, seg) / l2, 0.0, 1.0);
+    float d = length(wp - (cp + seg * tt));
+    float r = cut_r * (0.35 + 0.65 * tt);
+    if (tt < 0.985 && d < r) {
+        float edge = smoothstep(r * 0.55, r, d);
+        float dither = fract(dot(floor(fc), vec2(0.5, 0.25)) + 0.125);
+        if (dither >= edge * 0.9) {
+            discard;
+        }
+    }
+}
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     float h = VERTEX.y + 0.8;
@@ -627,6 +646,7 @@ void vertex() {
     VERTEX.z += s * amount * 0.6 * h * wind;
 }
 void fragment() {
+    see_through(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
     ALBEDO = COLOR.rgb * season;
     ROUGHNESS = 0.9;
 }
@@ -703,6 +723,25 @@ uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float amount = 0.05;
 uniform float wind = 1.0;
 uniform vec3 season = vec3(1.0);
+uniform vec3 focus = vec3(-1000.0);
+uniform float cut_r = 3.2;
+void see_through(vec3 vtx, mat4 inv_view, vec2 fc) {
+    // leaves between the camera and the person you look at open up, so they never vanish under the canopy
+    vec3 wp = (inv_view * vec4(vtx, 1.0)).xyz;
+    vec3 cp = inv_view[3].xyz;
+    vec3 seg = focus - cp;
+    float l2 = max(dot(seg, seg), 0.001);
+    float tt = clamp(dot(wp - cp, seg) / l2, 0.0, 1.0);
+    float d = length(wp - (cp + seg * tt));
+    float r = cut_r * (0.35 + 0.65 * tt);
+    if (tt < 0.985 && d < r) {
+        float edge = smoothstep(r * 0.55, r, d);
+        float dither = fract(dot(floor(fc), vec2(0.5, 0.25)) + 0.125);
+        if (dither >= edge * 0.9) {
+            discard;
+        }
+    }
+}
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = max(VERTEX.y, 0.0);
@@ -711,6 +750,7 @@ void vertex() {
     VERTEX.z += s * amount * 0.6 * h * h * wind;
 }
 void fragment() {
+    see_through(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
     ALBEDO = texture(tex, UV).rgb * season;
     ROUGHNESS = 0.85;
 }
@@ -758,6 +798,25 @@ uniform sampler2D leaves : source_color, filter_linear_mipmap;
 uniform vec3 tint = vec3(1.0);
 uniform float wind = 1.0;
 uniform vec3 season = vec3(1.0);
+uniform vec3 focus = vec3(-1000.0);
+uniform float cut_r = 3.2;
+void see_through(vec3 vtx, mat4 inv_view, vec2 fc) {
+    // leaves between the camera and the person you look at open up, so they never vanish under the canopy
+    vec3 wp = (inv_view * vec4(vtx, 1.0)).xyz;
+    vec3 cp = inv_view[3].xyz;
+    vec3 seg = focus - cp;
+    float l2 = max(dot(seg, seg), 0.001);
+    float tt = clamp(dot(wp - cp, seg) / l2, 0.0, 1.0);
+    float d = length(wp - (cp + seg * tt));
+    float r = cut_r * (0.35 + 0.65 * tt);
+    if (tt < 0.985 && d < r) {
+        float edge = smoothstep(r * 0.55, r, d);
+        float dither = fract(dot(floor(fc), vec2(0.5, 0.25)) + 0.125);
+        if (dither >= edge * 0.9) {
+            discard;
+        }
+    }
+}
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = max(VERTEX.y - 1.2, 0.0);
@@ -766,6 +825,7 @@ void vertex() {
     VERTEX.z += s * 0.025 * h * wind;
 }
 void fragment() {
+    see_through(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
     vec4 c = texture(leaves, UV);
     ALBEDO = c.rgb * tint * season;
     ALPHA = c.a;
@@ -3022,8 +3082,17 @@ func _seasons(dt: float) -> void:
         terrain_mat.set_shader_parameter("snow_h", snow_base if snow_now > 39.0 else snow_now)
     var tints := [Color(0.9, 1.12, 0.85), Color(1, 1, 1), Color(1.55, 0.85, 0.32), Color(1.6, 1.7, 1.85)]
     leaf_tint = leaf_tint.lerp(tints[sim.season], k)
+    # look through the canopy at the person you chose, or at the middle of the view when zoomed in
+    var fp := Vector3(-1000, -1000, -1000)
+    if selected_id >= 0 and people_nodes.has(selected_id):
+        fp = (people_nodes[selected_id] as Node3D).position + Vector3(0, 1.0, 0)
+    elif dist < 40.0:
+        fp = cam_t + Vector3(0, 1.0, 0)
+    var cr := clampf(dist * 0.12, 2.6, 5.0)
     for sm in sway_mats:
         (sm as ShaderMaterial).set_shader_parameter("season", Vector3(leaf_tint.r, leaf_tint.g, leaf_tint.b))
+        (sm as ShaderMaterial).set_shader_parameter("focus", fp)
+        (sm as ShaderMaterial).set_shader_parameter("cut_r", cr)
     if snow_fx == null:
         snow_fx = _particles(0.035, Color(1, 1, 1), 1.0, 500 if not phone_web else 250, 5.0, 1.2, 1.0)
         snow_fx.direction = Vector3(0, -1, 0)
