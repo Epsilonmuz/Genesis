@@ -6,6 +6,7 @@ const Sim := preload("res://scripts/sim.gd")
 const BrainView := preload("res://scripts/brain_view.gd")
 const Audio := preload("res://scripts/audio.gd")
 const DivineWorld := preload("res://scripts/divine_world.gd")
+var strategy = preload("res://scripts/strategy_view.gd").new()
 
 var sim = null
 var audio = null
@@ -183,6 +184,7 @@ func _ready() -> void:
     pitch = 0.6
     _build_ui()
     divine.setup(self)
+    strategy.setup(self)
     if arriving:
         _set_speed(0.0)
         _show_banner("Paused historical visit. Plan → Archive to return." if get_tree().has_meta("present") else "Island restored. Press play to continue.")
@@ -2819,6 +2821,7 @@ func _process(dt: float) -> void:
         if n >= 80:
             acc = 0.0
     _sync_people(dt)
+    strategy.tick(dt)
     _sync_fx(dt)
     _sounds(dt)
     if intro:
@@ -3425,6 +3428,9 @@ func _update_camera(dt: float) -> void:
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(ev: InputEvent) -> void:
+    if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE and strategy.mode != "":
+        strategy.cancel()
+        return
     if divine.input(ev):
         return
     if ev is InputEventMouseButton or ev is InputEventScreenTouch:
@@ -3619,6 +3625,8 @@ func _pick(sp: Vector2) -> Vector3:
 
 
 func _tap(sp: Vector2) -> void:
+    if strategy.tap(sp):
+        return
     if tool == "goto" or tool == "rally":
         var pg := _pick(sp)
         if pg.x < 0.0:
