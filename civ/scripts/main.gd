@@ -1965,7 +1965,7 @@ func _animate(n: Node3D, pp, moved: bool, tnow: float) -> void:
             tag.text = ("* " + pp.name) if starred else pp.name
             tag.modulate = Color(1.0, 0.85, 0.3) if starred else Color(1, 1, 1, 0.85)
             tag.fixed_size = starred
-            tag.pixel_size = 0.0016 if starred else 0.005
+            tag.pixel_size = 0.0011 if starred else 0.005
     var plan_l: Label3D = n.get_node("Plan")
     plan_l.visible = near and not idea.visible and br.plan.size() > 0 and br.depth() >= 1 and pp.id != selected_id
     if plan_l.visible:
@@ -4691,7 +4691,7 @@ func _doing(q) -> String:
         return "doing as you asked: %s" % Sim.ORDER_WORDS.get(String(q.order.kind), "")
     if q.sick > 0.0:
         return "sick"
-    return String(Sim.INTENTS[q.intent]).to_lower()
+    return ["gathering food", "chopping wood", "mining stone", "going home", "eating", "resting", "exploring"][clampi(q.intent, 0, 6)]
 
 
 func _toggle_people() -> void:
@@ -4935,6 +4935,8 @@ func _track(_dt: float) -> void:
         return
     var vsz := get_viewport().get_visible_rect().size
     side_box.offset_right = -10.0
+    var busy: bool = inspector.visible or (people_panel != null and people_panel.visible) or (map_panel != null and map_panel.visible) or (plan_panel != null and plan_panel.visible) or (hist_panel != null and hist_panel.visible)
+    side_box.visible = not busy
     side_box.offset_bottom = -(84.0 + prayer_box.size.y + 14.0)
     var ai := 0
     for id in favs.keys():
