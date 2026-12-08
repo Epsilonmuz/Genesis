@@ -54,8 +54,15 @@ jobs:
               curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $out.zip $(stat -c %s dl/$out.zip) bytes"
             done
           }
-          itch universal-base-characters chars || echo "chars failed"
-          itch universal-animation-library anims || echo "anims failed"
+          curl -fsSL "https://store.godotengine.org/asset/quaternius/universal-animation-library/download/44/" -o dl/anims.zip && echo "GOT anims $(stat -c %s dl/anims.zip)"
+          # where quaternius.com's own Download button points
+          pg=$(curl -fsSL https://quaternius.com/packs/universalbasecharacters.html)
+          echo "$pg" | grep -oiE '(href|src|data-[a-z]+)="[^"]+"' | grep -viE "\.(css|png|jpg|webp|svg|ico)\b|fonts|twitter|patreon\.com/quaternius\"|discord" | sort -u | head -60
+          echo "$pg" | grep -oiE 'https?://[^"'"'"' )<>]+' | grep -iE "drive|dropbox|mega|zip|download|itch|github" | sort -u | head -30
+          for js in $(echo "$pg" | grep -oE 'src="[^"]+\.js"' | cut -d'"' -f2); do
+            case "$js" in http*) u=$js;; /*) u=https://quaternius.com$js;; *) u=https://quaternius.com/packs/$js;; esac
+            echo "-- js $u"; curl -fsSL "$u" | grep -oiE 'https?://[^"'"'"' )]+' | grep -iE "drive|zip|download" | sort -u | head -10
+          done
           ls -la dl
       - name: List contents
         run: |
