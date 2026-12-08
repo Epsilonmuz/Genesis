@@ -3,6 +3,7 @@ extends RefCounted
 ## Pure data and deterministic for a given seed (all randomness goes through rng). No nodes, so it runs headless for tests.
 
 const Brain := preload("res://scripts/brain.gd")
+const Strategy := preload("res://scripts/strategy_rules.gd")
 
 const W := 160             # world grid size (cells, 1 unit each): an archipelago of five islands
 # the islands: centre x, centre z, radius, name
@@ -532,6 +533,10 @@ func _new_person(tk: int, a, b) -> Person:
         pp.patient = rng.randf()
     else:
         pp.brain.inherit(a.brain, b.brain, rng, 0.08)
+        var inheritance: float = 0.05 * Strategy.levels(t,"ancestors")
+        if inheritance > 0.0:
+            for j in pp.brain.pl.size():
+                pp.brain.pl[j] = clampf(pp.brain.pl[j] + (a.brain.pl[j]+b.brain.pl[j])*0.5*inheritance,-3.0,3.0)
         pp.mom = a.id
         pp.dad = b.id
         pp.gen = maxi(a.gen, b.gen) + 1
@@ -828,6 +833,8 @@ func step(dt: float) -> void:
         _build()
     if chosen >= 0 and tribes[chosen].tech.has("temple"):
         faith = minf(FAITH_MAX, faith + 0.05 * dt)
+    if chosen>=0:
+        faith=minf(FAITH_MAX,faith+0.025*dt*Strategy.levels(tribes[chosen],"gateway"))
     _wars(dt)
     _trips_step()
     _meet_t += dt
@@ -872,11 +879,11 @@ func _tech_mult(t: Dictionary, kind: int) -> float:
     var si := SPARK_KIND.find(kind)
     if si >= 0 and t.has("tb"):
         m *= 1.0 + float(t.tb[si])
-    return m
+    return m * Strategy.gather_bonus(t,kind)
 
 
 func _cap(t: Dictionary) -> float:
-    return (8.0 if t.tech.has("baskets") else 4.0) * (1.5 if t.tech.has("wheel") else 1.0)
+    return (8.0 if t.tech.has("baskets") else 4.0) * (1.5 if t.tech.has("wheel") else 1.0) * (1.0 + 0.10 * Strategy.levels(t,"workshop"))
 
 
 func _need(t: Dictionary, kind: int) -> float:
@@ -989,6 +996,8 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     if pp.trip >= 0:
         _voyager(pp, dt, t)
         return
+    if Strategy.build_work(self, pp, dt, t):
+        return
     if _obey(pp, dt, t):
         return
     pp.think_t -= dt
@@ -996,7 +1005,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         # a task ends when it is done or takes too long; then the person learns from how it went and decides again
         pp.think_t = 1.0
         # learn from what happened since the last decision, then decide again
-        pp.brain.plast = PLASTICITY[stg]
+        pp.brain.plast = PLASTICITY[stg] * (1.0 + 0.10 * Strategy.levels(t,"wisdom"))
         pp.brain.temp_bonus = 0.35 if stg == 2 else 0.0
         var inp0 := senses(pp)
         pp.brain.observe(inp0, pp.reward)
@@ -1025,6 +1034,10 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         if not pp.order.is_empty() and ORDER_INTENT.has(String(pp.order.kind)):
             pp.intent = int(ORDER_INTENT[String(pp.order.kind)])
             pp.brain.suggest(pp.intent)
+        var role_choice: int = Strategy.role_intent(pp,pp.intent)
+        if role_choice != pp.intent:
+            pp.intent=role_choice
+            pp.brain.suggest(role_choice)
         if not pp.sequence.is_empty():
             pp.intent=pp.sequence.pop_front()
             pp.brain.suggest(pp.intent)
@@ -1120,7 +1133,7 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         5:
             if at_home or Vector2(pp.x, pp.z).distance_to(home) < 4.0:
                 var before := pp.energy
-                pp.energy = minf(1.0, pp.energy + (0.06 + 0.06 * nt) * dt * (1.2 if t.tech.has("fire") else 1.0))
+                pp.energy = minf(1.0, pp.energy + (0.06 + 0.06 * nt) * dt * (1.2 if t.tech.has("fire") else 1.0) * (1.0 + 0.10 * Strategy.levels(t,"life")))
                 pp.reward += (pp.energy - before) * (2.0 if before < 0.4 else 0.4)
                 if nt > 0.5:
                     pp.brain.sleep(dt)
@@ -1273,6 +1286,7 @@ func _births() -> void:
     for t in tribes:
         var pop := alive_in(t.id)
         var cap: int = (6 + mini(int(t.huts), 6) * 3) if int(t.get("isle_id", 0)) == 0 else (4 + mini(int(t.huts), 6) * 2)
+        cap += 3 * Strategy.levels(t,"house")
         if pop.size() >= cap or t.stock[FOOD] < 6.0:
             continue
         # couples have children; unpaired adults fall in love with whoever they spend the most time with
@@ -1515,6 +1529,7 @@ func _discover() -> void:
             rate *= 1.2   # rival tribes have no god to help them, so they push a little harder
         if int(t.get("focus", -1)) == 3:
             rate *= 1.4
+        rate *= 1.0 + 0.15 * Strategy.levels(t,"discovery")
         t.rate = rate
         t.insp = minf(float(t.insp) + rate * 10.0, idea_cost(t) * 1.5)
         # every mind works on its own practice: insight grows, and sometimes a person finds a better way
@@ -3312,7 +3327,7 @@ var war_seen := {}             # for the tests: what happened in battle
 
 
 func weapon(t: Dictionary) -> float:
-    return 1.0 + (0.35 if t.tech.has("spears") else 0.0) + (0.3 if t.tech.has("metal") else 0.0)
+    return (1.0 + (0.35 if t.tech.has("spears") else 0.0) + (0.3 if t.tech.has("metal") else 0.0)) * (1.0 + 0.10 * Strategy.levels(t,"barracks"))
 
 
 func raid_of(pp: Person) -> Dictionary:
@@ -3669,6 +3684,7 @@ func order(pp: Person, kind: String, x := -1.0, z := -1.0) -> String:
         return "%s is fighting." % pp.name
     if kind == "home" and pp.war >= 0:
         pp.war = -1
+    pp.remove_meta("rts_role")
     pp.order = {"kind": kind, "x": x, "z": z, "until": time + (25.0 if kind == "goto" else 45.0), "t0": time}
     pp.target = -1
     pp.think_t = 0.0
