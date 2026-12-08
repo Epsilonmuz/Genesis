@@ -36,13 +36,11 @@ jobs:
             [ -z "$csrf2" ] && csrf2=$csrf
             k=$(echo "$key" | grep -oP 'download/\K[^?/]+')
             for up in $(cat dl/uploads_$game.txt); do
-              u=$(curl -fsSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" "https://quaternius.itch.io/$game/file/$up?source=game_download&key=$k" | jq -r .url)
-              name=$(curl -sIL "$u" | grep -i '^content-disposition' | grep -oP 'filename="?\K[^";\r]+' | tail -1)
-              size=$(curl -sIL "$u" | grep -i '^content-length' | tail -1 | tr -dc 0-9)
-              echo "upload $up: $name ($size bytes)"
-              case "$name" in
-                *Standard*|*standard*) curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $name";;
-              esac
+              r=$(curl -sSL -c $jar -b $jar -X POST --data-urlencode "csrf_token=$csrf2" "https://quaternius.itch.io/$game/file/$up?source=game_download&key=$k")
+              echo "file response: ${r:0:200}"
+              u=$(echo "$r" | jq -r '.url // empty')
+              [ -z "$u" ] && continue
+              curl -fsSL "$u" -o "dl/$out.zip" && echo "GOT $out.zip $(stat -c %s dl/$out.zip) bytes"
             done
           }
           itch universal-base-characters chars || echo "chars failed"
