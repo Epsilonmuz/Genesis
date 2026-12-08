@@ -602,6 +602,7 @@ func _sway_mat(amount: float) -> ShaderMaterial:
 shader_type spatial;
 uniform float amount = 0.07;
 uniform float wind = 1.0;
+uniform vec3 season = vec3(1.0);
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     float h = VERTEX.y + 0.8;
@@ -610,7 +611,7 @@ void vertex() {
     VERTEX.z += s * amount * 0.6 * h * wind;
 }
 void fragment() {
-    ALBEDO = COLOR.rgb;
+    ALBEDO = COLOR.rgb * season;
     ROUGHNESS = 0.9;
 }
 """
@@ -685,6 +686,7 @@ shader_type spatial;
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float amount = 0.05;
 uniform float wind = 1.0;
+uniform vec3 season = vec3(1.0);
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = max(VERTEX.y, 0.0);
@@ -693,7 +695,7 @@ void vertex() {
     VERTEX.z += s * amount * 0.6 * h * h * wind;
 }
 void fragment() {
-    ALBEDO = texture(tex, UV).rgb;
+    ALBEDO = texture(tex, UV).rgb * season;
     ROUGHNESS = 0.85;
 }
 """
@@ -739,6 +741,7 @@ render_mode cull_back;
 uniform sampler2D leaves : source_color, filter_linear_mipmap;
 uniform vec3 tint = vec3(1.0);
 uniform float wind = 1.0;
+uniform vec3 season = vec3(1.0);
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = max(VERTEX.y - 1.2, 0.0);
@@ -748,7 +751,7 @@ void vertex() {
 }
 void fragment() {
     vec4 c = texture(leaves, UV);
-    ALBEDO = c.rgb * tint;
+    ALBEDO = c.rgb * tint * season;
     ALPHA = c.a;
     ALPHA_SCISSOR_THRESHOLD = 0.5;
     ROUGHNESS = 0.7;
@@ -973,6 +976,7 @@ func _build_grass() -> void:
 shader_type spatial;
 render_mode cull_disabled;
 uniform float wind = 1.0;
+uniform vec3 season = vec3(1.0);
 void vertex() {
     vec3 wp = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = max(VERTEX.y, 0.0);
@@ -982,7 +986,7 @@ void vertex() {
     NORMAL = vec3(0.0, 1.0, 0.0);
 }
 void fragment() {
-    ALBEDO = COLOR.rgb;
+    ALBEDO = COLOR.rgb * season;
     ROUGHNESS = 0.95;
 }
 """
@@ -2738,9 +2742,8 @@ func _seasons(dt: float) -> void:
         terrain_mat.set_shader_parameter("snow_h", snow_base if snow_now > 39.0 else snow_now)
     var tints := [Color(0.9, 1.12, 0.85), Color(1, 1, 1), Color(1.55, 0.85, 0.32), Color(1.3, 1.38, 1.5)]
     leaf_tint = leaf_tint.lerp(tints[sim.season], k)
-    for lm in leaf_mats:
-        var base: Color = lm[1]
-        (lm[0] as ShaderMaterial).set_shader_parameter("tint", Color(base.r * leaf_tint.r, base.g * leaf_tint.g, base.b * leaf_tint.b))
+    for sm in sway_mats:
+        (sm as ShaderMaterial).set_shader_parameter("season", Vector3(leaf_tint.r, leaf_tint.g, leaf_tint.b))
     if snow_fx == null:
         snow_fx = _particles(0.035, Color(1, 1, 1), 1.0, 500 if not phone_web else 250, 5.0, 1.2, 1.0)
         snow_fx.direction = Vector3(0, -1, 0)
