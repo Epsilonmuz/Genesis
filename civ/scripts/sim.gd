@@ -200,6 +200,8 @@ class Person:
     var heir := false          # the god's chosen heir
     var hp := 1.0              # health in battle
     var war := -1              # the raid they are fighting in
+    var trip := -1             # the voyage they are on
+    var order := {}            # what the god asked of them: {kind, x, z, until}
 
 var rng := RandomNumberGenerator.new()
 var seed_value := 0
@@ -827,6 +829,7 @@ func step(dt: float) -> void:
     if chosen >= 0 and tribes[chosen].tech.has("temple"):
         faith = minf(FAITH_MAX, faith + 0.05 * dt)
     _wars(dt)
+    _trips_step()
     _meet_t += dt
     if _meet_t > 5.0:
         _meet_t = 0.0
@@ -923,7 +926,19 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         pp.hunger = 0.3
         if pp.away <= 0.0:
             var rr := raid_of(pp) if pp.war >= 0 else {}
-            if not rr.is_empty() and String(rr.state) != "home":
+            var tr0 := trip_of(pp) if pp.trip >= 0 else {}
+            if not tr0.is_empty() and not bool(pp.get_meta("homeward", false)):
+                pp.x = float(tr0.lx) + rng.randf_range(-1.0, 1.0)
+                pp.z = float(tr0.lz) + rng.randf_range(-1.0, 1.0)
+            elif not tr0.is_empty():
+                pp.x = float(tr0.sx) + rng.randf_range(-1.0, 1.0)
+                pp.z = float(tr0.sz) + rng.randf_range(-1.0, 1.0)
+                pp.trip = -1
+                pp.set_meta("homeward", false)
+                pp.set_meta("leg", 0)
+                pp.reward += 0.4
+                orders_seen["home_again"] = int(orders_seen.get("home_again", 0)) + 1
+            elif not rr.is_empty() and String(rr.state) != "home":
                 pp.x = float(rr.get("lx", rr.tx)) + rng.randf_range(-1.0, 1.0)
                 pp.z = float(rr.get("lz", rr.tz)) + rng.randf_range(-1.0, 1.0)
             elif not rr.is_empty():
@@ -971,6 +986,11 @@ func _live(pp: Person, dt: float, nt: float) -> void:
     if pp.war >= 0:
         _soldier(pp, dt, t)
         return
+    if pp.trip >= 0:
+        _voyager(pp, dt, t)
+        return
+    if _obey(pp, dt, t):
+        return
     pp.think_t -= dt
     if pp.think_t <= 0.0:
         # a task ends when it is done or takes too long; then the person learns from how it went and decides again
@@ -1002,6 +1022,9 @@ func _live(pp: Person, dt: float, nt: float) -> void:
         if fo >= 0 and fo <= 2 and stg >= 2 and pp.hunger < 0.7 and pp.energy > 0.25 and pp.intent != fo and rng.randf() < 0.45:
             pp.intent = fo
             pp.brain.suggest(fo)
+        if not pp.order.is_empty() and ORDER_INTENT.has(String(pp.order.kind)):
+            pp.intent = int(ORDER_INTENT[String(pp.order.kind)])
+            pp.brain.suggest(pp.intent)
         if not pp.sequence.is_empty():
             pp.intent=pp.sequence.pop_front()
             pp.brain.suggest(pp.intent)
@@ -3615,3 +3638,221 @@ func _restless() -> void:
                 best = b
         if not best.is_empty():
             start_raid(a, best, false)
+
+
+# ================================================================ the god's hand: orders to people, and voyages you send
+const ORDER_INTENT := {"food": 0, "wood": 1, "stone": 2, "home": 3, "rest": 5, "explore": 6}
+const ORDER_WORDS := {"food": "gather food", "wood": "gather wood", "stone": "gather stone", "home": "go home", "rest": "rest",
+    "explore": "explore", "goto": "go there"}
+var trips: Array = []          # voyages the player sent: {id, tribe, ids, dest, sx, sz, lx, lz, pts, dur, t0, met}
+var _trip_n := 0
+var orders_seen := {}          # for the tests
+
+
+func order(pp: Person, kind: String, x := -1.0, z := -1.0) -> String:
+    # tell one person what to do; how much they trust you decides whether they listen
+    if pp == null or not pp.alive:
+        return ""
+    if chosen >= 0 and pp.tribe != chosen:
+        return "%s is not one of your people." % pp.name
+    if stage(pp) < 1:
+        return "%s is only a baby." % pp.name
+    if pp.away > 0.0 or pp.trip >= 0:
+        return "%s is away across the sea." % pp.name
+    var t: Dictionary = tribes[pp.tribe]
+    if float(t.belief) < -0.45 and rng.randf() < 0.6:
+        mind_cue("doubt", pp.id, "Why should I?")
+        return "%s ignores you: the %s doubt you. Win back their faith." % [pp.name, short_name(pp.tribe)]
+    if pp.war >= 0 and kind != "home":
+        return "%s is fighting." % pp.name
+    if kind == "home" and pp.war >= 0:
+        pp.war = -1
+    pp.order = {"kind": kind, "x": x, "z": z, "until": time + (25.0 if kind == "goto" else 45.0), "t0": time}
+    pp.target = -1
+    pp.think_t = 0.0
+    if ORDER_INTENT.has(kind):
+        pp.intent = int(ORDER_INTENT[kind])
+        pp.brain.suggest(pp.intent)
+    mind_cue("say", pp.id, ["Yes!", "I will.", "Right away.", "As you say."][rng.randi() % 4])
+    orders_seen[kind] = int(orders_seen.get(kind, 0)) + 1
+    mile(pp, "order_" + kind, "Was asked by the god to %s" % ORDER_WORDS.get(kind, kind))
+    return "%s will %s." % [pp.name, ORDER_WORDS.get(kind, kind)]
+
+
+func order_all(kind: String, x := -1.0, z := -1.0) -> String:
+    # call the whole tribe: home, or to one place
+    if chosen < 0:
+        return "Choose your people first."
+    var n := 0
+    for q in alive_in(chosen):
+        if stage(q) >= 1 and q.away <= 0.0 and q.trip < 0:
+            var jx := x + rng.randf_range(-2.0, 2.0) if x >= 0.0 else x
+            var jz := z + rng.randf_range(-2.0, 2.0) if z >= 0.0 else z
+            if order(q, kind, jx, jz).contains(" will "):
+                n += 1
+    return "%d of your people answer the call." % n if n > 0 else "Nobody answers."
+
+
+func _obey(pp: Person, dt: float, t: Dictionary) -> bool:
+    # an order in progress; true while it decides what the person does this moment
+    if pp.order.is_empty():
+        return false
+    if time > float(pp.order.until):
+        pp.reward += 0.25   # doing what the god asked feels right
+        pp.belief = clampf(pp.belief + 0.03, -1.0, 1.0)
+        pp.order = {}
+        return false
+    var k := String(pp.order.kind)
+    if k == "goto":
+        var gx := float(pp.order.x)
+        var gz := float(pp.order.z)
+        if Vector2(gx - pp.x, gz - pp.z).length() > 1.0:
+            _walk(pp, gx, gz, dt)
+        else:
+            pp.working = false
+        return true
+    return false
+
+
+func order_voyage(dest: int) -> String:
+    # send a crew of your people to another island: they land, explore on foot, meet whoever lives there, and come back
+    if chosen < 0:
+        return "Choose your people first."
+    var t: Dictionary = tribes[chosen]
+    if dest < 0 or dest >= ISLANDS.size():
+        return "Tap an island across the sea."
+    if dest == int(t.get("isle_id", 0)):
+        return "That is your own island. Tap one across the sea."
+    for tr in trips:
+        if int(tr.tribe) == chosen:
+            return "Your canoe is already out."
+    var raft: bool = not t.tech.has("boats")
+    if raft and faith < 20.0:
+        cue("deny")
+        return "Without Boats your people would drown. Guide a raft across for 20 faith, or let them discover Boats."
+    var cand: Array = []
+    for q in alive_in(chosen):
+        if stage(q) == 3 and q.sick <= 0.0 and q.away <= 0.0 and q.war < 0 and q.trip < 0:
+            cand.append(q)
+    if cand.size() < 2:
+        return "Too few adults free to sail."
+    cand.sort_custom(func(a, b): return a.bold + 0.05 * a.brain.nh > b.bold + 0.05 * b.brain.nh)
+    var crew: Array = cand.slice(0, mini(3, cand.size()))
+    if raft:
+        faith -= 20.0
+    _trip_n += 1
+    var landing := coast_point(dest, Vector2(float(t.cx), float(t.cz)))
+    var start := coast_point(int(t.get("isle_id", 0)), landing)
+    var il: Array = ISLANDS[dest]
+    var pts: Array = []
+    for i in 4:
+        var best := Vector2(float(il[0]), float(il[1]))
+        for tries in 60:
+            var a := rng.randf() * TAU
+            var r := rng.randf_range(0.2, 0.7) * float(il[2])
+            var p := Vector2(float(il[0]) + cos(a) * r, float(il[1]) + sin(a) * r)
+            if land(p.x, p.y) and island_at(p.x, p.y) == dest:
+                best = p
+                break
+        pts.append(best)
+    var dur := DAY * (0.25 if t.tech.has("sailing") else 0.4) * clampf(start.distance_to(landing) / 80.0, 0.6, 1.6)
+    var tr := {"id": _trip_n, "tribe": chosen, "ids": [], "dest": dest, "sx": start.x, "sz": start.y, "lx": landing.x, "lz": landing.y,
+        "pts": pts, "dur": dur, "t0": time, "met": {}}
+    for q in crew:
+        q.trip = int(tr.id)
+        q.order = {}
+        q.away = dur
+        q.set_meta("leg", 0)
+        tr.ids.append(q.id)
+        mile(q, "voyage%d" % tr.id, "Sailed for %s at the god's word" % il[3])
+    trips.append(tr)
+    expeditions.append({"tribe": chosen, "ids": [], "sx": start.x, "sz": start.y, "dx": landing.x, "dz": landing.y, "dest": -1, "t0": time, "dur": dur, "war": true})
+    orders_seen["voyage"] = int(orders_seen.get("voyage", 0)) + 1
+    log_event("%s leads a canoe of the %s to %s%s." % [crew[0].name, short_name(chosen), il[3], " on a raft you guide" if raft else ""], chosen)
+    return "%s and %d others paddle for %s. Tap one of them and press Follow to go with them." % [crew[0].name, crew.size() - 1, il[3]]
+
+
+func trip_of(pp: Person) -> Dictionary:
+    for tr in trips:
+        if int(tr.id) == pp.trip:
+            return tr
+    return {}
+
+
+func _voyager(pp: Person, dt: float, t: Dictionary) -> void:
+    # on foot on a far island: walk from place to place, meet the people there, then back to the canoe
+    var tr := trip_of(pp)
+    if tr.is_empty():
+        pp.trip = -1
+        return
+    var leg := int(pp.get_meta("leg", 0))
+    var pts: Array = tr.pts
+    pp.intent = 6
+    var dest := Vector2(float(tr.lx), float(tr.lz))
+    if leg < pts.size():
+        dest = pts[leg]
+    if Vector2(dest.x - pp.x, dest.y - pp.z).length() > 1.4:
+        _walk(pp, dest.x, dest.y, dt)
+    elif leg < pts.size():
+        pp.set_meta("leg", leg + 1)
+        mile(pp, "saw%d_%d" % [tr.id, leg], "Explored %s" % ISLANDS[int(tr.dest)][3])
+        orders_seen["explored"] = int(orders_seen.get("explored", 0)) + 1
+    else:
+        # back at the canoe: sail home
+        pp.away = float(tr.dur)
+        pp.set_meta("homeward", true)
+        return
+    # whoever they come across
+    for o in tribes:
+        if o.id == t.id or int(o.get("isle_id", 0)) != int(tr.dest) or tr.met.has(o.id):
+            continue
+        for q in alive_in(o.id):
+            if Vector2(q.x - pp.x, q.z - pp.z).length() < 4.0 or Vector2(float(o.cx) - pp.x, float(o.cz) - pp.z).length() < 9.0:
+                tr.met[o.id] = true
+                _contact(t, o, pp, q, int(tr.dest))
+                break
+
+
+func _contact(t: Dictionary, o: Dictionary, pp: Person, q: Person, dest: int) -> void:
+    var words := _learn_words(pp, q)
+    _learn_words(pp, q)
+    _bond(t, o, 4.0)
+    mind_cue("say", pp.id, "\"%s!\" (friend)" % word(t, "friend"))
+    mind_cue("say", q.id, "\"%s?\"" % word(o, "friend"))
+    if not t.has("seen_isles"):
+        t["seen_isles"] = {}
+    var first: bool = not t.seen_isles.has(dest)
+    t.seen_isles[dest] = time
+    if not t.has("met"):
+        t["met"] = {}
+    var new_people: bool = not t.met.has(o.id)
+    t.met[o.id] = time
+    orders_seen["contact"] = int(orders_seen.get("contact", 0)) + 1
+    log_event("%s met the %s on %s%s." % [pp.name, short_name(o.id), ISLANDS[dest][3], (": " + words) if words != "" else ""], t.id)
+    if new_people:
+        chron("voyage", "%s of the %s met the %s on %s." % [pp.name, short_name(t.id), short_name(o.id), ISLANDS[dest][3]], pp.x, pp.z, t.id)
+        _announce(t, "explore", "The %s" % short_name(o.id), "%s found the %s living on %s. %s %s" % [pp.name, o.name, ISLANDS[dest][3],
+            ("They are known to be warlike." if float(o.get("aggr", 0.3)) > 0.6 else ("They seem peaceful." if float(o.get("aggr", 0.3)) < 0.25 else "They watch your people carefully.")),
+            ("They already know a few of your words." if understanding(t.id, o.id) > 0.1 else "Not one word is the same.")], pp)
+
+
+func _trips_step() -> void:
+    var keep: Array = []
+    for tr in trips:
+        var any := false
+        for id in tr.ids:
+            var q := person_by_id(int(id))
+            if q != null and q.alive and q.trip == int(tr.id):
+                any = true
+        if any and time - float(tr.t0) < DAY * 4.0:
+            keep.append(tr)
+        else:
+            for id in tr.ids:
+                var q2 := person_by_id(int(id))
+                if q2 != null and q2.trip == int(tr.id):
+                    q2.trip = -1
+            if not tr.get("told", false):
+                tr["told"] = true
+                var t: Dictionary = tribes[int(tr.tribe)]
+                log_event("The canoe is home from %s." % ISLANDS[int(tr.dest)][3], t.id)
+    trips = keep
