@@ -107,6 +107,7 @@ var phone_web := false  # a phone's browser: lighter scenery, slightly lower res
 
 
 var archive = preload("res://scripts/archive.gd").new()
+var divine = preload("res://scripts/divine.gd").new()
 
 func _ready() -> void:
     archive.host=self
@@ -180,6 +181,7 @@ func _ready() -> void:
     dist = 24.0
     pitch = 0.6
     _build_ui()
+    divine.setup(self)
     if arriving:
         _set_speed(0.0)
         _show_banner("Paused historical visit. Plan → Archive to return." if get_tree().has_meta("present") else "Island restored. Press play to continue.")
@@ -2717,6 +2719,7 @@ func _process(dt: float) -> void:
     if sim.chosen>=0:
         archive.sample()
     _celebrate(dt)
+    divine.tick(dt)
     _fade_toasts()
     _sync_sea()
     var sp := speed
@@ -3318,6 +3321,8 @@ func _update_camera(dt: float) -> void:
 
 # ---------------------------------------------------------------- input
 func _unhandled_input(ev: InputEvent) -> void:
+    if divine.input(ev):
+        return
     if ev is InputEventMouseButton or ev is InputEventScreenTouch:
         intro = false
         if replaying and ev.is_pressed():
@@ -4659,6 +4664,7 @@ func _teach(r: float) -> void:
     var pp = sim.person_by_id(selected_id)
     if pp != null and pp.alive:
         _show_banner(sim.praise(pp, r))
+        divine.teach_feedback(pp, r > 0.0)
         _haptic(15)
         _update_ui()
 
@@ -4666,7 +4672,10 @@ func _teach(r: float) -> void:
 func _whisper(k: int) -> void:
     var pp = sim.person_by_id(selected_id)
     if pp != null and pp.alive:
+        var paid: bool = sim.can_afford("whisper")
         _show_banner(sim.whisper(pp, k))
+        if paid and pp.tribe == sim.chosen:
+            divine.record("mentor", str(pp.id))
         whisper_box.visible = false
         _update_ui()
 
@@ -4730,7 +4739,11 @@ func _set_tool(id: String) -> void:
 func _bless() -> void:
     var pp = sim.person_by_id(selected_id)
     if pp != null and pp.alive:
+        var rescue: bool = sim.can_afford("bless") and (pp.hp < 0.8 or pp.sick > 0.0 or pp.hunger > 0.8)
         _show_banner(sim.bless(pp))
+        if rescue and pp.tribe == sim.chosen:
+            divine.record("rescue", str(pp.id))
+            _ring_pulse(Vector3(pp.x, sim.height_at(pp.x, pp.z), pp.z), Color(0.36, 0.82, 1.0))
         _haptic(20)
 
 
@@ -5163,6 +5176,7 @@ func _celebrate(dt: float) -> void:
             bt_panel.visible = false
     elif not bt_queue.is_empty():
         var b: Dictionary = bt_queue.pop_front()
+        divine.discovery(b)
         var tk: int = int(b.tribe)
         var col: Color = sim.tribes[tk].color
         var rival: bool = sim.chosen >= 0 and tk != sim.chosen
