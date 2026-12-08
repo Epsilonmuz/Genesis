@@ -1,5 +1,6 @@
 extends RefCounted
 ## Player-facing layer. Only the host owns simulation and rendering.
+const Sim = preload("res://scripts/sim.gd")
 const PATH = "user://genesis-divine-v1.cfg"
 const GOLD = Color(1.0, 0.79, 0.36)
 const GREEN = Color(0.46, 0.95, 0.65)
@@ -12,9 +13,10 @@ const QUESTS = [
     ["master", "A legendary mind", "Find a person with 60% skill and 12 active neurons", 1, 200, "Star of Genius"],
     ["rescue", "Guardian of life", "Heal three different wounded, sick or starving people", 3, 150, "Heart of Life"],
     ["voyage", "Beyond the horizon", "Witness an overseas voyage of your people", 1, 150, "Compass of Horizons"],
+    ["trial", "Three calls", "Complete the timed prayer trial", 1, 200, "Hourglass of Mercy"],
 ]
 const POWERS = [
-    ["lesson", "Mindweaver", "Trace a lesson for a selected learner. Free to unlock."],
+    ["lesson", "Mindweaver", "Trace a lesson for a selected learner. Costs 2 faith."],
     ["grove", "Life brush", "Draw a trail of up to three berry groves. Each costs 8 faith."],
     ["rain", "Stormcaller", "Draw to summon rain. Costs 15 faith."],
     ["heal", "Guardian circle", "Trace toward up to three nearby people to bless them. 5 faith each."],
@@ -45,9 +47,11 @@ var ui_due := 0.0
 var active_tab := "quests"
 var dirty := true
 var save_ok := true
+var last_quest_sig := ""
+var mission: Dictionary = {}
 
 static func rank(xp: int) -> int:
-    return 1 + maxi(0, xp) / 100
+    return 1 + floori(float(maxi(0, xp)) / 100.0)
 
 static func available(p: Dictionary) -> int:
     return maxi(0, rank(int(p.xp)) - int(p.skills.size()))
@@ -181,6 +185,8 @@ func value(key: String) -> int:
             return count(key)
         "prayer":
             return host.sim.answered
+        "trial":
+            return 1 if data.seen.has("trial:won") else 0
         "family":
             for p in host.sim.people:
                 if p.alive and p.tribe == host.sim.chosen:
@@ -198,8 +204,10 @@ func value(key: String) -> int:
 func refresh_header() -> void:
     var r := rank(int(data.xp))
     var titles := ["Creator","Architect","Mindweaver","Guardian","Transcendent"]
-    var name: String = titles[mini(titles.size()-1, (r-1)/3)]
+    var name: String = titles[mini(titles.size()-1, floori(float(r-1)/3.0))]
     open_btn.text = "✦ Lv.%d" % r
+    if mode != "":
+        open_btn.text = "Cancel ✦"
     status.text = "%s  ·  Level %d  ·  %d XP  ·  %d points" % [name, r, data.xp, available(data)]
     progress.value = int(data.xp) % 100
     notice.text = "Historical visit: progress is read-only." if historical() else ("Local profile saved on this device." if save_ok else "Local profile save failed.")
@@ -212,6 +220,12 @@ func rebuild() -> void:
     match active_tab:
         "quests":
             line("Your deeds shape your divine powers. Complete a quest once to keep its relic forever.", GOLD)
+            if not data.claimed.has("trial"):
+                if mission.is_empty():
+                    button("Start timed trial · answer 3 prayers in 2 days", start_trial, host.sim.chosen>=0 and not historical())
+                else:
+                    line("TRIAL ACTIVE · %d/3 prayers · %.0fs left" % [host.sim.answered-int(mission.start), maxf(0.0,float(mission.until)-host.sim.time)], BLUE)
+                    button("Return to island",toggle)
             for q in QUESTS:
                 var done: bool = data.claimed.has(q[0])
                 line(("✓  " if done else "◇  ") + q[1], GOLD, 17)
@@ -256,8 +270,8 @@ func rebuild() -> void:
             line(p.name + "  ·  " + host.sim.stage_name(p), GOLD, 21)
             line("%d active neurons  ·  %d%% hunger  ·  %d%% energy" % [p.brain.nh, int(p.hunger*100), int(p.energy*100)], BLUE)
             line("Choose an intention, then draw a light trail in the world. The person attempts that action and learns from its outcome. No guaranteed mastery.")
-            for k in range(host.Sim.INTENTS.size()):
-                button("Trace: " + host.Sim.INTENTS[k], arm.bind("lesson", k), not historical())
+            for k in range(Sim.INTENTS.size()):
+                button("Trace: " + Sim.INTENTS[k], arm.bind("lesson", k), not historical())
     dirty = false
 
 func buy(key: String) -> void:
@@ -269,7 +283,7 @@ func buy(key: String) -> void:
     rebuild()
 
 func record(kind: String, id: String) -> void:
-    if historical() or host.sim.chosen < 0 or host.sim.ended:
+    if historical() or host.sim.chosen < 0:
         return
     var key := kind + ":" + str(host.sim.seed_value) + ":" + id
     if data.seen.has(key) or count(kind) >= 12:
@@ -296,13 +310,31 @@ func discovery(b: Dictionary) -> void:
     if kind == "voyage":
         record("voyage", String(b.name))
 
+func start_trial() -> void:
+    if historical() or host.sim.chosen < 0 or not mission.is_empty() or data.claimed.has("trial"):
+        return
+    mission = {"start":host.sim.answered, "until":host.sim.time + Sim.DAY*2.0}
+    panel.hide()
+    host._show_banner("TRIAL: answer three prayers before two days pass.")
+    host.audio.play("prayer",-3.0)
+    host._haptic(45)
+
 func tick(dt: float) -> void:
     cooldown = maxf(0.0, cooldown-dt)
     ui_due -= dt
     if ui_due > 0:
         return
     ui_due = 0.5
-    if host.sim.chosen >= 0 and not historical() and not host.sim.ended:
+    if host.sim.chosen >= 0 and not historical():
+        if not mission.is_empty():
+            if host.sim.time <= float(mission.until) and host.sim.answered-int(mission.start)>=3:
+                data.seen["trial:won"]=true
+                mission.clear()
+                dirty=true
+            elif host.sim.time>float(mission.until):
+                mission.clear()
+                host._toast("Trial expired. You can try again.", BLUE)
+                dirty=true
         for q in QUESTS:
             if not data.claimed.has(q[0]) and value(q[0]) >= q[3] and reward(data,q[0],q[4]):
                 save_profile()
@@ -323,6 +355,11 @@ func tick(dt: float) -> void:
                         dirty = true
                         break
     refresh_header()
+    if panel.visible and active_tab=="quests":
+        var sig := str(host.sim.answered)+":"+str(value("family"))+":"+str(value("master"))+":"+str(int(host.sim.time) if not mission.is_empty() else 0)
+        if sig != last_quest_sig:
+            last_quest_sig=sig
+            dirty=true
     if panel.visible and dirty:
         rebuild()
 
@@ -333,11 +370,11 @@ func travel(w: Array) -> void:
     d.dialog_text = "Travel to " + w[0] + "? This replaces the active island. Save it in Plan → Archive first if you want to return."
     host.add_child(d)
     d.confirmed.connect(func():
-        var next = host.Sim.new()
+        var next = Sim.new()
         next.generate(int(w[1]))
-        next.time = host.Sim.DAY * 0.1
+        next.time = Sim.DAY * 0.1
         for nd in next.nodes:
-            if int(nd.t) == host.Sim.FOOD:
+            if int(nd.t) == Sim.FOOD:
                 nd.amt *= float(w[3])
                 nd.rg *= float(w[3])
         for t in next.tribes:
@@ -388,6 +425,9 @@ func append_point(p: Vector2) -> void:
 func input(ev: InputEvent) -> bool:
     if mode == "":
         return false
+    if host.tool != "select":
+        cancel()
+        return false
     if ev is InputEventKey and ev.pressed and ev.keycode == KEY_ESCAPE:
         cancel()
         return true
@@ -428,7 +468,7 @@ func finish() -> void:
     var cast := mode
     var path := points.duplicate()
     cancel()
-    if path.size()<3 or historical() or cooldown>0 or host.sim.chosen<0 or host.sim.ended:
+    if path.size()<3 or historical() or cooldown>0 or host.sim.chosen<0:
         host._show_banner("Draw a longer trail in an active island.")
         return
     cooldown = 0.7
@@ -440,7 +480,7 @@ func finish() -> void:
             var pos := Vector3(float(p.x), sim.height_at(p.x,p.z), float(p.z))
             host._ring_pulse(pos, GOLD)
             host._burst(pos + Vector3.UP, GOLD, 20, 2.0, 60.0)
-            host._float_text(pos+Vector3.UP*2, "Lesson: " + host.Sim.INTENTS[lesson_action], GOLD, 30, 2.0)
+            host._float_text(pos+Vector3.UP*2, "Lesson: " + Sim.INTENTS[lesson_action], GOLD, 30, 2.0)
             if p.tribe == sim.chosen:
                 record("mentor", str(p.id))
             host._haptic(30)
@@ -456,7 +496,7 @@ func finish() -> void:
         return
     var used: Array = []
     var kind := "food" if cast=="grove" else "stone"
-    for i in [0, path.size()/2, path.size()-1]:
+    for i in [0, floori(float(path.size())/2.0), path.size()-1]:
         var pos: Vector3 = host._pick(path[int(i)])
         if pos.x < 0.0 or not sim.land(pos.x,pos.z):
             continue
